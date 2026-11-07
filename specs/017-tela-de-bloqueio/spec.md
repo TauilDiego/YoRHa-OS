@@ -1,194 +1,394 @@
-# Feature Specification: Tela de bloqueio
+# Feature Specification: bloqueio, tempo sem uso e tampa
 
-**Feature Branch**: `017-tela-de-bloqueio` (sai da `main`)
+**Feature Branch**: `017-tela-de-bloqueio` (hoje sai da `main` antiga, 070ea6c; o plano parte da `019-sistema-real`)
 
-**Created**: 2026-11-02
+**Created**: 2026-11-02 · **Revisada**: 2026-11-06
 
-**Status**: Rascunho, pra revisão do dono
+**Status**: Rascunho 2, esperando a aprovação do dono. Só a spec: sem plano, sem tarefas, sem código.
 
-**Input**: Fase U5 do `PLAN.md` (§9), a metade do lock: "Tela de bloqueio (PAM) e agente de polkit,
-testados de verdade na VM", com o aceite "Bloquear, desbloquear e autorizar uma ação funcionam na
-VM". A U5a (boot e login) já saiu nas specs 011 e 012.
+**Input**: A fase U5 do `PLAN.md` (a tela de bloqueio) e a etapa 3 da 019 (Power › Screen off after, Suspend after e Lid closed),
+juntas numa spec só, porque as três coisas se tocam: bloquear antes de suspender, a tampa que suspende, o tempo sem uso que
+bloqueia. As decisões do dono de 03.11 (o protótipo) e as de 06.11 estão em "Decisões do dono".
 
-Por que agora:
-- o dono quer trocar o Serpantinum pelo YoRHa-Shell nesta semana, e hoje o YoRHa-Shell não tem tela
-  de bloqueio: POWER › Lock chama `loginctl lock-session`, mas ninguém atende;
-- as opções de Power "Screen off after", "Suspend after" e "Lid closed" existem no menu desde a 003,
-  mas só como dados de exemplo: não fazem nada.
+**Protótipo**: https://claude.ai/artifact/DZEoAAiCiWx6Xhg2dgvWTg, versão 1794019039-bfe0. Os padrões são as escolhas do dono de
+03.11; o cartão fica na tela que tinha o foco.
 
-Por isso esta spec é uma v0 enxuta: bloquear, desbloquear com a senha e ficar seguro. O resto vai
-pra "Fora da v0", no fim.
+**Por que importa**: hoje POWER › Lock chama `loginctl lock-session`, e ninguém atende: o bloqueio finge. E a queixa do dono no
+sistema atual: bloquear e fechar a tampa deixa o notebook quente na mochila. Esta spec pede um bloqueio de verdade e uma
+máquina que dorme de verdade.
 
-## Clarifications
+## Pro dono decidir
 
-### Decidido antes desta spec
+**P1. A lista de hardware entra na mesma rodada da 018?** Muito do que importa aqui só se prova no notebook: a tampa, dormir de
+verdade, a bateria, a NVIDIA acordando, o Dell (tabela em "Como cada coisa se prova"). **Recomendo:** a mesma resposta da
+018 P1. Antes de publicar, você instala um candidato a release do lado do Serpantinum (o caminho seguro, por decisão sua,
+princípio I) e roda as duas listas. A 0.1.0 só sai com elas marcadas.
 
-- **A cara:** a família da tela de LOGIN da 011 (o protótipo aprovado, "é isso mesmo"): o papel da
-  cena "Menu", as réguas do shell, o cabeçalho, o relógio grande e o cartão de autenticação com um
-  quadradinho por caractere.
-- **A espera:** enquanto a senha é conferida, o anel de carregamento do cursor (`Loading_Circle`),
-  a regra de uma animação de carregamento só (spec 010, item D). Nunca um spinner novo.
-- **Sem som de digitação**, de jeito nenhum, nem como opção (dono, 01.11). Os outros sons do shell
-  (confirmar, erro) podem tocar, seguindo "Interface sounds".
-- **Alternativas de design viram opções** trocadas na hora, com a recomendada como padrão (dono,
-  27.10).
-- **O pedido de bloquear** é o de hoje: POWER › Lock chama `loginctl lock-session`. O bloqueio atende
-  esse pedido, venha ele do menu, de um atalho ou de outro programa.
-- **O tempo sem uso** pode vir de um serviço de ociosidade ou de um timer do próprio shell: a escolha
-  fica pro plano.
+**P2. Quais alternativas do protótipo viram opção no SYSTEM?** A regra é "alternativas viram opções trocadas na hora". Só que a
+0.1.0 espera tudo, e cada opção é trabalho e teste. **Recomendo:** na 0.1.0, só Lock clock (grande, pequeno, nenhum, como no
+login) e Lock information (recomendado, mínimo, nenhuma). As outras (direções B e C, entrada, saída, senha errada, aviso)
+ficam fixas nas suas escolhas e voltam depois, se você quiser. O véu ao digitar não entra nem como opção.
 
-### Abertas nesta spec
+### Padrões que escolhi, sem perguntar
 
-As duas perguntas estão marcadas com [NEEDS CLARIFICATION] no texto (FR-002 e FR-010).
+Cada um está num requisito. Diga se algum estiver errado.
+
+- **Os textos**, em inglês como o login: "LOCKED -Session" no cabeçalho, "SESSION LOCKED" sob o nome (FR-010).
+- **Os tempos** (padrão do coordenador): Screen off after 5 min, Lock after 5 min, Suspend after 15 min, e Never numa máquina
+  sem bateria interna (FR-030).
+- **Os triângulos de entrada** valem só pro bloqueio que a pessoa pede pelo menu do produto. Um `loginctl lock-session` pode vir
+  de qualquer programa, então entra com o corte, como o tempo sem uso e o suspender (FR-005).
+- **Lid closed vira uma linha de leitura.** As três escolhas de hoje (Suspend, Lock, Do nothing) eram dados de exemplo. Com a
+  regra do dono, não sobra o que escolher: a linha diz o que fechar a tampa faz agora e o modo de sono (FR-046).
+- **O arquivo do sistema vence.** Se o `logind.conf` da pessoa manda outra coisa na tampa (`ignore`, `lock`, ou suspender mesmo
+  com outra tela), vale o dela, e a linha diz. Com `lock` ou `ignore` sem outra tela, a linha avisa que a máquina fica acordada
+  (FR-047). É a D2 da 019 aplicada a um arquivo de sistema.
+- **"Outra tela" quer dizer outra tela ligada.** Um monitor conectado e desligado na aba DISPLAYS não conta (FR-041).
+- **Se o sistema não suspender** quando a última tela de fora sai com a tampa fechada, o produto pede a suspensão, desde que a
+  regra do sistema pra tampa seja suspender (FR-043).
+- **O produto só atrasa o sono, nunca segura.** Se o bloqueio não confirmar em 5 s, a máquina dorme assim mesmo (FR-037).
+- **Quem pede o bloqueio primeiro fica com ele.** Com outro bloqueador na mesma sessão, o segundo é recusado pelo compositor, e o
+  produto não briga (FR-055).
+- **A volta depois de uma queda:** o arquivo do produto liga `misc:allow_session_lock_restore` do Hyprland, e o shell bloqueia de
+  novo ao subir. `loginctl unlock-session`, num TTY, destrava (FR-018 a FR-021).
+- **Tentativas travadas:** vale o `faillock` do sistema. Se a sondagem B5 mostrar que ele não pega um bloqueio sem root, o shell
+  conta com os mesmos números do `faillock.conf` (FR-014).
+- **O cartão não volta sozinho.** Ele vai pra outra tela quando a dele sai e fica lá quando ela volta (FR-062).
+- **O aviso antes do bloqueio por tempo** só aparece com a tela acesa. Com a tela já apagada, ninguém veria (FR-033).
+
+### Contradições achadas
+
+Nenhuma com a constituição. Com a 018, a 019 e o que existe:
+
+1. **018 FR-049, US5 cenário 7 e SC-006** mandam acender a embutida quando nenhuma tela sobraria. Com a tampa fechada, isso vai
+   contra a regra do dono: a última tela de fora saiu, então a máquina bloqueia e suspende, com a embutida apagada. A FR-044 abre
+   a exceção "tampa fechada". As notas vão na 018 na junção.
+2. **019 FR-044** diz que tudo passa pelo shell, no adaptador. Apagar a embutida ao fechar a tampa tem que funcionar com o shell
+   fora do ar, então roda dentro do compositor. É a mesma exceção da 018 FR-061 (FR-070).
+3. **019 FR-004** diz que a linha apagada é "só pro que falta na máquina". Com o hypridle rodando, nada falta: outra ferramenta já
+   faz o serviço. A FR-054 usa o mesmo visual, com outro tipo de motivo.
+4. **019 FR-002 e FR-005** (uma linha `sys.*` mostra só o valor do sistema, e o card só NOW): Screen off after, Lock after e
+   Suspend after não são do sistema, são do produto, com padrão. Ficam como linhas comuns do `Settings`, com DEFAULT no card.
+   Lid closed é `sys.power.lid`.
+5. **018 FR-031** só aplica o arranjo no Apply, no reload, no login e na troca de conjunto. Abrir a tampa é mais um momento: a
+   embutida volta ao arranjo do conjunto (018 FR-043 já previa).
+6. **Plano da 019, etapa 3:** a ordem era Profile, depois Screen off e Suspend, Night light, e só então Lid. Esta spec leva as três
+   linhas juntas e na frente de Night light. Power › Profile continua na conversa da 019.
+7. **Princípio IV** (evidência da VM) e esta spec: a VM não tem tampa, bateria nem sono de verdade. Mesma saída da 018 e da 019: a
+   lógica se prova na VM, com fixture onde precisa, e o resto fica na lista do dono, sem se dizer pronto sem ele (SC-012).
+
+## Revisões de specs anteriores
+
+- **019, tabela das 31 opções:** Screen off after, Suspend after e Lid closed ficam definidas aqui. Entram 4 linhas novas em Power
+  (Lock after, Lock before suspend, Lock clock, Lock information). O catálogo do produto passa de 61 (depois da 018) pra 65.
+- **019 FR-041:** a lista de chaves do `shell.json` com a regra do arquivo ganha as chaves das linhas do produto desta spec.
+- **019 FR-006:** `settings reset` volta as linhas do produto desta spec ao padrão. Não mexe no sistema.
+- **019, contrato do adaptador:** as capacidades `sessionLock`, `screenPower` e `lidSwitch` (esta já prevista).
+- **018 FR-049, US5.7, SC-006 e FR-031:** ver "Contradições", itens 1 e 5.
+- **007, POWER › Lock:** passa a bloquear de verdade (FR-001).
+- **O rascunho de 02.11:** saem o "depois da 0.1.0", o "nesta semana", o rasgo na senha errada (vira a interferência do boot), a
+  entrada "sem glitch" e as duas perguntas FR-002 e FR-010, agora respondidas.
 
 ## User Scenarios & Testing *(mandatory)*
 
-### User Story 1 - Bloquear e desbloquear com a senha (Priority: P1) 🎯 MVP
+### Como cada coisa se prova
 
-O dono sai da mesa e escolhe POWER › Lock (ou o atalho). A tela inteira vira a tela de bloqueio na
-hora: nada do desktop fica visível. No centro, o relógio grande; à direita, o cartão de autenticação
-com o nome dele e o campo de senha já recebendo o teclado. Ele volta, digita a senha, aperta Enter,
-o anel gira enquanto a senha é conferida e o desktop volta como estava.
+Toda rodada abre com `lab/perf begin` e fecha com `lab/perf end --result …`, em 1080 e em 1,25, no Hyprland 0.56.2 e no 0.57.
+As evidências saem de uma `check-017`, nova, no lab privado. O que o lab tem (`lab/README.md`): PAM de verdade (usuário
+`arch`, senha `yorha` nas VMs da `boot-iso`; o `faillock` do Arch trava 10 min depois de 3 erros, e o lab destrava com
+`faillock --reset`), a segunda tela como saída `headless`, `lab/key`, `lab/burst` e `lab/shot`. A VM **não tem** tampa,
+bateria nem luz de tela, e o lab ainda não suspende uma VM (nenhum comando no README).
 
-**Why this priority**: É o mínimo pra trocar o Serpantinum. Sem isso, o dono fica sem bloqueio.
+| O quê | Na VM | Por fixture | Só em hardware (lista do dono) |
+|---|---|---|---|
+| Bloquear, desbloquear, senha errada, Caps Lock, tentativas travadas (FR-001 a FR-016) | **De verdade**, com PAM e `lab/key` | — | A sua conta e o seu `faillock` |
+| Queda com a tela bloqueada (FR-017 a FR-021) | **De verdade**: `kill -9`, `kill -STOP`, o shell que não volta | — | — |
+| Duas telas (FR-058 a FR-063) | **De verdade**, com a `headless`: criar, remover, foco, ponteiro | — | Notebook 1,25 + Dell 1, de perto |
+| Tempo sem uso, aviso, apagar a tela (FR-030 a FR-036) | **De verdade**, com os tempos encurtados por uma opção de teste | — | A sensação, e os seus programas pedindo pra tela não apagar |
+| Pedidos de programas pra tela não apagar (FR-031) | **De verdade**, com um cliente de teste e `systemd-inhibit` | — | Vídeo no navegador, mpv |
+| Antes de suspender e ao acordar (FR-037 a FR-040) | **Se a B11 provar** que a VM suspende e acorda | O sinal de "vai dormir" fingido, se não | Suspender e acordar de verdade |
+| A tampa (FR-041 a FR-048) | **Se a B8 provar** uma tampa falsa por `uinput`, a lógica toda | O estado da tampa, se não | Fechar e abrir, com o Dell e sem, desplugar com a tampa fechada, ligar com a tampa fechada |
+| Sono profundo e o aviso (FR-049 a FR-052) | O texto e o comando, pelo modo que a VM mostrar | Os modos (`[s2idle] deep`, só `s2idle`, só `deep`) e a medida do sono | Se a máquina dorme de verdade, a mochila fria, a NVIDIA acordando no `deep` |
+| Bateria e o padrão Never (FR-030) | O caso sem bateria é real | O caso com bateria | O seu notebook |
+| hypridle, hyprlock (FR-053 a FR-056) | **De verdade**, instalados numa camada descartável | — | — |
+| Visual e movimento (FR-008 a FR-013, FR-064) | **De verdade**: `lab/burst`, screenshots, `lab/diffshot` | Os estados, pelas fixtures | Olhar no notebook e no Dell |
 
-**Independent Test**: Na VM do lab, com o shell instalado: bloquear pelo menu, tirar screenshot,
-digitar a senha certa pelas teclas da VM e conferir, por screenshot e por um comando que responde
-(o estado da sessão no `loginctl`), que a sessão voltou destravada e com as janelas no lugar.
+### User Story 1 - Bloquear de verdade e desbloquear (Priority: P1)
+
+A pessoa escolhe POWER › Lock. Os triângulos do menu cobrem a tela, e a sessão fica trancada de verdade: nada do desktop aparece
+até a senha certa. Ela digita, um quadradinho por caractere, aperta Enter, o anel gira, e os triângulos devolvem o desktop como
+estava.
+
+**Why this priority**: Sem isso não existe bloqueio. É a razão da spec.
+
+**Independent Test**: Na VM, bloquear pelo menu e pelo comando, conferir que a sessão está trancada (o compositor e o `loginctl`
+dizem), digitar a senha pelas teclas da VM e conferir a volta.
 
 **Acceptance Scenarios**:
 
-1. **Given** uma sessão aberta, **When** o usuário escolhe POWER › Lock ou roda
-   `loginctl lock-session`, **Then** todas as telas ficam cobertas em menos de 1 s, e nenhum quadro
-   mostra o desktop depois disso.
-2. **Given** a tela de bloqueio, **When** ela aparece, **Then** tem o fundo da cena "Menu", as duas
-   réguas, o cabeçalho, o relógio grande com a data, e o cartão com o nome do usuário e o campo de
-   senha com o foco.
-3. **Given** o campo de senha, **When** o usuário digita, **Then** cada caractere vira um quadradinho,
-   como no login (o "…" quando passa da largura, Backspace encolhe, Esc limpa), sem som de digitação.
-4. **Given** a senha certa, **When** o usuário aperta Enter, **Then** o anel de carregamento aparece
-   enquanto ela é conferida, a tela some e o desktop volta como estava (janelas, workspace, foco).
-5. **Given** o Caps Lock ligado, **When** o usuário digita, **Then** o cartão mostra "Caps Lock is
-   on.".
-6. **Given** a tela de bloqueio, **When** chega uma notificação, **Then** ela não aparece por cima
-   (fica no text log pra depois).
+1. **Given** uma sessão aberta, **When** a pessoa escolhe POWER › Lock, **Then** os triângulos cobrem a tela em 0,3 s e a sessão
+   fica trancada; **When** é `loginctl lock-session`, **Then** a tela de bloqueio aparece de uma vez, sem animação de entrada.
+   **Evidência:** `lab/burst` a cada 0,25 s, `loginctl show-session -p LockedHint`, `yorha ipc lock dump`.
+2. **Given** a tela de bloqueio, **When** ela aparece, **Then** tem o papel da cena "Menu", as duas réguas, "LOCKED -Session",
+   o relógio grande com a data, "YoRHa-Shell" e "SESSION LOCKED", o cartão Status e o cartão Authentication com o nome e o
+   campo com o foco. **Evidência:** screenshot, nos dois perfis.
+3. **Given** a tela trancada, **When** um `kitty` tenta desenhar e o ponteiro passa por cima dele, **Then** nada dele aparece e
+   nenhuma tecla chega nele. **Evidência:** screenshot, o arquivo que um comando digitado criaria não existe.
+4. **Given** a senha certa, **When** Enter, **Then** o som de confirmar toca, o anel gira enquanto confere, e os triângulos devolvem
+   as janelas, o workspace e o foco de antes. **Evidência:** `hyprctl clients -j` e `activewindow` antes e depois, `lab/burst`.
+5. **Given** o Caps Lock ligado, **When** a pessoa digita, **Then** o cartão diz "Caps Lock is on.". **Evidência:** screenshot.
+6. **Given** a tela bloqueada, **When** chega uma notificação, **Then** ela não aparece, e o Status diz "1 unread". **Evidência:**
+   screenshot, dump.
+7. **Given** a rodada inteira, **When** termina, **Then** a senha de teste não aparece em nenhum log, dump, arquivo de estado nem
+   linha de comando de processo. **Evidência:** busca pela senha no `ui.log`, no dump, em `~/.local/state` e em `/proc/*/cmdline`.
 
 ---
 
-### User Story 2 - A senha errada (Priority: P1)
+### User Story 2 - A senha errada e as tentativas travadas (Priority: P1)
 
-O usuário erra a senha. A tela diz isso no estilo do login e deixa tentar de novo. Se o sistema
-travar novas tentativas por um tempo (depois de erros seguidos), a tela diz isso e quanto falta.
+A pessoa erra. A tela mostra a interferência do boot, diz "Authentication failed." e limpa o campo. Depois de erros demais, diz
+que as tentativas estão travadas e quanto falta.
 
-**Why this priority**: Faz parte de desbloquear: sem um erro claro, a pessoa não sabe se errou ou se
-a tela travou.
+**Why this priority**: Sem um erro claro, a pessoa não sabe se errou ou se a tela travou.
 
-**Independent Test**: Na VM: errar a senha uma vez e tirar screenshot; errar até o sistema travar as
-tentativas e tirar screenshot da mensagem; esperar e acertar.
+**Independent Test**: Na VM, errar uma vez, errar até travar, esperar e acertar.
 
 **Acceptance Scenarios**:
 
-1. **Given** a senha errada, **When** o usuário aperta Enter, **Then** aparece "Authentication
-   failed." na cor de alerta, o cartão rasga como no login (7 px em 4K), o som de erro toca (se os
-   sons estiverem ligados) e o campo se limpa.
-2. **Given** erros seguidos até o sistema travar novas tentativas, **When** o usuário tenta de novo,
-   **Then** a tela diz que as tentativas estão travadas e por quanto tempo, sem rasgar a cada tecla.
-3. **Given** o tempo de trava passado, **When** o usuário acerta a senha, **Then** desbloqueia
-   normalmente.
-4. **Given** a conferência demorando (o sistema leva alguns segundos pra responder a uma senha
-   errada), **When** o usuário espera, **Then** o anel gira o tempo todo, e o campo não aceita outro
-   Enter até a resposta.
+1. **Given** a senha errada, **When** Enter, **Then** o anel gira o tempo que o sistema leva (cerca de 2 s), e então as faixas de
+   interferência do boot passam pela tela do cartão, o som de erro toca, aparece "Authentication failed." na cor de alerta e o
+   campo se limpa. **Evidência:** `lab/burst`, dump.
+2. **Given** a conferência em andamento, **When** a pessoa aperta Enter ou digita, **Then** nada muda até a resposta.
+   **Evidência:** dump antes e depois de `lab/key`.
+3. **Given** erros até o sistema travar, **When** a pessoa tenta de novo, **Then** a tela diz "Too many failed attempts. Try again
+   in m:ss." e conta o tempo, sem faixa nem som a cada tecla. **Evidência:** screenshot, dump, `faillock --user arch`.
+4. **Given** o tempo passado, **When** a senha certa, **Then** desbloqueia. **Evidência:** dump, `LockedHint`.
+5. **Given** o campo vazio, **When** Enter, **Then** nada vai pro sistema e nada muda. **Evidência:** dump, `journalctl` sem tentativa.
+6. **Given** Reduce motion ligado, **When** a senha errada, **Then** não há faixas: só a mensagem e o som. **Evidência:** `lab/burst`.
 
 ---
 
-### User Story 3 - Bloquear sozinho: sem uso e antes de suspender (Priority: P1)
+### User Story 3 - Queda com a tela bloqueada (Priority: P1)
 
-O dono deixa o computador parado. Depois do tempo escolhido em SYSTEM › Power, a tela bloqueia
-sozinha. E, se o computador suspender (pelo menu, pela tampa ou pelo sistema), ele já volta
-bloqueado: o primeiro quadro depois de acordar é a tela de bloqueio, nunca o desktop.
+O shell cai com a tela trancada. A sessão continua trancada, e em segundos a tela de bloqueio volta. Se nem isso der, a pessoa
+entra por um TTY.
 
-**Why this priority**: O bloqueio que só funciona quando a pessoa lembra de bloquear não protege. O
-Serpantinum faz isso hoje na máquina do dono.
+**Why this priority**: Um bloqueio que se abre numa queda não é bloqueio.
 
-**Independent Test**: Na VM, com o tempo encurtado por uma opção de teste: deixar parada e conferir
-que bloqueia no tempo; suspender pela VM, acordar e conferir pelas capturas do lab que nenhum quadro
-mostra o desktop.
+**Independent Test**: Na VM, com a tela bloqueada, matar o shell e medir.
 
 **Acceptance Scenarios**:
 
-1. **Given** "Lock after" em 5 min (o padrão), **When** ninguém mexe no teclado nem no mouse por 5
-   min, **Then** a tela bloqueia.
-2. **Given** um vídeo em tela cheia ou outro programa pedindo pra tela não apagar, **When** o tempo
-   passa, **Then** a tela não bloqueia sozinha.
-3. **Given** "Lock before suspend" ligado (o padrão), **When** o computador suspende por qualquer
-   caminho, **Then** a tela bloqueia antes, e ao acordar o primeiro quadro é a tela de bloqueio.
-4. **Given** "Lock after" em "Never", **When** o tempo passa, **Then** a tela não bloqueia sozinha (o
-   bloqueio antes de suspender continua valendo).
-5. **Given** a opção trocada em SYSTEM › Power, **When** a escolha muda, **Then** vale na hora, sem
-   reiniciar o shell.
+1. **Given** a tela bloqueada, **When** o shell morre (`kill -9`), **Then** nenhum quadro mostra o desktop, e a tela de bloqueio
+   volta quando o supervisor sobe o shell, pedindo a senha. **Evidência:** `lab/burst`, tempo medido, dump.
+2. **Given** a senha sendo digitada, **When** o shell morre e volta, **Then** o campo volta vazio, e as tentativas travadas continuam
+   travadas. **Evidência:** dump, `faillock`.
+3. **Given** o pedido de bloquear e o shell morrendo antes de a sessão trancar, **When** ele volta, **Then** ele tranca. **Evidência:**
+   dump, `LockedHint`.
+4. **Given** o shell que não volta (um erro de QML de teste), **When** a pessoa vai pro TTY, loga e roda `loginctl unlock-session`,
+   **Then** a sessão destrava. **When** roda `yorha shell restart`, depois de corrigir, **Then** a tela de bloqueio volta pedindo a
+   senha. **Evidência:** `lab/key` no TTY, `LockedHint`, screenshot.
+5. **Given** o arquivo de teste da pessoa pondo `allow_session_lock_restore` em falso, **When** o shell morre, **Then** a sessão
+   continua trancada e o caminho do TTY do README funciona. **Evidência:** idem.
 
 ---
 
-### User Story 4 - Várias telas (Priority: P2)
+### User Story 4 - Bloquear, apagar e suspender sozinho (Priority: P1)
 
-Com dois monitores, as duas telas ficam cobertas. O cartão de autenticação fica numa só (a do
-foco); a outra mostra o papel e o relógio. Um monitor ligado com a tela bloqueada já aparece coberto.
+O dono deixa o computador parado. Aos 4:50 a tela escurece e uma transmissão conta os segundos. Se ninguém mexer, aos 5 min a
+tela bloqueia com o corte e apaga. Aos 15 min, o computador suspende. Um vídeo tocando segura tudo.
 
-**Why this priority**: O dono usa o painel do notebook e um Dell externo. Com uma tela só, a v0 já
-funciona; com duas, ela precisa cobrir as duas pra ser segura.
+**Why this priority**: O bloqueio que depende de lembrar não protege, e a máquina que não suspende sozinha esquenta.
 
-**Independent Test**: Na VM com dois monitores: bloquear e tirar screenshot das duas telas; ligar um
-terceiro monitor com a tela bloqueada e conferir que ele aparece coberto.
+**Independent Test**: Na VM, com os tempos encurtados, deixar parada; repetir com um programa pedindo pra tela não apagar.
 
 **Acceptance Scenarios**:
 
-1. **Given** dois monitores, **When** a tela bloqueia, **Then** os dois ficam cobertos, e o cartão
-   aparece só no monitor do foco.
-2. **Given** a tela bloqueada, **When** um monitor é ligado, **Then** ele aparece coberto desde o
-   primeiro quadro.
-3. **Given** a tela bloqueada, **When** o monitor com o cartão é desligado, **Then** o cartão passa
-   pra outro monitor, com o que já foi digitado.
-4. **Given** escalas diferentes (1,25 no notebook, 1 no externo), **When** a tela bloqueia, **Then**
-   cada tela segue a regra do tamanho do jogo do design system.
+1. **Given** Lock after em 5 min, **When** ninguém mexe por 4:50, **Then** a tela escurece pra 60% em 1,5 s, sem desfoque, e a
+   transmissão diz "Locking in 10 s." e "Move the mouse or press a key to stay.", com a linha de tempo encolhendo. **Evidência:**
+   `lab/burst`, dump.
+2. **Given** o aviso, **When** a pessoa mexe o mouse ou aperta uma tecla, **Then** o véu sai em 170 ms, a transmissão sai, e a tecla
+   chega no programa. **Evidência:** `lab/burst`, o arquivo criado pelo comando digitado.
+3. **Given** o aviso, **When** os 10 s passam, **Then** a tela bloqueia com o corte. **Evidência:** `lab/burst`, `LockedHint`.
+4. **Given** Screen off after em 5 min, **When** o tempo passa, **Then** a tela apaga, depois do bloqueio quando os dois vencem
+   juntos; **When** a pessoa mexe, **Then** a tela acende. **Evidência:** `hyprctl monitors -j` (`dpmsStatus`), dump.
+5. **Given** Suspend after em 15 min e Lock before suspend ligado, **When** o tempo passa, **Then** a tela bloqueia e o sistema
+   suspende. **Evidência:** dump, `journalctl -u systemd-suspend` (B11) ou o pedido de suspender no dump.
+6. **Given** um programa pedindo pra tela não apagar (cada tipo de pedido que a B6 confirmar), **When** o tempo passa, **Then** nada
+   escurece, bloqueia, apaga nem suspende. **Evidência:** dump, `LockedHint`, `dpmsStatus`.
+7. **Given** a linha mudada no menu, **When** a escolha muda, **Then** vale na hora, contando de novo do zero. **Evidência:** dump.
+8. **Given** a tela bloqueada à mão, **When** ninguém mexe, **Then** a tela apaga e o computador suspende nos tempos de sempre.
+   **Evidência:** dump, `dpmsStatus`.
+9. **Given** a VM sem bateria, numa primeira instalação, **When** Power abre, **Then** Suspend after está em Never; com o fixture de
+   bateria, em 15 min. **Evidência:** dump.
 
 ---
 
-### User Story 5 - Screenshots determinísticos no lab (Priority: P2)
+### User Story 5 - Suspender já bloqueado (Priority: P1)
 
-Quem desenvolve abre a tela de bloqueio no lab com dados de teste (relógio fixo, nome de usuário de
-exemplo) e em cada estado (pronta, digitando, conferindo, senha errada, tentativas travadas, Caps
-Lock), sem precisar bloquear de verdade, e tira screenshots que saem iguais a cada vez.
+Pelo menu, pela tampa, pelo tempo ou pelo sistema: o computador sempre volta bloqueado. O primeiro quadro ao acordar é a tela de
+bloqueio.
 
-**Why this priority**: É o que permite revisar o visual e comparar versões. Não muda o produto, mas
-é a evidência que a constituição pede (princípio IV).
+**Why this priority**: Acordar no desktop é o pior caso de um notebook roubado.
 
-**Independent Test**: No lab, abrir cada estado pelas fixtures nos dois perfis de monitor, tirar
-screenshots duas vezes e comparar: as imagens batem.
+**Independent Test**: Na VM (se a B11 provar), suspender por cada caminho, acordar e olhar as capturas.
 
 **Acceptance Scenarios**:
 
-1. **Given** as fixtures, **When** um estado é pedido, **Then** a tela aparece nele, com o relógio
-   fixo, sem conferir senha nenhuma.
-2. **Given** duas capturas do mesmo estado, **When** são comparadas, **Then** são iguais.
-3. **Given** o modo de fixtures, **When** ele está ligado, **Then** ele nunca desbloqueia nem trava
-   uma sessão de verdade.
+1. **Given** Lock before suspend ligado, **When** o sistema vai suspender por qualquer caminho (incluindo hibernar), **Then** a tela
+   bloqueia com o corte antes, e o primeiro quadro ao acordar é a tela de bloqueio. **Evidência:** `lab/burst` depois de acordar.
+2. **Given** a tela já bloqueada, **When** o sistema suspende, **Then** não há espera nenhuma. **Evidência:** tempo entre o sinal e o
+   sono, no dump.
+3. **Given** o bloqueio sem confirmar em 5 s (um fixture que atrasa), **When** o prazo passa, **Then** o sistema dorme assim mesmo, e
+   ao acordar a tela bloqueia na hora e o log diz o que houve. **Evidência:** log, dump.
+4. **Given** Lock before suspend desligado, **When** o sistema suspende, **Then** não bloqueia. **Evidência:** dump.
+5. **Given** a rodada inteira, **When** `systemd-inhibit --list` é lido de segundo em segundo, **Then** o produto só aparece com
+   `delay`, nunca com `block`. **Evidência:** a lista gravada.
+
+---
+
+### User Story 6 - A tampa (Priority: P1)
+
+Na mesa, com o Dell: o dono fecha a tampa, a tela do notebook apaga e as janelas vão pro Dell. Abre, e ela volta. Sem o Dell: fecha
+a tampa e o notebook bloqueia e dorme. Se ele desplugar o Dell com a tampa fechada, também dorme.
+
+**Why this priority**: É a regra do dono, e é a queixa da mochila quente.
+
+**Independent Test**: Na VM com a tampa falsa (B8) e a `headless` como outra tela; o resto, na lista do dono.
+
+**Acceptance Scenarios**:
+
+1. **Given** outra tela ligada, **When** a tampa fecha, **Then** a embutida apaga, os workspaces dela vão pra outra tela, nada
+   suspende, e nada é gravado no arranjo; **When** a tampa abre, **Then** a embutida volta ao arranjo do conjunto e os workspaces
+   voltam pra ela. **Evidência:** `monitors all -j`, `workspaces -j`, arquivo de estado da 018.
+2. **Given** o cenário acima com o shell parado, **When** a tampa fecha e abre, **Then** o mesmo. **Evidência:** idem, com `pgrep`.
+3. **Given** nenhuma outra tela ligada, **When** a tampa fecha, **Then** a tela bloqueia (com Lock before suspend) e o sistema
+   suspende, pela regra do próprio sistema. **Evidência:** dump, `journalctl -u systemd-suspend` (B8, B11), lista do dono.
+4. **Given** a tampa fechada com outra tela, **When** a última tela de fora sai, **Then** a embutida não acende, a tela bloqueia e o
+   sistema suspende. **Evidência:** `monitors all -j` durante a saída, dump.
+5. **Given** a outra tela conectada mas desligada na DISPLAYS, **When** a tampa fecha, **Then** é o caso sem outra tela. **Evidência:**
+   dump.
+6. **Given** a sessão começando com a tampa fechada e outra tela, **When** o compositor e o shell sobem, **Then** a embutida fica
+   apagada desde o começo. **Evidência:** `monitors all -j` logo depois do login.
+7. **Given** a tela bloqueada com o cartão na embutida e outra tela, **When** a tampa fecha, **Then** o cartão passa pra outra tela,
+   com o que foi digitado. **Evidência:** dump, screenshot.
+8. **Given** o arquivo de sistema de teste com `HandleLidSwitch=lock`, **When** Power abre, **Then** Lid closed avisa que a máquina
+   fica acordada com a tampa fechada. **Evidência:** dump, screenshot.
+9. **Given** uma máquina sem tampa, **When** Power abre, **Then** Lid closed está apagada, com "No lid on this machine.". **Evidência:**
+   dump, screenshot (a VM é esse caso).
+10. **Given** um bind de tampa no arquivo de teste da pessoa, **When** a tampa fecha, **Then** o produto não apaga nada, e a linha diz
+    que a config da pessoa cuida da tampa. **Evidência:** `monitors all -j`, dump.
+
+---
+
+### User Story 7 - Dormir de verdade (Priority: P2)
+
+O dono abre Power › Lid closed e vê como a máquina dorme. Se o sono profundo existe e não está em uso, a linha avisa e oferece o
+comando pra copiar. Se a máquina não dormiu de verdade, o produto diz depois.
+
+**Why this priority**: O pedido de fundo é "fechar a tampa termina com a máquina dormindo". O produto não pode mexer no sistema,
+mas pode mostrar e avisar.
+
+**Independent Test**: Por fixture, os três modos e uma medida de sono ruim; o resto, na lista do dono.
+
+**Acceptance Scenarios**:
+
+1. **Given** o fixture `[s2idle] deep`, **When** Lid closed tem o foco, **Then** o card diz o modo, avisa que o sono profundo está
+   disponível e não está em uso, e Enter copia o comando. **Evidência:** screenshot, dump, a área de transferência da VM.
+2. **Given** o fixture só `s2idle`, ou `[deep]`, **When** o mesmo, **Then** não há aviso nem comando. **Evidência:** dump.
+3. **Given** a medida do sono confiável (B12) e o fixture "não chegou ao sono do hardware", **When** a máquina acorda, **Then** uma
+   transmissão diz isso, e o card mostra a última medida. **Evidência:** screenshot, dump.
+4. **Given** a tampa fechada sem outra tela e o sono bloqueado (um `systemd-inhibit --what=sleep --mode=block` de teste), **When** a
+   tampa abre, **Then** uma transmissão diz que o computador não dormiu e quem segurou. **Evidência:** screenshot, dump.
+5. **Given** a rodada inteira, **When** termina, **Then** nada em `/etc` nem em `/sys/power` mudou. **Evidência:** `sha256sum` e
+   `cat /sys/power/mem_sleep` antes e depois.
+
+---
+
+### User Story 8 - Duas telas (Priority: P2)
+
+Com o notebook e o Dell, as duas ficam cobertas. O cartão fica na tela que tinha o foco quando bloqueou e não segue o ponteiro. A
+outra mostra o papel e o relógio. Se a tela do cartão sai, ele vai pra outra.
+
+**Why this priority**: É a mesa do dono. Com uma tela, o resto já funciona.
+
+**Independent Test**: Na VM, com a `headless`.
+
+**Acceptance Scenarios**:
+
+1. **Given** duas telas e o foco na segunda, **When** a tela bloqueia, **Then** as duas ficam cobertas e o cartão está na segunda. A
+   outra tem o cabeçalho, o relógio, a data e a marca, sem os cartões. **Evidência:** screenshot das duas, dump.
+2. **Given** a tela bloqueada, **When** o ponteiro vai pra outra tela e clica, **Then** o cartão não muda de tela, e o que a pessoa
+   digita continua chegando nele. **Evidência:** dump, `lab/click`, `lab/key`.
+3. **Given** a tela bloqueada, **When** uma tela é ligada, **Then** ela aparece coberta desde o primeiro quadro. **Evidência:**
+   `lab/burst`.
+4. **Given** três caracteres digitados, **When** a tela do cartão sai, **Then** o cartão aparece na que sobrou, com os três quadrados;
+   **When** a tela volta, **Then** o cartão continua onde está. **Evidência:** dump, screenshot.
+5. **Given** escalas diferentes (1,25 e 1), **When** a tela bloqueia, **Then** cada tela segue a regra do tamanho do jogo, e as linhas
+   finas a do `Tokens.vline`. **Evidência:** screenshot, `geometry` no dump.
+
+---
+
+### User Story 9 - Outro bloqueador ou o hypridle (Priority: P2)
+
+Quem vem de outro desktop pode ter o hyprlock e o hypridle. O produto não mexe na config de ninguém: os dois convivem sem duas
+telas de bloqueio e sem dois contadores.
+
+**Why this priority**: É o caso comum de quem vem do Serpantinum ou de dotfiles prontos.
+
+**Independent Test**: Na VM, com o hyprlock e o hypridle instalados numa camada descartável.
+
+**Acceptance Scenarios**:
+
+1. **Given** o hyprlock já trancando a sessão, **When** chega `loginctl lock-session`, **Then** o produto não mostra nada, não tenta de
+   novo e escreve no log. **Evidência:** dump (`heldByOther`), screenshot, log.
+2. **Given** o produto já trancando, **When** o hyprlock é aberto, **Then** só a tela do produto aparece. **Evidência:** screenshot, saída
+   do hyprlock.
+3. **Given** o hypridle rodando, **When** Power abre, **Then** Screen off after, Lock after e Suspend after estão apagadas com "hypridle
+   is handling idle time.", e o produto não conta tempo nenhum. **Evidência:** dump, screenshot, contagem de ações do produto.
+4. **Given** o hypridle parado, **When** Power abre de novo, **Then** as linhas voltam a valer. **Evidência:** dump.
+
+---
+
+### User Story 10 - Estados por fixture no lab (Priority: P2)
+
+Quem desenvolve abre a tela de bloqueio em cada estado, com relógio fixo e um usuário de exemplo, sem trancar nada, e os
+screenshots saem iguais a cada vez.
+
+**Why this priority**: É a evidência que a constituição pede, e o jeito de comparar com o protótipo.
+
+**Independent Test**: Abrir cada estado nos dois perfis, duas vezes, e comparar.
+
+**Acceptance Scenarios**:
+
+1. **Given** as fixtures, **When** um estado é pedido (pronta, digitando, conferindo, senha errada, travada, Caps Lock, outra tela, aviso
+   do tempo sem uso, cada variante de Lid closed), **Then** a tela aparece nele, sem PAM e sem trancar. **Evidência:** screenshots, dump.
+2. **Given** duas capturas do mesmo estado, **When** comparadas, **Then** são iguais. **Evidência:** `lab/diffshot`.
+3. **Given** o modo de fixtures, **When** ligado, **Then** ele nunca tranca nem destrava a sessão, nunca chama o PAM e nunca suspende.
+   **Evidência:** `LockedHint`, `journalctl`, dump.
 
 ### Edge Cases
 
-- **O shell cai com a tela bloqueada:** a sessão continua bloqueada (o compositor não mostra o
-  desktop), e o supervisor que sobe o shell de novo traz a tela de bloqueio de volta. Se nem isso
-  der, a pessoa desbloqueia por um terminal de texto (TTY) com um comando documentado no README.
-- **Bloquear duas vezes** (o menu e o tempo sem uso ao mesmo tempo): fica uma tela só, sem animação
-  por cima de animação.
-- **Bloquear com o menu de pausa, um diálogo ou uma transmissão abertos:** eles somem antes da tela
-  de bloqueio cobrir, e não voltam por cima dela.
-- **Teclas de volume e brilho com a tela bloqueada:** continuam funcionando (os atalhos do arquivo
-  do produto já valem com a tela travada).
-- **Senha vazia + Enter:** não manda nada pro sistema, sem erro.
-- **Usuário sem senha:** fora da v0; o bloqueio não deve deixar a sessão inacessível (o comportamento
-  exato fica pro plano).
-- **Movimento reduzido ligado:** sem o rasgo e sem as varreduras, como no login.
+- **Bloquear duas vezes** (o menu e o tempo juntos): uma tela só, sem animação sobre animação.
+- **Bloquear com o menu de pausa, um diálogo ou uma transmissão abertos:** somem antes, e não voltam por cima.
+- **Bloquear durante a contagem de 15 s da DISPLAYS (018):** ninguém responde, então o arranjo volta, como sem resposta.
+- **A tampa fecha durante os 0,3 s dos triângulos:** o corte vence, e a sessão tranca na hora.
+- **Teclas de volume e de luz com a tela bloqueada:** continuam valendo (os binds `locked` do arquivo do produto).
 - **Hora mudando com a tela bloqueada** (fuso, horário de verão): o relógio acompanha.
+- **Tela bloqueada sem nenhuma tela ligada** (tampa fechada, a última de fora saindo): o compositor confirma o bloqueio sem telas
+  (B1) antes de suspender.
+- **Usuário sem senha:** fora desta spec, mas o bloqueio nunca deixa a sessão sem jeito de entrar. O plano decide como.
+- **A tampa fecha e abre em menos de 1 s:** vale o último estado.
+- **Notebook espelhado no Dell (018), tampa fechada:** o espelho vira tela normal (018 FR-050), e volta a espelhar ao abrir.
+- **A pessoa desliga a embutida na DISPLAYS e abre a tampa:** ela continua desligada. O arranjo do conjunto manda.
+- **Limite: o shell fora do ar.** O tempo sem uso para de contar até o supervisor subir o shell de novo (segundos), e recomeça do zero.
+  Uma tela apagada pelo produto acende quando o shell sobe.
+- **Limite: o shell fora do ar na hora exata de suspender.** Ninguém pede o bloqueio antes. Ao subir, o shell bloqueia se a máquina
+  dormiu enquanto ele estava fora (B3). Até lá, o desktop pode aparecer.
+- **Limite: um pedido pra tela não apagar que o produto não vê** (B6): a tela pode apagar com o vídeo tocando. As notas da release dizem
+  quais pedidos valem.
+- **Limite: o bloqueio que não confirma em 5 s antes de dormir:** a máquina dorme assim mesmo, e ao acordar o desktop pode aparecer até a
+  tela de bloqueio cobrir. O log diz.
 
 ## Requirements *(mandatory)*
 
@@ -196,114 +396,283 @@ screenshots duas vezes e comparar: as imagens batem.
 
 **Bloquear e desbloquear**
 
-- **FR-001**: O shell MUST atender o pedido de bloquear da sessão (`loginctl lock-session`, o que
-  POWER › Lock já manda) e cobrir todas as telas em menos de 1 s.
-- **FR-002**: O bloqueio MUST ser o do YoRHa-Shell quando o produto está instalado e o shell está
-  rodando. [NEEDS CLARIFICATION: e quando a pessoa já tem outro bloqueador ligado ao mesmo pedido
-  (o hyprlock com o hypridle, por exemplo, que é o caso comum de quem vem do Serpantinum)? O
-  YoRHa-Shell assume sozinho, com uma opção pra desligar o dele, ou só atende se a pessoa ligar o
-  dele? O produto não mexe na config da pessoa (princípio II), então dois bloqueadores podem
-  aparecer juntos se os dois atenderem.]
-- **FR-003**: A tela MUST conferir a senha do usuário da sessão pelo PAM do sistema, sem guardar a
-  senha em lugar nenhum além da memória durante a conferência.
-- **FR-004**: Desbloquear MUST devolver a sessão como estava: as janelas, o workspace e o foco.
-- **FR-005**: Com a tela bloqueada, nenhum conteúdo do desktop, nem transmissões, nem o menu, MUST
-  aparecer em nenhuma tela. Se o shell cair, a sessão MUST continuar bloqueada.
-- **FR-006**: O README MUST dizer como desbloquear por um terminal de texto se a tela de bloqueio
-  não voltar.
+- **FR-001**: O shell MUST trancar a sessão com o bloqueio seguro do próprio Quickshell (o protocolo de bloqueio de sessão do Wayland),
+  nunca com o hyprlock nem outro programa. POWER › Lock MUST pedir esse bloqueio direto, e o shell MUST atender também
+  `loginctl lock-session`, venha de onde vier.
+- **FR-002**: O shell MUST cobrir todas as telas em menos de 1 s depois do pedido, e só se dar por trancado quando o compositor confirmar.
+  Nenhum quadro do desktop MUST aparecer depois disso.
+- **FR-003**: O shell MUST manter o `LockedHint` da sessão no logind igual ao estado real (trancada ou não).
+- **FR-004**: Desbloquear MUST devolver a sessão como estava: janelas, workspace e foco.
+- **FR-005**: A entrada MUST ter os triângulos do menu de pausa (0,3 s) só no bloqueio pedido pelo menu do produto. Durante eles, nenhuma
+  tecla nem clique chega em programa nenhum, e o bloqueio entra logo depois, sem um quadro do desktop entre os dois (B13). Todo outro
+  bloqueio (`loginctl lock-session`, tempo sem uso, antes de suspender, tampa) MUST entrar com o corte: o papel cobre no primeiro quadro
+  e os painéis sobem em fade.
+- **FR-006**: A saída MUST ter os triângulos (0,23 s) sobre o desktop já destravado, depois de os painéis saírem em 120 ms (B13).
+- **FR-007**: Com a tela trancada, nada do desktop, nenhuma transmissão, nem o menu, nem o OSD MUST aparecer. Os menus e diálogos abertos
+  fecham antes.
 
 **A cara**
 
-- **FR-007**: A tela MUST seguir a família do LOGIN da 011: o fundo da cena "Menu", as réguas do
-  shell no tamanho do jogo, um cabeçalho no mesmo estilo (texto nosso), o relógio com a data no
-  centro e o cartão de autenticação à direita com o nome do usuário, o campo de quadradinhos e as
-  mensagens. Sem lista de usuários, sem Session, sem Reboot e sem Shut down na v0.
-- **FR-008**: A espera da conferência MUST usar o anel de carregamento do cursor. A senha errada
-  MUST mostrar "Authentication failed." na cor de alerta, com o rasgo do login, e limpar o campo. As
-  tentativas travadas pelo sistema MUST aparecer com o tempo que falta. O Caps Lock MUST aparecer
-  como no login.
-- **FR-009**: A tela MUST NOT ter som de digitação. Os sons de confirmar e de erro MAY tocar,
-  seguindo "Interface sounds" e o volume do shell.
+- **FR-008**: A tela MUST ser a direção A do protótipo, irmã do LOGIN da 011: o papel da cena "Menu", as réguas em y 48 e 1012, o
+  cabeçalho, o relógio grande com a data no centro, o cartão Status à esquerda, o cartão Authentication à direita e a barra de teclas
+  (Enter Unlock, Esc Clear). Sem lista de usuários, sem Session, sem Reboot, sem Shut down.
+- **FR-009**: O cartão Status MUST mostrar, em Lock information "recomendado": a bateria (medidor e %), o número de transmissões não lidas,
+  a hora do bloqueio ("Locked at 13:37") e o teclado, só com mais de um layout. "Mínimo": só a bateria. "Nenhuma": sem o cartão. Sem
+  bateria, a linha dela não aparece. Nunca o texto de uma notificação, música, títulos de janela, rede, nome da máquina ou uma imagem
+  do desktop.
+- **FR-010**: Os textos MUST ser em inglês, em `Strings.qml`: "LOCKED" e "-Session" no cabeçalho, "YoRHa-Shell" e "SESSION LOCKED" sob o
+  relógio, e as mensagens desta spec. Nenhum texto do jogo.
+- **FR-011**: O campo MUST mostrar um quadrado por caractere, como no login: o "…" quando passa da largura, Backspace apaga um, Esc limpa.
+- **FR-012**: A espera da conferência MUST usar o anel Loading_Circle, a única animação de espera.
+- **FR-013**: Valem as regras do projeto: tamanho do jogo pela altura de cada tela, linhas finas com `Tokens.vline`, nenhum asset do
+  jogo, Reduce motion como no resto do shell (sem triângulos, sem interferência e sem os painéis subindo: só corte e fade).
 
-**Bloquear sozinho**
+**A senha**
 
-- **FR-010**: SYSTEM › Power MUST ganhar "Lock after" (1 min, 5 min, 10 min, 15 min, 30 min, Never;
-  padrão 5 min) e "Lock before suspend" (padrão ligado), valendo na hora. [NEEDS CLARIFICATION: a v0
-  também faz funcionar as opções de Power que hoje são só de exemplo ("Screen off after", "Suspend
-  after" e "Lid closed")? Sem elas, quem vem do Serpantinum perde o apagar da tela e o suspender
-  sozinho, se eles estiverem no Serpantinum e não na config dela; com elas, a spec cresce.]
-- **FR-011**: O tempo sem uso MUST respeitar os pedidos de programas pra tela não apagar (vídeo,
-  apresentação).
-- **FR-012**: Com "Lock before suspend" ligado, a tela MUST estar bloqueada antes de o computador
-  suspender, e o primeiro quadro depois de acordar MUST ser a tela de bloqueio.
+- **FR-014**: A senha MUST ser conferida pelo PAM do sistema, com o serviço que o plano escolher (B5). As tentativas travadas MUST ser as
+  do sistema (`faillock`), com o tempo que falta. Se a B5 mostrar que o `faillock` não alcança o shell, o shell MUST contar com os números
+  do `faillock.conf` da pessoa (no Arch, 3 erros e 10 min), e a conta MUST sobreviver a um reinício do shell.
+- **FR-015**: A senha MUST ficar só na memória, durante a conferência, e ser apagada depois. Ela MUST NOT ir pra log, dump, arquivo, linha
+  de comando de processo nem variável de ambiente.
+- **FR-016**: A senha errada MUST mostrar a interferência do boot na tela do cartão (faixas escuras paradas, de 1 a 8 quadros, com o
+  conteúdo deslocado), tocar o som de erro, mostrar "Authentication failed." na cor de alerta e limpar o campo. A conferência em andamento
+  MUST travar o campo e o Enter. Campo vazio + Enter MUST NOT chamar o PAM. O Caps Lock MUST aparecer como "Caps Lock is on.".
+- **FR-017**: Os sons de erro e de confirmar (Enter) MUST tocar, seguindo "Interface sounds". Digitar MUST NOT tocar som nenhum, e não
+  existe opção pra isso.
 
-**Telas**
+**Queda e volta**
 
-- **FR-013**: Todo monitor MUST ficar coberto, inclusive os ligados com a tela bloqueada. O cartão
-  MUST ficar só no monitor do foco e passar pra outro, com o que foi digitado, se esse monitor sair.
+- **FR-018**: Se o shell cair com a sessão trancada, ela MUST continuar trancada. O compositor garante: o protocolo proíbe destravar quando
+  o cliente morre. Entre a queda e a volta, aparece a tela vermelha do Hyprland, que não é do produto.
+- **FR-019**: O arquivo do produto (`yorha-shell.lua`) MUST ligar `misc:allow_session_lock_restore`, pra o shell poder trancar de novo. Se o
+  arquivo da pessoa disser o contrário, vale o dela (D2), e só o caminho do TTY resolve.
+- **FR-020**: Ao subir, o shell MUST trancar de novo, com o corte, se a sessão estava trancada por ele ou se havia um pedido de trancar que
+  ele não completou. A marca fica na pasta de execução do produto, que some no logout. O campo volta vazio.
+- **FR-021**: `loginctl unlock-session` MUST destravar. É o caminho do TTY quando a tela não volta. O README MUST dizer o passo a passo:
+  trocar de TTY, logar, `yorha shell restart` pra ter a tela de volta, ou `loginctl unlock-session` pra destravar sem ela.
 
-**Opções e testes**
+**Tempo sem uso**
 
-- **FR-014**: As alternativas de design MUST ser opções trocadas na hora em SYSTEM › Power, com a
-  recomendada como padrão: o relógio (`big`, `small`, `none`, como no login; padrão `big`). O
-  movimento reduzido MUST valer como no resto do shell.
-- **FR-015**: A tela MUST ter um modo de fixtures pro lab, com o relógio fixo, um usuário de
-  exemplo e cada estado (pronta, digitando, conferindo, senha errada, tentativas travadas, Caps
-  Lock), que nunca bloqueia nem desbloqueia uma sessão de verdade.
-- **FR-016**: O estado da tela MUST poder ser lido por um comando (bloqueada ou não, o estado do
-  cartão), pros testes do lab.
-- **FR-017**: A tela MUST escrever no log do shell cada troca de estado, sem a senha, e sem erro de
-  QML num ciclo normal.
+- **FR-030**: SYSTEM › Power MUST ter, valendo na hora:
+  - Screen off after: 1, 2, 5, 10, 15 e 30 min, e Never; padrão 5 min;
+  - Lock after: 1, 2, 5, 10, 15 e 30 min, e Never; padrão 5 min;
+  - Suspend after: 5, 10, 15, 30 e 60 min, e Never; padrão 15 min, ou Never numa máquina sem bateria interna (a de um mouse não conta);
+  - Lock before suspend: ligado.
+- **FR-031**: O tempo sem uso MUST ser contado pelo monitor de ociosidade embutido no Quickshell, sem programa novo e sem depender do
+  hypridle. Os pedidos de programas pra tela não apagar MUST valer pras quatro coisas (escurecer, bloquear, apagar, suspender). A B6
+  lista quais pedidos o produto vê.
+- **FR-032**: Uma linha mudada MUST valer na hora, e o tempo MUST recomeçar do zero.
+- **FR-033**: 10 s antes de bloquear por tempo, com a tela acesa, a tela MUST escurecer pra 60% em 1,5 s, sem desfoque, com a transmissão
+  "Locking in N s." e "Move the mouse or press a key to stay." e a linha de tempo de 3 px. Qualquer movimento ou tecla MUST cancelar (o
+  véu sai em 170 ms), e a tecla chega no programa. Com a tela apagada, não há aviso.
+- **FR-034**: Quando Lock after e Screen off after vencem juntos, a tela MUST bloquear antes de apagar. Com a tela trancada, os tempos de
+  apagar e de suspender MUST continuar valendo.
+- **FR-035**: Apagar a tela MUST passar pelo adaptador. Qualquer tecla ou movimento MUST acendê-la. Ao subir, o shell MUST acender as telas
+  que ele apagou.
+- **FR-036**: Suspend after MUST pedir a suspensão ao sistema (logind), que respeita os bloqueios dos outros programas.
+
+**Suspender**
+
+- **FR-037**: Com Lock before suspend ligado, o shell MUST segurar o sono com um atraso do logind (`delay`) até a sessão estar trancada, e
+  soltar na hora. O produto MUST NOT segurar o sono com `block`, nem tomar o controle da tampa, do botão de energia ou das teclas de
+  suspender: assim ele nunca deixa a máquina acordada. Se o bloqueio não confirmar no prazo do sistema (5 s no Arch), a máquina dorme
+  assim mesmo.
+- **FR-038**: O primeiro quadro depois de acordar MUST ser a tela de bloqueio, pra todo caminho de suspender e de hibernar.
+- **FR-039**: Com a sessão já trancada, o shell MUST soltar o sono na hora.
+- **FR-040**: Se a máquina dormiu com o shell fora do ar e Lock before suspend ligado, o shell MUST trancar ao subir (B3).
+
+**A tampa**
+
+- **FR-041**: "Outra tela" MUST querer dizer uma tela ligada além da embutida, no arranjo valendo (uma conectada e desligada na DISPLAYS
+  não conta).
+- **FR-042**: Com outra tela, fechar a tampa MUST apagar só a embutida, sem gravar nada no arranjo (018 FR-043), com os workspaces dela indo
+  pra outra tela, e nada suspende. Abrir MUST devolver a embutida ao arranjo do conjunto, com os workspaces que eram dela (B9). Isso MUST
+  funcionar com a sessão trancada e com o shell fora do ar.
+- **FR-043**: Sem outra tela, fechar a tampa MUST seguir a regra do sistema pra tampa. No padrão do Arch (e na máquina do dono, lido em
+  06.11: `HandleLidSwitch=suspend`, `HandleLidSwitchDocked=ignore`), o sistema suspende, e o produto só bloqueia antes (FR-037). Se a
+  última outra tela sai com a tampa fechada, ou é desligada, MUST ser o mesmo caso: a embutida não acende, e, se o sistema não suspender
+  sozinho em poucos segundos (B10), o produto pede a suspensão, desde que a regra do sistema pra tampa seja suspender ou hibernar.
+- **FR-044**: Com a tampa fechada, o produto MUST NOT acender a embutida, nem pela regra da 018 FR-049. É a exceção à 018.
+- **FR-045**: A sessão que começa com a tampa fechada (login, reload, o shell subindo) MUST seguir a mesma regra, desde o começo.
+- **FR-046**: Power › Lid closed MUST virar uma linha de leitura (`sys.power.lid`), sem escolhas. O valor diz o que fechar a tampa faz
+  agora: "Turn off this screen" com outra tela, ou a ação do sistema sem ela ("Suspend", "Hibernate", "Lock only", "Nothing"). O card diz
+  os dois casos e o modo de sono (FR-049). Sem tampa, a linha MUST ficar apagada com "No lid on this machine." (019 FR-004).
+- **FR-047**: O produto MUST NOT editar o `logind.conf`, o `sleep.conf` nem nada em `/etc` ou `/sys`. Se a regra do sistema não for a do
+  dono, vale a do sistema, e a linha diz qual é. Com "Lock only" ou "Nothing" sem outra tela, o card MUST avisar que a máquina fica
+  acordada com a tampa fechada.
+- **FR-048**: Se o arquivo da pessoa já tem um bind de tampa, vale o dela (D2): o produto não apaga nada, e a linha diz que a config da
+  pessoa cuida da tampa (B16).
+
+**Dormir de verdade**
+
+- **FR-049**: O card de Lid closed MUST mostrar o modo de sono do sistema. Se o sono profundo (`deep`) existe e não é o modo em uso, o card
+  MUST avisar e Enter MUST copiar o comando que muda isso (B12 escolhe o comando; o candidato é um `MemorySleepMode=deep` em
+  `/etc/systemd/sleep.conf.d/`). O texto MUST dizer pra testar na própria máquina, porque algumas não acordam bem do sono profundo. O
+  produto nunca roda o comando. A máquina do dono está nesse caso (`[s2idle] deep`, lido em 06.11); se é isso que esquenta a mochila, só o
+  teste no hardware diz.
+- **FR-050**: Bloquear e fechar a tampa MUST terminar com a máquina dormindo. O produto MUST cumprir a parte dele: não segurar o sono
+  (FR-037), bloquear rápido e suspender no caso da FR-043.
+- **FR-051**: Se a B12 mostrar que a medida do sono do hardware é confiável, o produto MUST, ao acordar, dizer numa transmissão quando a
+  máquina não chegou ao sono do hardware, e o card de Lid closed MUST mostrar a última medida. Se não for confiável, o produto não mede, e
+  as notas da release dizem.
+- **FR-052**: Se a tampa ficou fechada sem outra tela e a máquina não suspendeu, o produto MUST dizer numa transmissão, ao abrir, que ela
+  não dormiu e quem segurou (a lista de bloqueios do logind, como a POWER já lê).
+
+**Convivência**
+
+- **FR-053**: O produto MUST NOT editar a config de outro bloqueador ou de outro contador (hyprlock, hypridle, swayidle) nem depender
+  deles.
+- **FR-054**: Com o hypridle ou o swayidle rodando, Screen off after, Lock after e Suspend after MUST ficar apagadas, com o motivo
+  ("hypridle is handling idle time."), e o produto MUST NOT contar tempo. Elas voltam a valer quando ele para.
+- **FR-055**: Se outro bloqueador já tranca a sessão, o compositor recusa o segundo pedido (o protocolo prevê isso). O produto MUST aceitar
+  a recusa: não mostra nada, não tenta de novo enquanto o outro tranca, e escreve no log. Se o produto tranca primeiro, o outro é que é
+  recusado. Sempre fica uma tela de bloqueio só (B4).
+- **FR-056**: Lock before suspend MUST continuar valendo com outro bloqueador: se ele tranca primeiro, o produto solta o sono na hora.
+
+**Duas telas**
+
+- **FR-058**: Toda tela MUST ficar coberta, inclusive uma ligada com a sessão trancada, desde o primeiro quadro.
+- **FR-059**: O cartão Authentication e o Status MUST ficar na tela que tinha o foco quando a sessão trancou. Eles MUST NOT seguir o
+  ponteiro, um clique ou o foco do teclado.
+- **FR-060**: As teclas MUST chegar no cartão com o ponteiro em qualquer tela (B14).
+- **FR-061**: As outras telas MUST mostrar o papel e o relógio: o cabeçalho, o relógio, a data e a marca, sem os cartões e sem a barra de
+  teclas.
+- **FR-062**: Se a tela do cartão sai (cabo, tampa, desligada), o cartão MUST passar pra uma que sobrou, a primeira na numeração da 018, com
+  o que foi digitado e o estado da conferência. Quando ela volta, o cartão MUST ficar onde está.
+- **FR-063**: Cada tela MUST desenhar no tamanho do jogo pela altura dela.
+
+**Opções, o arquivo e a primeira vez**
+
+- **FR-064**: SYSTEM › Power MUST ter Lock clock (Big, Small, None; padrão Big) e Lock information (Recommended, Minimum, None; padrão
+  Recommended), valendo na hora. As outras alternativas do protótipo ficam fixas nas escolhas do dono (P2).
+- **FR-065**: As linhas do produto desta spec MUST ter chave no `shell.json` e seguir a regra do arquivo da 019 (FR-041): o valor do menu
+  vale até a pessoa editar aquela chave. `settings reset` MUST voltar só essas linhas ao padrão.
+- **FR-066**: Os padrões MUST valer da primeira vez que o produto é instalado (o Never da máquina sem bateria é decidido nessa hora). Um
+  update que mude um padrão MUST NOT mudar a máquina de quem já instalou.
+- **FR-067**: O produto MUST NOT trazer programa novo pra `system/deps`.
+
+**Adaptador, fixtures e testes**
+
+- **FR-070**: O que depende do compositor (trancar, apagar a tela, a tela em foco, a tampa) MUST passar pelo adaptador, com as capacidades
+  `sessionLock`, `screenPower` e `lidSwitch`. Num compositor sem a capacidade, a linha some (019 FR-045). **Exceção à 019 FR-044:** apagar e
+  acender a embutida pela tampa roda dentro do compositor, sem o shell, como a 018 FR-061. Só o Hyprland entra na 0.1.0.
+- **FR-071**: Os domínios de fixture MUST cobrir: o estado do cartão, a tampa (sem tampa, aberta, fechada, com outra tela), os modos de
+  sono, a medida do último sono, a bateria, o hypridle rodando e o outro bloqueador. Com fixture, nada tranca, destrava, chama o PAM,
+  apaga a tela nem suspende.
+- **FR-072**: Os tempos sem uso MUST poder ser encurtados por uma opção de teste do lab, que nunca existe no catálogo.
+- **FR-073**: `yorha ipc lock dump` MUST dar o estado pros testes: trancada (e se o compositor confirmou), quem tranca, a tela do cartão, o
+  estado do cartão, quantos caracteres, o tempo travado que falta, os tempos sem uso, os pedidos pra tela não apagar que o produto vê, a
+  tampa, o modo de sono e a última medida. Nunca a senha.
+- **FR-074**: O shell MUST escrever no log cada troca de estado, sem a senha, e sem erro de QML num ciclo normal.
 
 ### Key Entities
 
-- **Sessão bloqueada**: o estado da sessão (bloqueada ou não), que o sistema e o shell enxergam
-  igual.
-- **Cartão de autenticação**: o estado da conferência (pronto, digitando, conferindo, senha errada,
-  tentativas travadas), o que foi digitado (só na memória) e o monitor em que está.
-- **Opções do bloqueio**: "Lock after", "Lock before suspend" e o relógio, em SYSTEM › Power, salvas
-  como as outras opções do menu.
+- **Sessão trancada**: o estado que o compositor confirma, o `LockedHint` do logind e quem tranca (o produto ou outro).
+- **Cartão**: o estado da conferência (pronto, digitando, conferindo, senha errada, travado), o que foi digitado (só na memória) e a tela
+  em que está.
+- **Contador sem uso**: os quatro tempos (aviso, bloquear, apagar, suspender), parados enquanto um programa pede pra tela não apagar.
+- **Tampa**: aberta ou fechada, se a máquina tem uma, e o que a regra do sistema faz com ela em cada caso.
+- **Modo de sono**: os modos que o sistema oferece, o que está em uso, e a última medida, quando confiável.
+- **Linhas do produto**: Screen off after, Lock after, Suspend after, Lock before suspend, Lock clock, Lock information.
+
+### O que o plano precisa provar antes (sondagens)
+
+Na VM, no Hyprland 0.56.2 e no 0.57, sem o shell quando der, como a `prova-base` da 019.
+
+| # | Pergunta | Se não der |
+|---|---|---|
+| B1 | O `WlSessionLock` do Quickshell 0.3 cobre todas as telas em menos de 1 s e cria a superfície de uma tela nova? O compositor confirma o bloqueio sem nenhuma tela ligada? | O plano muda como cobre; sem tela, volta pro dono |
+| B2 | Com `misc:allow_session_lock_restore` no arquivo do produto, o shell reiniciado tranca de novo? O que aparece até lá? | Só o caminho do TTY, dito no README |
+| B3 | Como o shell ouve o logind (`Lock`, `Unlock`, `PrepareForSleep`) e segura o atraso sem programa novo? Como sabe, ao subir, que a máquina dormiu sem ele? | O plano escolhe outro caminho; a FR-040 vira limite |
+| B4 | No Hyprland, o segundo bloqueador recebe a recusa (`finished`), nos dois sentidos, com o hyprlock? | Volta pro dono |
+| B5 | Qual serviço do PAM (`login`, um arquivo na pasta do produto)? O `faillock` conta e trava num bloqueio sem root (os arquivos são do usuário, mas a pasta é do root)? Que texto chega, e dá pra saber quanto falta? | FR-014: o shell conta com os números do `faillock.conf` |
+| B6 | Que pedidos de "não apagar" o monitor de ociosidade vê: os do Wayland, os do logind (`systemd-inhibit --what=idle`), os do D-Bus (`org.freedesktop.ScreenSaver`, que ninguém atende sem o hypridle)? | O que não for visto vai pras notas da release |
+| B7 | Apagar e acender a tela pelo adaptador; uma tecla acende com o shell fora do ar? | O shell acende ao subir; o resto é limite |
+| B8 | Uma tampa falsa por `uinput` na VM é vista pelo logind e pelos binds `switch:` do Hyprland? | A tampa só por fixture, e o resto na lista do dono |
+| B9 | Apagar a embutida dentro do compositor, sem o shell, com a sessão trancada; o estado da tampa ao começar a sessão; os workspaces voltam ao abrir? | Volta pro dono |
+| B10 | Com a tampa fechada, o logind suspende sozinho quando a última tela de fora sai? Em quanto tempo? | O produto pede a suspensão (FR-043) |
+| B11 | A VM suspende e acorda (S3 ou s2idle no QEMU com OVMF, acordar pelo QMP), e o `lab/burst` captura depois? | O sinal de dormir por fixture, e o sono na lista do dono |
+| B12 | A medida do sono do hardware (`/sys/power/suspend_stats/last_hw_sleep`) diz algo no `s2idle` e no `deep`? Qual comando do `deep` copiar? | Sem medida (FR-051), e o comando fica o candidato |
+| B13 | Os triângulos de entrada numa camada por cima, sem um quadro do desktop entre eles e o bloqueio, com as teclas presas; os de saída depois de destravar | Volta pro dono, com o corte no lugar |
+| B14 | No Hyprland, o teclado vai pra superfície de bloqueio da tela do ponteiro? As teclas chegam no cartão de qualquer tela? | O plano encaminha as teclas |
+| B15 | Como saber que o hypridle ou o swayidle está rodando, e que outro bloqueador tranca a sessão | O plano escolhe |
+| B16 | Como saber que o arquivo da pessoa tem um bind de tampa ou muda `allow_session_lock_restore` (a mesma técnica da 018 S1) | Sem detecção, os dois binds valem, e as notas dizem |
 
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
 
-- **SC-001**: Na VM, em 20 bloqueios pelo menu e pelo comando, a tela cobre tudo em menos de 1 s, e
-  nenhuma captura do lab (uma a cada 0,25 s) mostra o desktop depois do pedido.
-- **SC-002**: Na VM, 20 de 20 desbloqueios com a senha certa voltam pra sessão com as janelas no
-  lugar, e 20 de 20 tentativas com a senha errada são recusadas com a mensagem.
-- **SC-003**: Na VM, as tentativas travadas pelo sistema aparecem com o tempo que falta, e a senha
-  certa desbloqueia depois do tempo.
-- **SC-004**: Com o tempo sem uso encurtado no lab, a tela bloqueia no tempo escolhido, com no máximo
-  5 s de diferença, e não bloqueia com um programa pedindo pra tela não apagar.
-- **SC-005**: Em 10 suspensões da VM com "Lock before suspend" ligado, nenhuma captura depois de
-  acordar mostra o desktop.
-- **SC-006**: Com dois monitores, as duas telas ficam cobertas, e o cartão aparece só numa (screenshot
-  das duas nos perfis do lab).
-- **SC-007**: Em 5 quedas forçadas do shell com a tela bloqueada, a sessão continua bloqueada, e a
-  tela volta quando o shell sobe de novo.
-- **SC-008**: As capturas de cada estado das fixtures saem iguais em duas rodadas, nos dois perfis
-  de monitor, e o dono aprova o visual antes do merge.
-- **SC-009**: Em 10 ciclos de bloquear e desbloquear, o log do shell não tem erro de QML, e a senha
-  não aparece em nenhum log.
+- **SC-001**: Em 20 bloqueios por `loginctl lock-session`, pelo tempo e por fixture de suspender, toda tela fica coberta em menos de 1 s, e
+  nenhuma captura (uma a cada 0,25 s) mostra o desktop depois do pedido. Em 20 pelo menu, a cobertura termina em menos de 1 s, e nenhuma
+  captura depois dos triângulos mostra o desktop. **Evidência:** `lab/burst`, tempos, nos dois perfis.
+- **SC-002**: 20 de 20 desbloqueios com a senha certa voltam com as janelas no lugar, e 20 de 20 tentativas erradas são recusadas com a
+  mensagem. **Evidência:** `results.txt`, dump.
+- **SC-003**: As tentativas travadas aparecem com o tempo que falta, e a senha certa desbloqueia depois. **Evidência:** dump, `faillock`.
+- **SC-004**: Em 5 quedas do shell com a sessão trancada, nenhuma captura mostra o desktop, e a tela de bloqueio volta em até 10 s.
+  **Evidência:** `lab/burst`, tempos.
+- **SC-005**: Com os tempos encurtados, cada ação sem uso (aviso, bloquear, apagar, suspender) acontece no tempo, com no máximo 5 s de
+  diferença, e nenhuma acontece com cada pedido de não apagar que a B6 confirmou. **Evidência:** tempos em `results.txt`.
+- **SC-006**: Se a B11 provar, em 10 suspensões da VM com Lock before suspend ligado, nenhuma captura depois de acordar mostra o desktop.
+  **Evidência:** `lab/burst`.
+- **SC-007**: Em nenhuma rodada o produto aparece com `block` no `systemd-inhibit --list`. **Evidência:** a lista gravada a cada segundo.
+- **SC-008**: Com duas telas, as duas ficam cobertas, o cartão fica na tela do foco depois de cliques e do ponteiro na outra, e muda de
+  tela só quando a dele sai. **Evidência:** dump, screenshots das duas.
+- **SC-009**: Cada caso da tampa da User Story 6 dá a ação certa, na VM (B8) ou por fixture. **Evidência:** `results.txt`.
+- **SC-010**: Em 10 ciclos de bloquear e desbloquear, o log não tem erro de QML, e a senha de teste não aparece em log, dump, arquivo
+  de estado nem linha de comando. **Evidência:** a busca, o log.
+- **SC-011**: As capturas de cada estado das fixtures saem iguais em duas rodadas, nos dois perfis, e o dono aprova contra o protótipo.
+  **Evidência:** `lab/diffshot`, a aprovação.
+- **SC-012**: A lista de hardware fica com o dono, marcada item por item, e nenhum item se diz pronto sem ele (P1). **Evidência:** a lista
+  na entrega.
+- **SC-013**: A `check-017` e as 003, 007, 008, 018 e 019 passam em 1080 e em 1,25, nas duas versões do Hyprland, com o log sem WARN nem
+  ERROR, cada rodada medida. **Evidência:** `results.txt`, log, resumo do `lab/perf`.
+
+### A lista do dono (hardware)
+
+1. Fechar a tampa sem o Dell, com a tela bloqueada e sem: a máquina suspende, e a medida do sono (se a B12 deixar) diz que dormiu. A
+   mochila fica fria.
+2. Fechar a tampa com o Dell: só a tela do notebook apaga, as janelas vão pro Dell, e voltam ao abrir.
+3. Desplugar o Dell com a tampa fechada: bloqueia e suspende.
+4. Ligar e logar com a tampa fechada, com o Dell e sem.
+5. O aviso do sono profundo, o comando copiado, e o notebook acordando do `deep` (o risco da NVIDIA não está provado; é isto que prova).
+6. A senha da sua conta, a trava do `faillock`, o Caps Lock físico.
+7. O padrão de Suspend after com a bateria de verdade.
+8. Notebook 1,25 + Dell 1: o cartão fica na tela do foco.
+9. O vídeo no navegador segurando o apagar.
 
 ## Assumptions
 
-- **Público:** o mesmo da 015 (Arch, Hyprland 0.56+ com config em Lua). O Niri fica pra S5.
-- **O usuário da sessão** é quem desbloqueia; não há "Other user…" nem troca de usuário na v0.
-- **As tentativas travadas** vêm da regra do próprio sistema (no Arch, o padrão trava depois de
-  alguns erros seguidos); a tela só mostra, não muda a regra.
-- **A entrada da tela** é rápida (cobre tudo de uma vez e os painéis entram com um fade curto), sem
-  o glitch do login: o bloqueio tem que ser instantâneo. Um glitch como opção fica pra depois.
-- **Depois da 015:** o nome é YoRHa-Shell, e os textos e caminhos seguem o da `main` na hora do
-  plano.
-- **Fora da v0:**
-  - o agente de polkit (a outra metade da U5, numa spec própria);
-  - digital e outros jeitos de entrar além da senha;
-  - trocar de usuário, Reboot, Shut down e Suspend na tela de bloqueio;
-  - notificações, controle de música e o OSD por cima da tela de bloqueio;
-  - um papel de parede próprio do bloqueio;
-  - o glitch de entrada como opção;
-  - usuários sem senha.
-- **Máquina do dono:** como sempre, nada roda nela; o teste é em VM. A troca do Serpantinum na
-  máquina do dono é decisão dele, depois de homologar na VM (U7).
+- **Público:** o da 015 (Arch, Hyprland 0.56+ com config em Lua). Niri e Mango depois (019).
+- **O usuário da sessão** é quem desbloqueia. Não há "Other user…".
+- **O Quickshell 0.3** traz o bloqueio de sessão, o monitor de ociosidade e o PAM (lido nos tipos instalados, 0.3.1).
+- **A regra do sistema pra tampa** é a do logind. No Arch, o padrão já é a regra do dono (suspender sem outra tela, ignorar com outra).
+  Por isso a parte de suspender pode não precisar de nada do produto. O que o logind faz quando a última tela sai com a tampa fechada é a
+  B10.
+- **Os números do protótipo** (os tempos das animações, o 60% do aviso, os 10 s) valem até o plano medir.
+- **Nada roda na máquina do dono.** Os fatos dela nesta spec foram lidos, só leitura, em 06.11.
+- **Fora desta spec:** o agente de polkit (a outra metade da U5), digital e outros jeitos de entrar, trocar de usuário, botões de energia
+  na tela de bloqueio, notificações, música e OSD por cima do bloqueio, um papel de parede próprio, usuários sem senha, perfis de energia
+  e o que fazer com o carregador ligado ou não.
+- O plano técnico pode mudar nomes de chaves e de arquivos; os comportamentos e as evidências, não.
+
+## Decisões do dono
+
+- **D1.** Entra na 0.1.0 e passa pelo adaptador, como o resto. O plano parte da `019-sistema-real`.
+- **D2.** O bloqueio tranca de verdade, com o bloqueio seguro do próprio shell, não o hyprlock. A queixa: bloquear e fechar a tampa deixa
+  o notebook quente na mochila.
+- **D3.** Escolhas do protótipo (03.11): direção A (Login); relógio grande; informações recomendadas (bateria, transmissões, hora do
+  bloqueio); a senha em quadrados, um por caractere; entrada com triângulos só no bloqueio manual (por tempo ou ao suspender, o corte,
+  sem janela destravada); saída com triângulos; senha errada com a interferência do boot, não o rasgo do login; sem véu ao digitar; sons
+  de erro e de Enter ligados; aviso antes do bloqueio por tempo: escurecer e contar; a outra tela com papel e relógio; movimento reduzido
+  respeitado. Nenhum som de digitação, nunca, nem como opção.
+- **D4.** Duas telas: o cartão fica na tela que tinha o foco ao bloquear e não segue o ponteiro. Se essa tela sai, ele vai pra uma que
+  sobrou.
+- **D5.** A tampa: "se tem tela conectada, quando fechar a tampa só desativa o monitor do notebook. se não tiver, quando fechar a tela
+  entra tudo em suspensão profunda."
+- **D6.** O sono profundo: o produto nunca muda o modo de sono do sistema. A linha mostra o modo e, com o `deep` disponível e fora de uso,
+  avisa e oferece o comando. Bloquear e fechar a tampa têm que terminar com a máquina dormindo.
+- **D7.** Screen off after e Suspend after com o monitor de ociosidade do Quickshell, sem programa novo e sem o hypridle. Os tempos e o
+  resto da FR-030 são padrão do coordenador, que o dono pode mudar ao revisar.
+- **D8.** O produto tem o próprio bloqueio e não edita a config de ninguém (a pergunta da FR-002 do rascunho).
+- **D9.** "Vale pra todas" (019 D2) e "o produto só muda alguma coisa da primeira vez que ela é nova".
+- **D10.** Os textos "LOCKED -Session" e "SESSION LOCKED", em inglês: padrão do coordenador, que o dono vê na revisão.

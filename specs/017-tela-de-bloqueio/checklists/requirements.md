@@ -1,7 +1,7 @@
-# Specification Quality Checklist: Tela de bloqueio
+# Specification Quality Checklist: bloqueio, tempo sem uso e tampa
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
-**Created**: 2026-11-02
+**Created**: 2026-11-02 · **Revisado**: 2026-11-06
 **Feature**: [spec.md](../spec.md)
 
 ## Content Quality
@@ -13,8 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain (duas, pro dono: FR-002 a convivência com outro
-  bloqueador, FR-010 as outras opções de Power na v0)
+- [x] No [NEEDS CLARIFICATION] markers remain (as duas do rascunho foram respondidas pelo dono; P1 e P2 ficam em "Pro dono decidir")
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -32,12 +31,9 @@
 
 ## Notes
 
-- `loginctl lock-session`, o PAM e o Hyprland aparecem como decisões e restrições do projeto (o
-  pedido que POWER › Lock já manda, a senha do sistema, a plataforma da constituição), não como
-  detalhe de implementação. Serviço de ociosidade ou timer do shell, e como cobrir as telas, ficam
-  pro plano.
-- A v0 é enxuta de propósito (o dono quer trocar o Serpantinum nesta semana); o que fica fora está
-  listado nas Assumptions.
+- O protocolo de bloqueio do Wayland, o PAM, o logind e o Hyprland aparecem como decisões do dono e restrições do projeto (o
+  bloqueio do próprio shell, a senha do sistema, a regra do sistema pra tampa, a plataforma da constituição). O "como" fica nas
+  sondagens B1 a B16.
+- Parte da spec só se prova em hardware: a lista do dono, sem se dizer pronta sem ele (SC-012, P1).
 - O agente de polkit, a outra metade da U5 no PLAN, fica numa spec própria.
-- Pronta pro `/speckit-clarify` (as duas perguntas) e depois pro `/speckit-plan`, com a aprovação do
-  dono.
+- Pronta pro `/speckit-plan` depois da aprovação do dono e das respostas a P1 e P2.
