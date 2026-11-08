@@ -487,9 +487,15 @@ uninstall_boot_login() {
         yorha_say "nothing removed: the themes need $YORHA_PRETTY to be undone; run $YORHA_CMD boot-login uninstall, then $YORHA_CMD uninstall again"
         exit 1
     fi
+    # sudo asks on the terminal (/dev/tty), not on stdin; without one it can only fail. `sudo -n`
+    # here only tells that case apart, after the yes: it never decides whether the person is asked.
+    if ! { : </dev/tty; } 2>/dev/null && ! sudo -n true 2>/dev/null; then
+        yorha_say "nothing removed: sudo needs your password to undo them, and there is no terminal to ask for it; run $YORHA_CMD uninstall in a terminal"
+        exit 1
+    fi
     sudo "$mod" uninstall || rc=$?
     if ((rc != 0)) || [[ -e $(boot_login_manifest) ]]; then
-        yorha_say "nothing else removed: the themes were not fully undone (exit $rc; see: $YORHA_CMD boot-login status)."
+        yorha_say "nothing else removed: the undo of the themes did not finish (exit $rc; see: $YORHA_CMD boot-login status)."
         yorha_say "fix what the module says above, then run $YORHA_CMD uninstall again"
         exit 1
     fi
