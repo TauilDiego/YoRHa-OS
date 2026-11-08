@@ -946,6 +946,9 @@ ShellRoot {
                 d.critical.controls = boxes[d.critical.monitor]?.controls ?? null;
             }
             d.more = Object.values(boxes).map(b => b.stack.find(x => x.id === "more")).find(x => x) ?? null;
+            d.fit = {};                              // per monitor: the stack's free height, { top, bottom }
+            for (const name of Object.keys(boxes))
+                d.fit[name] = boxes[name].limits;
             d.osd = Osd.dump();
             const osdWin = shell.osdLoaded ? shell.osdItem : null;
             if (d.osd && osdWin)

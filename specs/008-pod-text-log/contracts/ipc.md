@@ -65,6 +65,9 @@ Formato do `notify dump`:
 - `screen[].remaining`: `null` com fixtures; `critical` nunca expira.
 - `entries`: só as 20 primeiras (o `dump` de uma enxurrada fica pequeno); `log.ids` traz todas.
 - `osd`: `null` sem OSD na tela.
+- **Acréscimo de 2026-11-08 (cabe ou vai pro log):** `fit` = `{ "<monitor>": { "top", "bottom" } }`, a
+  altura livre da pilha em cada monitor com uma camada (px lógicos, de `top` a `bottom`): toda
+  `screen[].box` e a `more` ficam dentro dela.
 - `page`: `null` com o log fechado; aberto, o `LogPage.dumpState()`:
 
 ```json

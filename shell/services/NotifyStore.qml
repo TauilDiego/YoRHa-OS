@@ -12,9 +12,10 @@ import "../strings"
 // data-model.md). The shell owns org.freedesktop.Notifications (research R1); every notification
 // becomes an Entry in the log (newest first, at most NotifyPrefs.logSize, transient ones excepted)
 // and, unless held (do not disturb, a held full-screen window, the log open), a transmission on
-// screen: on the stack (at most NotifyPrefs.onScreen per monitor, the newest first) or, if
-// critical, on the critical band. Leaving the screen never closes a notification for its app
-// (FR-008): only the user (dismiss, Clear all) or the app do.
+// screen: on the stack (at most NotifyPrefs.onScreen per monitor, and only what fits the monitor's
+// free height, the newest first; the oldest go to the log) or, if critical, on the critical band.
+// Leaving the screen never closes a notification for its app (FR-008): only the user (dismiss, Clear
+// all) or the app do.
 //   Arrivals are queued and applied once per frame (R18): `entries` and `stack` are reassigned once
 // per batch. Times are planned, not ticked: a transmission's typing ends at `typedAt` (the same
 // duration its TypedText animates), then it stays NotifyText.duration() ms, paused while the
@@ -345,6 +346,40 @@ Singleton {
             stack = keep;
             overflow += out;
         }
+    }
+    // "Fits or goes to the log" (the owner's decision of 08.11; FR-018 by height too): a monitor's
+    // stack view says which rows do not fit its free height (TransmissionStack.overflowed, after its
+    // layout); they leave like the ones over the count limit, unread when not typed out, counted in
+    // "+N in log". One with its reply field open stays. Applied right after the layout that asked
+    // (never inside it), the requests of a frame together; the view then lays out what remains.
+    property var unfit: []
+    function trimToFit(ids: var): void {
+        unfit = unfit.concat(ids);
+        Qt.callLater(root.applyUnfit);
+    }
+    function applyUnfit(): void {
+        const ids = unfit;
+        unfit = [];
+        const keep = [];
+        let out = 0;
+        for (const t of stack) {
+            if (!ids.includes(t.id) || t.replying) {
+                keep.push(t);
+                continue;
+            }
+            if (!t.typed) {
+                t.entry.read = false;
+                out++;
+            } else {
+                t.entry.read = true;
+            }
+        }
+        if (keep.length === stack.length)
+            return;
+        stack = keep;
+        overflow += out;
+        schedule(Date.now());
+        commit(false);
     }
 
     // --- time (FR-007): typed → read, then the transmission's time; one Timer at the next deadline -----

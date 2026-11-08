@@ -414,6 +414,19 @@ o log; tudo por screenshots e pelo estado exportado.
   pro log. Se a que saiu não tinha terminado de digitar, ela conta como não lida, e a linha `+N in log`
   aparece embaixo da pilha com essas não lidas; clicar nela abre o log. A linha some quando a pilha
   esvazia ou o log abre.
+  - **Nota de 08.11.2026 (decisão do dono, opção A, "cabe ou vai pro log"):** "cheia" vale também em
+    altura, não só em número. Em 1080 a 100% (barra de 68 px), três transmissões longas com a banda
+    crítica na tela passavam do limite: em Corner a pilha ia de y 322 a 1102 (o "More in log" da
+    terceira saía da tela de 1080); em Subtitle ia de 261 a 870, com o topo da primeira dentro da
+    banda (80 a 310). Agora a pilha de cada monitor tem a altura livre dele, entre a banda crítica
+    (ou a barra) e o limite de baixo da posição (a área do OSD em Subtitle e Top band; a margem da
+    borda em Corner), e o que não cabe sai pro log como na pilha cheia: a mais velha primeiro, não lida
+    se não tinha terminado de digitar, contada na linha `+N in log`, que também conta na altura e fica
+    dentro da área livre. A mais nova e uma com o campo de resposta aberto nunca saem; as críticas não
+    entram na conta (estão na banda). A conta é feita depois do layout, com as alturas reais, uma vez
+    por quadro, sem ciclo. Em Subtitle o limite de cima passa a ser a banda enquanto ela mostra (a pilha
+    continua ancorada embaixo). `On screen` continua: é o máximo; a pilha ainda encolhe pro que cabe.
+    Medidas depois da correção em `central/fix-transmissoes-altura/antes-depois/notas.txt` (privado).
 
 **Text log (US4)**
 
