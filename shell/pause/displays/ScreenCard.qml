@@ -323,7 +323,7 @@ Item {
     // components don't see this file's ids: the card comes in `card`.)
     component Block: Item {
         id: blk
-        property Item card: null
+        property var card: null       // this file's root (var: qmllint can't see its members through Item)
         property var lay: null
         property real level: 1
         readonly property var fc: lay ? Arrange.FACES[lay.face] : Arrange.FACES.full
@@ -423,7 +423,7 @@ Item {
     // A card's text in one role of a face (the same fonts the map measures with); its line box is
     // the layout's (name, model and tag lines as tall as their size, the mode's at 1.2).
     component CardText: Text {
-        property Item card: null
+        property var card: null       // this file's root (var: qmllint can't see its members through Item)
         property var face: Arrange.FACES.full
         property string role: "name"
         readonly property real k: card ? card.s : 1

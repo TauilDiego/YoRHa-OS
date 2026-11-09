@@ -90,6 +90,7 @@ DisplaysStatus {
   trial: { deadline: epoch, remaining_ms, arrangement, since } | null
   drift: [{ id, field, asked, got }]            // FR-030: o que ficou diferente do pedido
   lastRestore: { why, at, rules, ms }           // pros testes (SC-005)
+  lastRevert: { why, at, rules, refused?, diff?, allOffFixed? }   // junção: a aba diz a tela e o modo recusados (FR-026)
   stateFile: "ok" | "missing" | "unreadable"
 }
 ```

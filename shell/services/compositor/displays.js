@@ -136,6 +136,7 @@ function merge(lua, all, base) {
         trial: lua && lua.trial ? lua.trial : null,
         drift: [],
         lastRestore: lua ? (lua.lastRestore || null) : null,
+        lastRevert: lua ? (lua.lastRevert || null) : null,      // FR-026: refused { screen, asked, got }
         stateFile: lua ? String(lua.stateFile || "ok") : "",
         stateError: lua ? String(lua.stateError || "") : "",
         base: lua ? (lua.base || null) : null,
@@ -146,7 +147,7 @@ function merge(lua, all, base) {
 function empty(reason) {
     return {
         available: false, reason: String(reason || ""), version: "", set: { key: "", ids: [] }, screens: [], main: "",
-        trial: null, drift: [], lastRestore: null, stateFile: "", stateError: "", base: null, configErrors: 0
+        trial: null, drift: [], lastRestore: null, lastRevert: null, stateFile: "", stateError: "", base: null, configErrors: 0
     };
 }
 
