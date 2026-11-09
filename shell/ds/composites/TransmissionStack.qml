@@ -151,36 +151,44 @@ Item {
     // The rows that do not fit between topInset and height - bottomInset, from the oldest: reported
     // through `overflowed` for the store to send to the log (it answers by changing `items`, so the
     // next layout finds nothing more to report). Rows that are leaving are not counted (they fade
-    // in place). The "+N in log" line and its gap are counted when it will show: `overflow` already
-    // above zero, or a reported row that had not typed out.
+    // in place). Two passes, so no space is kept for a "+N in log" line that will not show (the
+    // owner, 09.11): the first reserves the line and its gap; when it shows after the trim (an
+    // `overflow` already above zero, or a leaver that had not typed out: the store counts it) that
+    // is the answer; else the second pass, without the line, is (one more row may stay, and its
+    // leavers are the oldest of the first pass's, all typed out, so the line still will not show).
     function fitCheck(): void {
         const free = height - bottomInset - topInset;
         if (!(free > 0))
             return;
-        const keep = [];
+        const list = [];
         for (let i = 0; i < rows.count; i++) {
             const d = rows.itemAt(i);
             if (d && !d.leaving && d.item)
-                keep.push(d);
+                list.push(d);
         }
-        if (keep.length < 2)
+        if (list.length < 2)
             return;
         const moreH = more.height + u(nt.stackGap);
-        const out = [];
-        const total = () => {
-            let h = (keep.length - 1) * gap;
-            for (const d of keep)
-                h += d.height;
-            if (overflow > 0 || out.some(d => !d.item.typed))
-                h += moreH;
-            return h;
+        const leavers = withLine => {
+            const keep = list.slice();
+            const out = [];
+            const total = () => {
+                let h = (keep.length - 1) * gap + (withLine ? moreH : 0);
+                for (const d of keep)
+                    h += d.height;
+                return h;
+            };
+            for (let i = keep.length - 1; i > 0 && total() > free; i--) {
+                if (keep[i].item.replying)
+                    continue;
+                out.push(keep[i]);
+                keep.splice(i, 1);
+            }
+            return out;
         };
-        for (let i = keep.length - 1; i > 0 && total() > free; i--) {
-            if (keep[i].item.replying)
-                continue;
-            out.push(keep[i]);
-            keep.splice(i, 1);
-        }
+        let out = leavers(true);
+        if (overflow === 0 && !out.some(d => !d.item.typed))
+            out = leavers(false);
         if (out.length > 0)
             overflowed(out.map(d => d.item.id));
     }
