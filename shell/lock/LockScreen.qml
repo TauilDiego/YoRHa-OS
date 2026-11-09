@@ -27,7 +27,7 @@ Scope {
             color: Tokens.color.darkYellow
             Surface {
                 anchors.fill: parent
-                screenName: surface.screen?.name ?? ""
+                screenInfo: surface.screen
                 screenHeight: surface.height
             }
         }
@@ -58,7 +58,7 @@ Scope {
                 color: Tokens.color.darkYellow
                 Surface {
                     anchors.fill: parent
-                    screenName: slot.modelData?.name ?? ""
+                    screenInfo: slot.modelData
                     screenHeight: preview.height
                 }
             }
@@ -68,7 +68,8 @@ Scope {
     // What every surface draws in front 0: the paper, the header, and whether it holds the cards.
     component Surface: Item {
         id: surf
-        property string screenName: ""
+        property var screenInfo: null                          // the screen (a QuickshellScreenInfo)
+        readonly property string screenName: String(screenInfo?.name ?? "")
         property real screenHeight: 1080
         readonly property real s: screenHeight / 1080          // the game's size by this screen's height (FR-063)
         readonly property bool hasCard: screenName === Lock.cardScreen
