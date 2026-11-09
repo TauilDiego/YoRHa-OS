@@ -16,9 +16,12 @@ GroupedList {
 
     keysEnabled: false
     wrap: false
-    model: screens.map(e => ({
+    // The rows as text: a draft change that moves or resizes a screen leaves it equal, so the list's
+    // rows stay the same items (a new array would rebuild every row in the frame a card starts to slide).
+    readonly property string rowsKey: JSON.stringify(screens.map(e => ({
         label: Strings.displays.listItem.arg(e.number).arg(e.name),
         trailing: e.label,
         dim: !e.enabled
-    }))
+    })))
+    model: JSON.parse(rowsKey)
 }

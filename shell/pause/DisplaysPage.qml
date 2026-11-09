@@ -191,7 +191,10 @@ FocusScope {
                    reason: all ?? "", desc: D.allRows.forget.desc.arg(Displays.trialMs / 1000) });
         return out;
     }
-    readonly property var entries: rowsFor(current)
+    // By value: a move changes `current` (its x, y) but not its rows, and a new array would rebuild every
+    // row of the options card (hidden or not) in the frame the card starts to slide.
+    readonly property string entriesKey: JSON.stringify(rowsFor(current))
+    readonly property var entries: JSON.parse(entriesKey)
     readonly property var rows: entries.filter(r => r.group === undefined)
     readonly property var currentRow: rows[Math.min(row, rows.length - 1)] ?? null
 

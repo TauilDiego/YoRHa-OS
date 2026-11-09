@@ -196,11 +196,13 @@ Item {
 
             Repeater {
                 id: rows
-                model: root.entries
+                // By count: the rows stay the same items while their values change (a move changes the
+                // page's rows, hidden or not, and rebuilding them all cost ~20 ms in one frame).
+                model: root.entries.length
                 Item {
                     id: entry
-                    required property var modelData
                     required property int index
+                    readonly property var modelData: root.entries[index] ?? ({})
                     readonly property bool isGroup: modelData.group !== undefined
                     readonly property int row: root.rowEntry.indexOf(index)
                     width: column.width

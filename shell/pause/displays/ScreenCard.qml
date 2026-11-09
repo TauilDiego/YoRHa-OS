@@ -328,6 +328,7 @@ Item {
         property real level: 1
         readonly property var fc: lay ? Arrange.FACES[lay.face] : Arrange.FACES.full
         readonly property real k: card ? card.s : 1
+        readonly property string linesKey: lay ? JSON.stringify(lay.lines) : ""
         opacity: level
         x: lay && card ? Math.round(lay.x + lay.shift * card.pushed) : 0
         y: lay ? Math.round(lay.top) : 0
@@ -350,7 +351,8 @@ Item {
             width: parent.width
             spacing: Math.round((blk?.fc ?? Arrange.FACES.full).gap * (blk?.k ?? 1))
             Repeater {
-                model: blk?.lay ? blk.lay.lines : []
+                // by value: a new layout with the same lines (the card only moved) keeps these items
+                model: (blk?.linesKey ?? "") !== "" ? JSON.parse(blk.linesKey) : []
                 Loader {
                     id: line
                     required property var modelData
