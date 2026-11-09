@@ -393,20 +393,23 @@ Singleton {
         monitor.running = true;
         propsQuery.running = true;
         readLockedHint();
-        // Compositor.lockRestore is read first (Lock checks the restore before anything else locks).
-        if (Compositor.lockRestoreKnown || !canLock)
+        // Right away, from the files alone: with Lock's marker there, Lock restores (and only it knows whether
+        // the compositor allows that); without one, no dead lock is held, so asking is safe.
+        if (Compositor.backend)
             checkSleptWithoutUs();
         else
-            awaitRestore.armed = true;
+            awaitBackend.armed = true;
         syncHold();
     }
     Connections {
-        id: awaitRestore
+        id: awaitBackend
         property bool armed: false
         target: Compositor
         enabled: armed
-        function onLockRestoreRead(): void {
-            awaitRestore.armed = false;
+        function onBackendChanged(): void {
+            if (!Compositor.backend)
+                return;
+            awaitBackend.armed = false;
             root.checkSleptWithoutUs();
         }
     }
