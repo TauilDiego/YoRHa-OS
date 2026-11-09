@@ -51,5 +51,16 @@ um requisito pro dono: FR-033, FR-036, FR-038, FR-039 e FR-046 se provam como es
 | S7, 0.56.2, com o shell (depois de `provision-step sound`) | `2026-11-07T003252-vm-t-displays-56-018-sondagem-s7-menu-sobrevive-a-tela-mu` | pass |
 | S7, 0.57.0, com o shell | `2026-11-07T003408-vm-t-displays-57-018-sondagem-s7-menu-sobrevive-a-tela-mu` | pass |
 
+### Rerodada com o produto na junção (T038, U53, 09.11)
+
+`lab/018/sondagens <vm> --only guest --produto`, com a `018-monitores` depois do merge das frentes A, B e C, numa VM
+ligada em 1080: **43 PASS 0 FAIL no 0.56.2 e no 0.57.0** (`t-juncao-18-1`, `t-juncao-18-57`; evidência em
+`central/displays-018/juncao/sondagens-produto-056` e `-057`). A primeira rodada deu 42/1 nas duas: o **S3 G** terminava em
+1 e não em 1,25. Era o roteiro: o S3 passava do arquivo do E (regra por porta) pro do G (uma regra `desc:` nova) sobre o
+mesmo estado, e a comparação da frente A (FR-033, FR-034) conta isso como edição, então o arquivo vence, como deve. No
+modo `--produto`, E, F e G agora começam cada um do valor salvo, sem base, e o S3 mede o que diz medir: um reload **sem**
+edição. Zero transições de estado em E, F e G nas duas versões (FR-039). S11: o login restaura em 122 a 195 ms depois do socket; troca de
+conjunto com o shell parado em 1,12 a 1,21 s (limite 3 s).
+
 Lições de roteiro: `hyprctl eval` imprime só `ok` (valores por `repl`); `repl`, `eval` e `dispatch` zeram o
 `configerrors`; `grep --line-buffered` no `socat`; uma camada nova precisa de `lab/provision-step sound` pro shell subir.

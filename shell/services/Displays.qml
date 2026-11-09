@@ -805,6 +805,7 @@ Singleton {
     property string lastSig: ""
     property var lastNames: []
     property var lastTrial: null
+    property var lastRevertSeen: null           // the last lastRevert told (null until the first read)
     function sigOf(list: var): string {
         return JSON.stringify(list.map(sc => [sc.name, sc.enabled, sc.mirrorOf, sc.mode.w, sc.mode.h, Math.round(sc.mode.hz * 100), sc.scale, sc.transform, sc.x, sc.y]));
     }
@@ -840,17 +841,22 @@ Singleton {
             if (watching)
                 say("info", D.draftDropped.trim());
         }
-        if (lastTrial && !t && key === lastKey && pendingOp === "") {
-            // FR-026: the compositor side's own check 1 s after the try usually comes first; it says
-            // which screen and which mode in lastRevert.refused.
-            const rf = status.lastRevert?.why === "refused" ? status.lastRevert.refused : null;
-            if (rf) {
-                modeCheckPending = false;
-                say("error", refusedText(String(rf.screen ?? ""), String(rf.asked ?? "")));
-            } else {
-                const rem = Number(lastTrial.remaining_ms ?? 0) - (Date.now() - trialReadAt);
-                say("info", rem <= 2500 ? D.timedOut : D.trialEnded.trim());
-            }
+        // FR-026: the compositor side's own check 1 s after the try usually comes first, often before this
+        // side has read the trial at all; it says which screen and which mode in lastRevert.refused. Each
+        // revert is told once (the first read after the start only notes what was there).
+        const lr = status.lastRevert ?? null;
+        const lrKey = lr ? JSON.stringify([lr.at, lr.why, lr.refused?.screen ?? "", lr.refused?.asked ?? ""]) : "";
+        let refusedSaid = false;
+        if (lastRevertSeen !== null && lrKey !== lastRevertSeen && lr?.why === "refused" && lr.refused) {
+            modeCheckPending = false;
+            refusedSaid = true;
+            say("error", refusedText(String(lr.refused.screen ?? ""), String(lr.refused.asked ?? "")));
+        }
+        if (status.available === true)
+            lastRevertSeen = lrKey;
+        if (lastTrial && !t && key === lastKey && pendingOp === "" && !refusedSaid) {
+            const rem = Number(lastTrial.remaining_ms ?? 0) - (Date.now() - trialReadAt);
+            say("info", rem <= 2500 ? D.timedOut : D.trialEnded.trim());
         }
         if (modeCheckPending)
             checkModes(live, t);

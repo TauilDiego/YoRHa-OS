@@ -574,12 +574,35 @@ local function ordered(entries)
   for _, l in ipairs({ on, right, left, off }) do for _, e in ipairs(l) do out[#out + 1] = e end end
   return out
 end
+-- Two cases wait one beat (150 ms) for the rest of the batch, because Hyprland applies the whole batch in its next
+-- cycle and a mirror is not an output of its own (junção, US3.9): a screen going off while another stops mirroring
+-- (else, for a moment, no output at all: the shell's windows fall on Qt's placeholder screen), and a screen
+-- mirroring one that this batch turns back on (else Hyprland refuses to mirror a screen that is still off, and a
+-- Revert left the mirror a normal screen).
 local function emit_all(entries, skip_same)
-  local n = 0
+  local n, later = 0, {}
+  local unmirror, turn_on = false, {}
+  for _, e in ipairs(entries) do
+    local f = e.fields
+    if e.m.mirror ~= "" and f.mirror == "none" then unmirror = true end
+    if not e.m.enabled and f.disabled ~= true then turn_on[e.m.name] = true end
+  end
   for _, e in ipairs(ordered(entries)) do
     if not (skip_same and already(e.m, e.fields)) then
-      if emit(Y.rule_for(e.m, e.fields), e.m.name) then n = n + 1 end
+      local f = e.fields
+      if (unmirror and f.disabled == true)
+          or (type(f.mirror) == "string" and f.mirror ~= "none" and turn_on[f.mirror]) then
+        later[#later + 1] = e
+      elseif emit(Y.rule_for(e.m, e.fields), e.m.name) then
+        n = n + 1
+      end
     end
+  end
+  if #later > 0 then
+    hl.timer(function()
+      for _, e in ipairs(later) do emit(Y.rule_for(e.m, e.fields), e.m.name) end
+    end, { timeout = 150, type = "oneshot" })
+    n = n + #later
   end
   return n
 end
