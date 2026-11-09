@@ -186,6 +186,18 @@ config e do estado da pessoa, e o Hyprland sobe sem o shell.
 2. **Given** o boot e o login instalados, **When** a pessoa desinstala, **Then** o `yorha` avisa e
    oferece desfazer os dois antes.
 
+**Nota de 08.11 (fix-desinstalar-boot-login):** a spec não dizia o que fazer com um "não" nem com o
+`YORHA_YES=1`. O módulo que desfaz os temas sai junto com as versões, então desinstalar o resto e
+deixar os temas é deixar arquivos de sistema sem ter como voltar. Fica assim: o `yorha uninstall`
+acha os temas pelo manifesto do módulo (`/var/lib/<nome>/boot-login.json`, que qualquer um lê, sem
+sudo); com eles instalados, pergunta se desfaz antes (com `YORHA_YES=1` a resposta é sim) e roda o
+`uninstall` do módulo com sudo, que pede a senha se precisar. Um "não", um sudo sem senha ou um
+desfazer que não termina param tudo, sem remover nada, e a mensagem diz o que rodar. No fim, o
+`yorha` nomeia o que fica no sistema de propósito (os backups em `/var/lib/<nome>/` e o
+`/etc/<nome>/login.conf`, spec 011) e o comando que tira. Antes, a detecção (`sudo -n true &&
+sudo <módulo> status | grep -q` sob `pipefail`) falhava sempre: o módulo morria de SIGPIPE (141)
+quando o `grep -q` parava de ler, e o `sudo -n` deixava de fora quem tem sudo com senha.
+
 ---
 
 ### Edge Cases
@@ -280,7 +292,8 @@ config e do estado da pessoa, e o Hyprland sobe sem o shell.
   - tirar as versões, o comando e o autostart;
   - manter a config;
   - perguntar antes de apagar o estado;
-  - lembrar a linha do `hyprland.lua` e o boot e login instalados.
+  - lembrar a linha do `hyprland.lua` e o boot e login instalados (revisto em 08.11: com o boot e o
+    login instalados, desfazer os dois antes, ou parar sem remover nada; ver a nota da US6).
 
 ### Key Entities
 

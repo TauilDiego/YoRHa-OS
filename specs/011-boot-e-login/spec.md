@@ -449,3 +449,24 @@ Cada critério diz a evidência que o comprova (constituição, princípio IV).
   (U5b) e o tema dos apps.
 - **Ambiente de testes:** tudo roda na VM do laboratório (constituição, princípio I), com as
   capturas de tela pelo monitor da VM.
+
+## Nota de 09.11.2026: troca de dispositivo de vídeo e várias telas
+
+Na máquina do dono o Plymouth nasce no simpledrm (o framebuffer do firmware) e o nvidia-drm assume
+alguns segundos depois, em outro tamanho; o tema lia o tamanho da janela uma vez só e ficava no
+tamanho antigo. Agora `yorha-shell.script` lê o tamanho a cada quadro (`Window.GetWidth(i)` e
+`GetHeight(i)` de cada cabeça) e no hotplug de display, e refaz só o que depende dele (`relayout()`),
+mantendo o relógio, a lista de linhas, a fila, o agendamento das faixas e a sobreposição.
+
+- **O que o plugin `script` permite:** um canvas só para todas as cabeças. `Window.GetWidth()` e
+  `GetHeight()` sem argumento são o maior tamanho; com índice, o da cabeça `i`; `GetX(i)`/`GetY(i)` são o
+  deslocamento do recorte dela, e cada cabeça mostra o recorte central do seu tamanho. Não há layout
+  por cabeça sem duplicar todos os sprites.
+- **O que escolhemos:** o layout (escala pela altura, regra do tamanho do jogo) usa o retângulo comum a
+  todas as cabeças (menor largura e menor altura, centralizado); as camadas de sangria (película,
+  vinheta, sobreposição, faixas de interferência) cobrem o canvas inteiro. A lista e o cabeçalho
+  aparecem inteiros em todas as telas; a tela maior ganha margem. Com uma tela só, nada muda.
+- **Limites:** o cartão da senha do disco e a faixa de desligar seguem o mesmo retângulo/canvas; na
+  faixa, as pontas laterais ficam no canvas e podem ser cortadas na tela menor.
+- O Plymouth só usa o simpledrm com `plymouth.use-simpledrm` na linha de comando do kernel (ou depois
+  do tempo limite do gerenciador de dispositivos).

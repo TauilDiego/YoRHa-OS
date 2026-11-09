@@ -467,18 +467,46 @@ cmd_boot_login() {
 }
 
 # --- uninstall (US6, research R11) -------------------------------------------------------------------
+# The boot-login module's manifest is there from its install until an uninstall of it finishes (a
+# partial one keeps it too): exactly while the module is still needed to put the system back. It is
+# world-readable (/var/lib/<name> 755, the file 644), so finding the themes needs no sudo.
+boot_login_manifest() { printf '/var/lib/%s/boot-login.json' "${1:-$YORHA_NAME}"; }
+
+# The themes change system files, and the module that puts them back goes away with the versions:
+# undo them first (the sudo asks for the password if it needs one), or stop with nothing removed.
+# Until 08.11 this was `sudo -n true && sudo <module> status | grep -q 'installed.*yes'`, false every
+# time: grep -q stops reading at line 2, the module dies of SIGPIPE on its next line (141) and
+# pipefail fails the pipeline; and `sudo -n` left out anyone whose sudo asks for a password.
+uninstall_boot_login() {
+    local mod rc=0
+    [[ -e $(boot_login_manifest) ]] || return 0
+    mod=$(BOOT_LOGIN)
+    yorha_say "the boot (Plymouth) and login (SDDM) themes are installed: system files that only the module of this version puts back"
+    [[ -x $mod ]] || yorha_fail "nothing removed: this version has no boot and login module to undo them ($mod)"
+    if ! yorha_ask "undo them first (sudo)?"; then
+        yorha_say "nothing removed: the themes need $YORHA_PRETTY to be undone; run $YORHA_CMD boot-login uninstall, then $YORHA_CMD uninstall again"
+        exit 1
+    fi
+    # sudo asks on the terminal (/dev/tty), not on stdin; without one it can only fail. `sudo -n`
+    # here only tells that case apart, after the yes: it never decides whether the person is asked.
+    if ! { : </dev/tty; } 2>/dev/null && ! sudo -n true 2>/dev/null; then
+        yorha_say "nothing removed: sudo needs your password to undo them, and there is no terminal to ask for it; run $YORHA_CMD uninstall in a terminal"
+        exit 1
+    fi
+    sudo "$mod" uninstall || rc=$?
+    if ((rc != 0)) || [[ -e $(boot_login_manifest) ]]; then
+        yorha_say "nothing else removed: the undo of the themes did not finish (exit $rc; see: $YORHA_CMD boot-login status)."
+        yorha_say "fix what the module says above, then run $YORHA_CMD uninstall again"
+        exit 1
+    fi
+}
+
 cmd_uninstall() {
-    local mod rd pid
+    local rd pid oname kept=()
     [[ -n $(yorha_current) ]] || yorha_fail "not installed"
     yorha_ask "remove $YORHA_PRETTY from $YORHA_HOME (the versions and the $YORHA_CMD command)?" \
         || { yorha_say "nothing removed"; exit 1; }
-    mod=$(BOOT_LOGIN)
-    if [[ -x $mod ]] && sudo -n true 2>/dev/null && sudo "$mod" status 2>/dev/null | grep -q 'installed.*yes'; then
-        yorha_say "the boot and login themes are installed"
-        if yorha_ask "undo them first (sudo)?"; then sudo "$mod" uninstall || yorha_say "the themes were not fully undone (see: sudo $mod status)"; fi
-    elif [[ -x $mod ]]; then
-        yorha_say "if you installed the boot and login themes, undo them first: $YORHA_CMD boot-login uninstall"
-    fi
+    uninstall_boot_login
     rd=$(run_dir)
     pkill -f "[$(printf '%s' "${YORHA_CMD:0:1}")]${YORHA_CMD:1} shell start" 2>/dev/null || true
     pid=$(cat "$rd/shell.pid" 2>/dev/null || true)
@@ -486,11 +514,24 @@ cmd_uninstall() {
     rm -rf "$rd"
     rm -f "$YORHA_BIN/$YORHA_CMD"
     cd / && rm -rf "$YORHA_HOME"
+    # spec 015 (R6): themes installed under an older name are not moved by the change of name, and
+    # no version of this name can undo them; say so instead of leaving them silently.
+    oname=$(yorha_kv "$YORHA_STATE/renamed-from" name || true)
+    if [[ -n $oname && $oname != "$YORHA_NAME" && -e $(boot_login_manifest "$oname") ]]; then
+        yorha_say "the boot and login themes installed as $oname stay in the system (manifest: $(boot_login_manifest "$oname"))"
+    fi
     yorha_rename_forget             # spec 015: the alias, the links and the old name's folder
     if yorha_ask "also remove the saved state ($YORHA_STATE: what the menus saved, the update copies)?"; then
         rm -rf "$YORHA_STATE"
     fi
     yorha_say "$YORHA_PRETTY removed. Kept: $YORHA_CONFIG and the system packages it installed."
+    # Spec 011 (contracts/install-cli.md): after the themes are undone, their backups and the login
+    # options stay on purpose; name them, with the command that removes them.
+    [[ -d /var/lib/$YORHA_NAME ]] && kept+=("/var/lib/$YORHA_NAME")
+    [[ -d /etc/$YORHA_NAME ]] && kept+=("/etc/$YORHA_NAME")
+    if ((${#kept[@]})); then
+        yorha_say "also kept, in the system: ${kept[*]} (the boot and login themes' backups and your login options); to remove them: sudo rm -r ${kept[*]}"
+    fi
     yorha_say "remove its line from ~/.config/hypr/hyprland.lua (it does nothing now, but it is yours to clean)"
 }
 
@@ -507,7 +548,9 @@ include_line() {
 # Whether the person's hyprland.lua already has the include line (not commented out).
 has_include_line() {
     local cfg=${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprland.lua
-    [[ -f $cfg ]] && grep -v '^[[:space:]]*--' "$cfg" | grep -qF "/current/system/hypr/$YORHA_NAME.lua"
+    # grep without -q: one that stops at the first match can kill the grep -v before it with SIGPIPE
+    # (a long hyprland.lua), and under pipefail the line would read as missing.
+    [[ -f $cfg ]] && grep -v '^[[:space:]]*--' "$cfg" | grep -F "/current/system/hypr/$YORHA_NAME.lua" >/dev/null
 }
 
 # Called by install.sh from the freshly unpacked version: make it the one in use.

@@ -10,7 +10,10 @@ import "../services"
 // Transmissions on one monitor (spec 008, R9): a transparent window over the whole monitor on the
 // Overlay layer (a critical one shows even over a full-screen window), with the critical band right
 // under the bar and the stack (TransmissionStack) in the Position option's place, under the band
-// while it shows. Input only on the transmissions (the mask is the union of their boxes); the
+// while it shows. The stack has the monitor's free height, between the band (or the bar) and the
+// bottom limit of its position; what does not fit goes to the log ("fits or goes to the log", the
+// owner's decision of 08.11: the stack reports it, NotifyStore.trimToFit takes them, FR-018). Input
+// only on the transmissions (the mask is the union of their boxes); the
 // keyboard only while a reply field is open on this monitor (Exclusive, then back to None, which
 // gives the keyboard back to the window that had it: spike T004, item 5). shell.qml creates it only
 // while the monitor has something to show.
@@ -51,7 +54,7 @@ PanelWindow {
                 typeFrom: t.from, typeMs: t.typed ? 0 : Math.max(0, Math.round(t.typedAt - now)), typeKey: t.typedAt,
                 lifeFrac: t.typed && t.total ? remaining / t.total : 1,
                 lifeMs: t.typed && t.total && !t.paused ? remaining : 0,
-                paused: t.paused, replying: t.replying
+                paused: t.paused, replying: t.replying, typed: t.typed
             };
         });
     }
@@ -87,9 +90,12 @@ PanelWindow {
         items: root.items
         overflow: NotifyStore.overflow
         instant: Tokens.instant || NotifyStore.fixed
-        topInset: band.visible && root.position !== "subtitle" ? band.y + band.height + Tokens.px(root.nt.stackGap, root.s)
+        // The free height: under the band while it shows (in Subtitle too: the stack stays anchored
+        // at the bottom, this is only its upper limit), else under the bar; down to the OSD's area
+        // (Subtitle and the full-width top bands), or to the corner's margin from the edge.
+        topInset: band.visible ? band.y + band.height + Tokens.px(root.nt.stackGap, root.s)
                 : root.position === "top" ? root.barH : root.barH + Tokens.px(root.nt.stackTop, root.s)
-        bottomInset: Tokens.px(root.nt.subtitleBottom, root.s)
+        bottomInset: Tokens.px(root.position === "corner" ? root.nt.stackRight : root.nt.subtitleBottom, root.s)
         ready: root.backingWindowVisible
 
         onAppeared: id => NotifyStore.appeared(id)
@@ -111,6 +117,7 @@ PanelWindow {
         onReplyCancelled: id => NotifyStore.setReplying(id, false)
         onTypedOut: id => NotifyStore.typed(id)
         onOverflowClicked: root.openLogRequested()
+        onOverflowed: ids => NotifyStore.trimToFit(ids)
     }
 
     // --- input only on what is drawn ------------------------------------------------------------------
@@ -158,10 +165,12 @@ PanelWindow {
     }
     Component.onCompleted: maskTimer.restart()
 
-    // For `notify dump`: { stack: [{ id, x, y, w, h }], critical: box or null } in logical px.
+    // For `notify dump`: { stack: [{ id, x, y, w, h }], critical: box or null, limits: { top, bottom }
+    // (the stack's free height) } in logical px.
     function dumpBoxes(): var {
         return {
             stack: stack.boxes(),
+            limits: { top: Math.round(stack.topInset), bottom: Math.round(root.height - stack.bottomInset) },
             critical: band.visible ? { x: 0, y: Math.round(band.y), w: Math.round(band.width), h: Math.round(band.height) } : null,
             controls: band.visible ? root.shifted(band.controlBoxes(), Math.round(band.y)) : null
         };
