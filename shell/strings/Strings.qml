@@ -656,6 +656,8 @@ Singleton {
         readonly property string connected: "Screen connected. Using the arrangement saved for %1."
         readonly property string connectedNew: "Screen connected. These screens have nothing saved yet: the new one went to the right."
         readonly property string disconnected: "%1 disconnected. Using the arrangement saved for %2."
+        // a screen left, and the screens that stay have nothing saved (front B, for front C's service)
+        readonly property string disconnectedNew: "%1 disconnected. These screens have nothing saved yet."
         readonly property string trialEnded: " Nothing was kept from the arrangement you were trying."
         readonly property string draftDropped: " Your changes weren't applied."
         readonly property string unreadableState: "The saved arrangements couldn't be read, so your config's rules hold. The file is set aside as displays.lua.bak."
