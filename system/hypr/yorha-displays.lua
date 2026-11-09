@@ -1,34 +1,37 @@
 -- YoRHa-Shell in Hyprland: the compositor side of the DISPLAYS tab (spec 018,
 -- specs/018-monitores/contracts/lado-do-compositor.md). yorha-shell.lua loads it, at the top of the
 -- person's hyprland.lua. What has to hold with the shell stopped, killed or absent lives here, inside
--- Hyprland: the 15 s trial (its clock is an hl.timer), the arrangement kept per set of screens, and
--- its restore at login, on every reload and when a screen comes or goes. The shell only asks
+-- Hyprland: the 15 s trial (its clock is an hl.timer), the arrangement kept per set of screens, the
+-- file rule (an edited line wins and the menu forgets that screen), and the restore at login, on every
+-- reload and when a screen comes or goes. The shell only asks
 -- (`hyprctl repl 'return YORHA_DISPLAYS.<fn>(…)'`) and shows.
 --
 -- What the probes fixed (specs/018-monitores/sondagens.md):
 --   * The person's hl.monitor and hl.workspace_rule calls made while the config is read are recorded
---     (the "base" of the file rule, FR-033) and forwarded unchanged; the ones their hl.on handlers
---     make later are kept apart (late_rules) and never count (S1).
+--     (the "base" of the file rule, FR-033) and forwarded; the ones their hl.on handlers make later are
+--     kept apart (late_rules) and never count (S1).
 --   * In Hyprland's Lua config the last rule that matches a screen wins whole, two rules with the same
 --     selector merge, and the fallback "" never overrides a specific rule (S1b, c, e). So a saved value
 --     is MERGED into the person's own rule that catches the screen, as that rule is forwarded, and the
 --     saved screens no rule reached are emitted by port name right after the fallback and on
 --     config.reloaded: a reload with no edit changes no screen's state (S3-E, F, G: 0 transitions).
---   * The rule this side emits by name carries the fields of the person's rule it doesn't set itself
---     (vrr, bitdepth, cm, sdr*, icc, reserved, the mode the menu never changed, …), FR-038.
---   * The only file written is the product's state, $XDG_STATE_HOME/yorha-shell/displays.lua, and
---     only on Keep: atomic (.tmp + os.rename), with the previous copy in .bak. It is read in a sandbox
---     with no environment, so a planted `return os.execute(…)` does nothing (S6). Never the person's
---     config (FR-042). Nothing is written during a trial (FR-023).
+--   * The rule this side emits by name carries every field of the person's rule that holds for the
+--     screen, with the menu's over them (vrr, bitdepth, cm, sdr*, icc, reserved, the mode the menu never
+--     changed, …), FR-038.
+--   * The only file written is the product's state, $XDG_STATE_HOME/yorha-shell/displays.lua: on Keep,
+--     and when a reload or a login finds the person's rules changed (the new base, and what the edit
+--     made the menu forget). Atomic (.tmp + os.rename), the previous copy in .bak. It is read in a
+--     sandbox with no environment, so a planted `return os.execute(…)` does nothing (S6). Never the
+--     person's config (FR-042). Nothing is written during a trial (FR-023).
 --   * Facts the Lua can't see (disabled screens and mirrors are not in hl.get_monitors(), which is also
 --     empty on the session's first read; config errors are invisible here: S5, S6, S11) come from a
 --     helper process, `yorha displays sync`, asked with hl.exec_cmd. It writes a file this side reads
 --     (S12). Never hyprctl from in here (it would block the compositor), never eval from the helper
 --     (eval, repl and dispatch empty the `configerrors` the shell's file rule reads).
+--   * hl.monitor at run time applies on the next turn of the loop, not inside the call: what took is
+--     read back by a timer (FR-026).
 --   * Limits: 250 ms per eval/repl, 50 ms per callback; a reload resets every global, timer and
 --     handler, which is what ends a trial on reload (FR-024, S4d).
--- Front 0 (T004) is the frozen API with the basics real; front A completes the trial, the file rule
--- and the sets (T016 to T018).
 
 -- Read twice in one load of the config (two include lines): the second one does nothing.
 if YORHA_DISPLAYS and YORHA_DISPLAYS.real_monitor then return end
@@ -36,7 +39,7 @@ YORHA_DISPLAYS = {}
 local Y = YORHA_DISPLAYS
 
 -- The contract's version, not the package's: the shell enables Apply only when it matches (FR-027).
--- It goes up when this API or the shape of status() changes.
+-- It goes up when this API or the shape of status() changes (new fields don't count).
 Y.version = "1"
 local STATE_VERSION = 1          -- the state file's format (FR-037: older ones convert in memory)
 local NAME = "yorha-shell"
@@ -79,6 +82,17 @@ local function sandboxed(text, name)
   if type(val) ~= "table" then return nil, "not a table" end
   return val
 end
+-- The plain values of a table (strings, numbers, booleans, nested tables of them): what a rule says.
+local function plain_copy(v, depth)
+  local tv = type(v)
+  if tv == "string" or tv == "number" or tv == "boolean" then return v end
+  if tv ~= "table" or (depth or 0) > 4 then return nil end
+  local c = {}
+  for k, x in pairs(v) do
+    if type(k) == "string" or math.type(k) == "integer" then c[k] = plain_copy(x, (depth or 0) + 1) end
+  end
+  return c
+end
 
 -- The state file is Lua (`return { … }`), sorted keys, so two writes of the same thing are the same bytes.
 local function ser(v, ind)
@@ -103,6 +117,7 @@ local function ser(v, ind)
   return table.concat(out, "\n")
 end
 Y.ser = ser
+local function same(a, b) return ser(a) == ser(b) end
 
 -- status() answers JSON, so the shell and the tests (jq) read it as it is. A table marked by arr() is a
 -- list even when empty; any other table with keys 1..n is a list too.
@@ -147,7 +162,7 @@ end
 Y.json = json
 
 -- --- the state file -------------------------------------------------------------------------------
--- Older formats convert here, in memory, and are written in the new one at the next Keep (principle III).
+-- Older formats convert here, in memory, and are written in the new one at the next write (principle III).
 function Y.migrate(st)
   local v = st.version
   if v == nil then v = 1 end
@@ -188,11 +203,15 @@ function Y.write_state(st)
   if not ok then os.remove(tmp); return nil, tostring(rerr) end
   return true
 end
+-- A state that may be written: not one a newer version wrote (rollback: left alone, FR-037).
+local function writable() return not (Y.state_error and Y.state_error:match("^newer")) end
 
 -- --- screens --------------------------------------------------------------------------------------
 -- A screen, as this file uses it: { id, name, description, make, model, serial, enabled, mirror (the
 -- source's name, or ""), visible (in hl.get_monitors), x, y, width, height, hz, scale, transform,
--- modes = { { w, h, hz, preferred } } }.
+-- active_ws, modes = { { w, h, hz, preferred } } }.
+-- FALLBACK is the output Hyprland makes when no screen is on: never a screen of the set.
+local function real_screen(name) return type(name) == "string" and name ~= "" and name ~= "FALLBACK" end
 local function embedded(name) return name:match("^eDP%-") ~= nil or name:match("^LVDS%-") ~= nil or name:match("^DSI%-") ~= nil end
 Y.seen = {}                     -- name → the last screen seen, for one this side turned off
 local function plain(m)
@@ -200,9 +219,12 @@ local function plain(m)
   for _, md in ipairs(list(m.available_modes)) do
     modes[#modes + 1] = { w = md.width, h = md.height, hz = md.refresh_rate, preferred = md.preferred == true }
   end
+  local ws
+  pcall(function() ws = m.active_workspace and m.active_workspace.id end)
   return { name = m.name, description = m.description or "", serial = m.serial or "", make = "", model = "",
            x = m.x or 0, y = m.y or 0, width = m.width or 0, height = m.height or 0, hz = m.refresh_rate or 0,
-           scale = m.scale or 1, transform = m.transform or 0, modes = modes, enabled = true, mirror = "", visible = true }
+           scale = m.scale or 1, transform = m.transform or 0, modes = modes, enabled = true, mirror = "",
+           visible = true, active_ws = ws }
 end
 -- What the Lua sees by itself: the screens that are on and not mirroring.
 function Y.visible()
@@ -211,7 +233,7 @@ function Y.visible()
   if not ok or type(l) ~= "table" then return out end
   for _, m in ipairs(l) do
     local ok2, p = pcall(plain, m)
-    if ok2 and type(p.name) == "string" then out[#out + 1] = p; Y.seen[p.name] = p end
+    if ok2 and real_screen(p.name) then out[#out + 1] = p; Y.seen[p.name] = p end
   end
   return out
 end
@@ -234,7 +256,7 @@ function Y.known()
   local facts = Y.facts and list(Y.facts.monitors) or {}
   local id_name, fact_of = {}, {}
   for _, f in ipairs(facts) do
-    if type(f) == "table" and type(f.name) == "string" then
+    if type(f) == "table" and real_screen(f.name) then
       fact_of[f.name] = f
       if f.id ~= nil then id_name[tostring(f.id)] = f.name end
     end
@@ -290,6 +312,96 @@ function Y.set_key(mons)
 end
 function Y.monitors() return Y.known() end
 
+-- --- modes and sizes ------------------------------------------------------------------------------
+local function parse_mode(s)
+  local w, h, hz = tostring(s or ""):match("^(%d+)x(%d+)@?([%d%.]*)")
+  if not w then return nil end
+  return tonumber(w), tonumber(h), tonumber(hz)
+end
+local function mode_of(m) return string.format("%dx%d@%.3f", m.width, m.height, m.hz) end
+local function preferred_of(m)
+  for _, md in ipairs(m.modes) do if md.preferred then return md end end
+  return m.modes[1]
+end
+-- The size in pixels a screen has with these fields (the mode asked, or the one it has).
+local function pixels(m, f)
+  local w, h = parse_mode(f.mode)
+  if w then return w, h end
+  if f.mode == "preferred" then local p = preferred_of(m); if p then return p.w, p.h end end
+  return m.width, m.height
+end
+-- Logical size (FR-015): pixels ÷ scale, rounded, swapped standing up.
+local function logical_of(m, f)
+  f = f or {}
+  local w, h = pixels(m, f)
+  local s = tonumber(f.scale) or m.scale
+  if not s or s <= 0 then s = 1 end
+  local t = math.tointeger(f.transform) or m.transform or 0
+  local lw, lh = math.floor(w / s + 0.5), math.floor(h / s + 0.5)
+  if t % 2 == 1 then lw, lh = lh, lw end
+  return lw, lh
+end
+local function position_of(m, f)
+  local x, y = tostring((f or {}).position or ""):match("^(%-?%d+)x(%-?%d+)$")
+  if x then return tonumber(x), tonumber(y) end
+  return m.x, m.y
+end
+-- Does the screen list this mode? "WxH" alone takes any rate; a rate within 0.01 Hz (the list's own).
+local function has_mode(m, mode)
+  local w, h, hz = parse_mode(mode)
+  if not w then return true end
+  for _, md in ipairs(m.modes) do
+    if md.w == w and md.h == h and (not hz or math.abs((md.hz or 0) - hz) < 0.01) then return true end
+  end
+  return false
+end
+-- FR-048: a saved mode the screen no longer lists → the same resolution at the highest rate up to the
+-- saved one; without one, the screen's preferred mode. nil when the mode is there (or there's no list).
+local function substitute_mode(m, mode)
+  if #m.modes == 0 or has_mode(m, mode) then return nil end
+  local w, h, hz = parse_mode(mode)
+  if not w then return nil end
+  local best
+  for _, md in ipairs(m.modes) do
+    if md.w == w and md.h == h and (not hz or (md.hz or 0) <= hz + 0.01) and (not best or md.hz > best.hz) then best = md end
+  end
+  if best then return string.format("%dx%d@%.3f", best.w, best.h, best.hz) end
+  return "preferred"
+end
+-- Is the screen already like that? (Then nothing is emitted: no extra mode set.) Tolerances of FR-030:
+-- 0.1 Hz, 1/240 of scale, none in position.
+local function already(m, f)
+  if f.disabled == true then return not m.enabled end
+  if not m.enabled and f.disabled ~= false then return false end
+  if type(f.mirror) == "string" and f.mirror ~= "none" then return m.enabled and m.mirror == f.mirror end
+  for k, v in pairs(f) do
+    if k == "disabled" then
+      if not m.enabled then return false end
+    elseif k == "mirror" then
+      if m.mirror ~= "" then return false end
+    elseif not m.enabled or m.mirror ~= "" then
+      return false
+    elseif k == "mode" then
+      local w, h, hz = parse_mode(v)
+      if v == "preferred" then
+        local p = preferred_of(m)
+        if not p then return false end
+        w, h, hz = p.w, p.h, p.hz
+      end
+      if not w or w ~= m.width or h ~= m.height or (hz and math.abs(hz - m.hz) > 0.1) then return false end
+    elseif k == "scale" then
+      if type(v) ~= "number" or math.abs(v - m.scale) > 1 / 240 then return false end
+    elseif k == "position" then
+      local x, y = position_of(m, f)
+      if not tostring(v):match("^%-?%d+x%-?%d+$") or x ~= m.x or y ~= m.y then return false end
+    elseif k == "transform" then
+      if v ~= m.transform then return false end
+    end
+  end
+  return true
+end
+Y.already = already
+
 -- --- the person's rules ---------------------------------------------------------------------------
 local function matches(sel, m)
   if type(sel) ~= "string" or sel == "" then return false end
@@ -297,20 +409,22 @@ local function matches(sel, m)
   local d = sel:match("^desc:(.*)$")
   return d ~= nil and d ~= "" and m.description ~= "" and m.description:sub(1, #d) == d
 end
+local function selector(r) return type(r.output) == "string" and r.output or "" end
 -- The rule of the person's that holds for a screen, as Hyprland decides (S1b, c, e): the last specific
 -- rule that matches (by port or by desc: prefix), merged with the earlier ones of the same selector;
 -- without one, the fallback "". (rule, "name" | "desc" | "fallback") or (nil, "none").
-function Y.person_rule_for(m)
+function Y.person_rule_for(m, rules)
+  rules = rules or Y.rules
   local best, how, fb
-  for _, r in ipairs(Y.rules) do
-    if r.output == "" then fb = r
+  for _, r in ipairs(rules) do
+    if selector(r) == "" then fb = r
     elseif matches(r.output, m) then best, how = r, (r.output == m.name and "name" or "desc") end
   end
   local pick = best or fb
   if not pick then return nil, "none" end
   local eff = {}
-  for _, r in ipairs(Y.rules) do
-    if r.output == pick.output then for k, v in pairs(r) do eff[k] = v end end
+  for _, r in ipairs(rules) do
+    if selector(r) == selector(pick) then for k, v in pairs(r) do eff[k] = v end end
   end
   return eff, best and how or "fallback"
 end
@@ -345,6 +459,79 @@ function Y.clean(f)
   return c
 end
 
+-- --- the base (FR-033 to FR-036) ---------------------------------------------------------------------
+-- The base is what the file asks: the hl.monitor calls of the read, in order, with their fields; a
+-- selector's rules merge in order, as Hyprland merges them (S1b). (The main screen's base, FR-056, is
+-- front C's section: sets[*].main_base.)
+local function merged_map(rules)
+  local m = {}
+  for _, r in ipairs(list(rules)) do
+    local sel = selector(r)
+    local e = m[sel] or {}
+    for k, v in pairs(r) do e[k] = v end
+    m[sel] = e
+  end
+  return m
+end
+-- selector → { the merge of its first call, of its first two, … } (as text), to tell during the read
+-- whether a selector is still what the base had.
+local function prefixes(rules)
+  local p, cur = {}, {}
+  for _, r in ipairs(list(rules)) do
+    local sel = selector(r)
+    cur[sel] = cur[sel] or {}
+    for k, v in pairs(r) do cur[sel][k] = v end
+    p[sel] = p[sel] or {}
+    p[sel][#p[sel] + 1] = ser(cur[sel])
+  end
+  return p
+end
+function Y.changed_selectors(old, new)
+  local a, b = merged_map(old), merged_map(new)
+  local out = {}
+  for sel, e in pairs(a) do if not b[sel] or not same(e, b[sel]) then out[#out + 1] = sel end end
+  for sel in pairs(b) do if not a[sel] then out[#out + 1] = sel end end
+  table.sort(out)
+  return out
+end
+function Y.base_now()
+  return { monitors = Y.rules }
+end
+-- A saved screen's port and description, from its id and the ports kept with the set.
+local function id_parts(set, id)
+  local port = type(set.ports) == "table" and set.ports[id] or nil
+  if not port then return id, id end
+  if port == id then return port, "" end
+  if id:sub(-(#port + 1)) == "@" .. port then return port, id:sub(1, #id - #port - 1) end
+  return port, id
+end
+local function own_rule(rules, m)
+  for _, r in ipairs(list(rules)) do if selector(r) ~= "" and matches(r.output, m) then return true end end
+  return false
+end
+-- FR-034: what the menu kept for the screens an edited selector catches, in every set, goes; the
+-- fallback "" counts for the screens with no rule of their own. The port a screen is on never counts.
+-- Returns the "<set> › <id>" forgotten, and the ids by set.
+function Y.forget_selectors(st, changed, rules)
+  local gone, fallback = {}, false
+  for _, s in ipairs(changed) do if s == "" then fallback = true end end
+  for key, set in pairs(st.sets) do
+    if type(set) == "table" and type(set.screens) == "table" then
+      for id in pairs(set.screens) do
+        local port, desc = id_parts(set, id)
+        local m = { name = port, description = desc }
+        local hit = false
+        for _, sel in ipairs(changed) do if sel ~= "" and matches(sel, m) then hit = true break end end
+        if not hit and fallback and not own_rule(rules, m) then hit = true end
+        if hit then set.screens[id] = nil; gone[#gone + 1] = key .. " › " .. id end
+      end
+      if next(set.screens) == nil and set.main == nil then st.sets[key] = nil end
+    end
+  end
+  table.sort(gone)
+  return gone
+end
+
 -- --- emitting -------------------------------------------------------------------------------------
 local real_monitor, real_ws_rule = hl.monitor, hl.workspace_rule
 Y.real_monitor, Y.real_ws_rule = real_monitor, real_ws_rule
@@ -356,13 +543,46 @@ local function track(rule, name)
   elseif rule.disabled == false or rule.mirror == "none" then Y.hidden[name] = false end
   if rule.disabled ~= nil or rule.mirror ~= nil then Y.expect[name] = now_ms() + 3000 end
 end
+Y.emitted = 0                   -- rules this side sent since the load (SC-007 counts them)
+Y.touched = {}                  -- port name → this side sent it a rule of its own (or merged one) this session
 local function emit(rule, name)
   track(rule, name)
+  Y.touched[name] = true
+  Y.emitted = Y.emitted + 1
   local ok, err = pcall(real_monitor, rule)
   if not ok then Y.emit_error = { at = os.time(), output = name, error = tostring(err) } end
   return ok
 end
 Y.emit = emit
+-- A list of { m, fields } in an order that never puts two screens over each other on the way: screens
+-- turned on first, then the ones moving right (rightmost first), then the ones moving left (leftmost
+-- first), the ones turned off last (FR-049 holds at every step, SC-006).
+local function ordered(entries)
+  local on, right, left, off = {}, {}, {}, {}
+  for _, e in ipairs(entries) do
+    local f = e.fields
+    local x = position_of(e.m, f)
+    e.tx = x
+    if f.disabled == true then off[#off + 1] = e
+    elseif not e.m.enabled then on[#on + 1] = e
+    elseif x >= e.m.x then right[#right + 1] = e
+    else left[#left + 1] = e end
+  end
+  table.sort(right, function(a, b) return a.tx > b.tx end)
+  table.sort(left, function(a, b) return a.tx < b.tx end)
+  local out = {}
+  for _, l in ipairs({ on, right, left, off }) do for _, e in ipairs(l) do out[#out + 1] = e end end
+  return out
+end
+local function emit_all(entries, skip_same)
+  local n = 0
+  for _, e in ipairs(ordered(entries)) do
+    if not (skip_same and already(e.m, e.fields)) then
+      if emit(Y.rule_for(e.m, e.fields), e.m.name) then n = n + 1 end
+    end
+  end
+  return n
+end
 -- FR-049: would these changes leave no screen on (on and not mirroring)?
 function Y.all_off(mons, changes)
   local on = 0
@@ -381,89 +601,269 @@ end
 -- --- the wrapper (S1) and the merged restore (S3) ---------------------------------------------------
 Y.load_phase = true
 Y.rules, Y.ws_rules, Y.late_rules = {}, {}, {}
-Y.pending = {}                  -- port name → { m, saved, covered }: saved screens of this set, at load
+-- port name → { m, saved, covered, merged, suspect }: the screens of this set with something to apply,
+-- at load. `suspect`: the rule that caught it differs from the base, so it went as the person wrote it
+-- (the comparison after the read decides: forget, or apply the saved value then).
+Y.pending = {}
+Y.old_prefix = nil              -- the base's prefixes (set at load when there is a base)
+local new_count, new_merged = {}, {}
 local function emit_uncovered()
   for name, p in pairs(Y.pending) do
-    if not p.covered then emit(Y.rule_for(p.m, p.saved), name); p.covered = true end
+    if not p.covered then
+      p.covered = true
+      if not p.suspect then emit(Y.rule_for(p.m, p.saved), name); p.merged = true end
+    end
   end
+end
+-- Is this selector still what the base had, call for call? (No base: yes; nothing is ever forgotten.)
+local function still_base(sel)
+  if not Y.old_prefix then return true end
+  local want = Y.old_prefix[sel] and Y.old_prefix[sel][new_count[sel]]
+  return want ~= nil and want == ser(new_merged[sel])
 end
 hl.monitor = function(t)
   if type(t) ~= "table" then return real_monitor(t) end
-  if Y.load_phase then Y.rules[#Y.rules + 1] = copy(t)
-  elseif #Y.late_rules < 64 then Y.late_rules[#Y.late_rules + 1] = copy(t) end
-  if not Y.load_phase then return real_monitor(t) end
-  if t.output == "" then
-    -- the fallback: forwarded, then the saved screens no specific rule reached, by name
+  if not Y.load_phase then
+    if #Y.late_rules < 64 then Y.late_rules[#Y.late_rules + 1] = plain_copy(t) end
+    return real_monitor(t)
+  end
+  local rec = plain_copy(t)
+  Y.rules[#Y.rules + 1] = rec
+  local sel = selector(rec)
+  new_count[sel] = (new_count[sel] or 0) + 1
+  new_merged[sel] = new_merged[sel] or {}
+  for k, v in pairs(rec) do new_merged[sel][k] = v end
+  local ok_base = still_base(sel)
+  if sel == "" then
+    -- the fallback: forwarded, then the saved screens no specific rule reached, by name; if the
+    -- fallback changed, the screens it alone catches go as the file says (FR-034)
     local r = real_monitor(t)
+    for _, p in pairs(Y.pending) do
+      if not p.covered and not own_rule(Y.rules, p.m) then p.suspect = not ok_base end
+    end
     emit_uncovered()
     return r
   end
   local hit = {}
-  for name, p in pairs(Y.pending) do if matches(t.output, p.m) then hit[#hit + 1] = name end end
+  for name, p in pairs(Y.pending) do if matches(sel, p.m) then hit[#hit + 1] = name end end
   if #hit == 1 then
     local p = Y.pending[hit[1]]
+    p.covered = true
+    p.suspect = not ok_base
+    if p.suspect then return real_monitor(t) end
     local merged = copy(t)
     for k, v in pairs(p.saved) do merged[k] = v end
-    p.covered = true
+    p.merged = true
+    Y.touched[hit[1]] = true
     track(merged, hit[1])
     return real_monitor(merged)
   end
   -- Two screens one desc: rule catches (twins, FR-044): each gets its own rule by name, right after.
   local r = real_monitor(t)
-  for _, name in ipairs(hit) do local p = Y.pending[name]; emit(Y.rule_for(p.m, p.saved), name); p.covered = true end
+  for _, name in ipairs(hit) do
+    local p = Y.pending[name]
+    p.covered = true
+    p.suspect = not ok_base
+    if not p.suspect then emit(Y.rule_for(p.m, p.saved), name); p.merged = true end
+  end
   return r
 end
 hl.workspace_rule = function(t)
-  if type(t) == "table" and Y.load_phase then Y.ws_rules[#Y.ws_rules + 1] = copy(t) end
+  if type(t) == "table" and Y.load_phase then Y.ws_rules[#Y.ws_rules + 1] = plain_copy(t) end
   return real_ws_rule(t)
 end
 
+-- --- what a set gets (FR-045 to FR-050) --------------------------------------------------------------
 -- The arrangement saved for a set, or nil.
 local function saved_set(key)
   local sets = Y.state and Y.state.sets
   local s = type(sets) == "table" and sets[key] or nil
   return type(s) == "table" and s or nil
 end
+Y.saved_set = saved_set
 local function saved_of(set, m)
   local sv = set and type(set.screens) == "table" and set.screens[m.id] or nil
   if type(sv) ~= "table" then return nil end
   local c = Y.clean(sv)
   return c and next(c) ~= nil and c or nil
 end
+-- FR-047: a set never seen. Each screen known from another set takes the mode, scale and rotation it
+-- had in the set kept last; the others stay as the file or the compositor give them; then all glue,
+-- left to right, the new ones on the right. nil when nothing is known about any of them.
+local function inherited(mons, key)
+  local sets = Y.state and type(Y.state.sets) == "table" and Y.state.sets or {}
+  local plan, any = {}, false
+  for _, m in ipairs(mons) do
+    local best, at
+    for k, set in pairs(sets) do
+      local sv = k ~= key and saved_of(set, m) or nil
+      if sv and (sv.mode or sv.scale or sv.transform ~= nil) and (not at or (tonumber(set.at) or 0) > at) then
+        best, at = sv, tonumber(set.at) or 0
+      end
+    end
+    if best then
+      plan[m.name] = { mode = best.mode, scale = best.scale, transform = best.transform }
+      any = true
+    end
+  end
+  if not any then return nil end
+  local row = {}
+  for _, m in ipairs(mons) do if m.enabled and m.mirror == "" then row[#row + 1] = m end end
+  table.sort(row, function(a, b)
+    local ka, kb = plan[a.name] and 0 or 1, plan[b.name] and 0 or 1
+    if ka ~= kb then return ka < kb end
+    if a.x ~= b.x then return a.x < b.x end
+    return a.name < b.name
+  end)
+  local x = 0
+  for _, m in ipairs(row) do
+    local f = plan[m.name] or {}
+    f.position = x .. "x0"
+    plan[m.name] = f
+    x = x + (logical_of(m, f))
+  end
+  return plan
+end
+-- What this side applies to a set now: { [name] = fields }, how ("saved" | "inherited" | "none") and the
+-- substitutes (FR-048: { [name] = { asked, using } }). (The main screen: front C's section.)
+function Y.plan(mons, key)
+  local by = {}
+  for _, m in ipairs(mons) do by[m.name] = m end
+  local set = saved_set(key)
+  local plan, how = {}, "none"
+  if set then
+    for _, m in ipairs(mons) do
+      local sv = saved_of(set, m)
+      if sv then plan[m.name] = copy(sv); how = "saved" end
+    end
+  else
+    local inh = inherited(mons, key)
+    if inh then plan, how = inh, "inherited" end
+  end
+  local subst, moved = {}, {}
+  -- FR-050: a mirror whose source isn't here (or is off, or mirrors) is a screen of its own again,
+  -- on, with its own saved mode or the preferred one, glued on the right.
+  local function source_ok(name)
+    local s = by[name]
+    if not s then return false end
+    local f = plan[name] or {}
+    local on = f.disabled == nil and s.enabled or f.disabled == false
+    local mir = (f.mirror == nil and s.mirror ~= "") or (f.mirror ~= nil and f.mirror ~= "none")
+    return on and not mir
+  end
+  for name, f in pairs(plan) do
+    if type(f.mirror) == "string" and f.mirror ~= "none" and not source_ok(f.mirror) then
+      f.mirror, f.disabled = "none", false
+      f.mode = f.mode or "preferred"
+      f.position = nil
+      moved[#moved + 1] = name
+    end
+  end
+  -- FR-048: a saved mode the screen no longer lists; the screens beside it keep touching (FR-015).
+  local resized = {}
+  for name, f in pairs(plan) do
+    local m = by[name]
+    local sub = f.mode and m and substitute_mode(m, f.mode)
+    if sub then
+      local lw0, lh0 = logical_of(m, f)
+      subst[name] = { asked = f.mode, using = sub }
+      f.mode = sub
+      local lw1, lh1 = logical_of(m, f)
+      if lw1 ~= lw0 or lh1 ~= lh0 then resized[#resized + 1] = { name = name, dw = lw1 - lw0, dh = lh1 - lh0, lw0 = lw0, lh0 = lh0 } end
+    end
+  end
+  if #resized > 0 then
+    local pos = {}
+    for _, m in ipairs(mons) do
+      local f = plan[m.name] or {}
+      if (f.disabled == nil and m.enabled or f.disabled == false) and ((f.mirror == nil and m.mirror == "") or f.mirror == "none") then
+        local x, y = position_of(m, f)
+        pos[m.name] = { x = x, y = y, x0 = x, y0 = y }
+      end
+    end
+    for _, r in ipairs(resized) do
+      local p = pos[r.name]
+      if p then
+        for name, q in pairs(pos) do
+          if name ~= r.name then
+            if q.x0 >= p.x0 + r.lw0 then q.x = q.x + r.dw end
+            if q.y0 >= p.y0 + r.lh0 then q.y = q.y + r.dh end
+          end
+        end
+      end
+    end
+    for name, q in pairs(pos) do
+      if q.x ~= q.x0 or q.y ~= q.y0 then
+        plan[name] = plan[name] or {}
+        plan[name].position = q.x .. "x" .. q.y
+      end
+    end
+  end
+  -- The mirrors turned back into screens go to the right of the rest.
+  if #moved > 0 then
+    table.sort(moved)
+    local right = 0
+    for _, m in ipairs(mons) do
+      local f = plan[m.name] or {}
+      local on = (f.disabled == nil and m.enabled) or f.disabled == false
+      local own = (f.mirror == nil and m.mirror == "") or f.mirror == "none"
+      local mv = false
+      for _, n in ipairs(moved) do if n == m.name then mv = true end end
+      if on and own and not mv then
+        local x = position_of(m, f)
+        right = math.max(right, x + (logical_of(m, f)))
+      end
+    end
+    for _, name in ipairs(moved) do
+      plan[name].position = right .. "x0"
+      right = right + (logical_of(by[name], plan[name]))
+    end
+  end
+  -- FR-049: never all off by the product. If the set would end with none on and this side had a hand
+  -- in it (a screen it turned off, or one saved off), the built-in one, or the first, comes on at its
+  -- preferred mode. All off by the person's own file alone: left alone.
+  if Y.all_off(mons, plan) then
+    local ours = false
+    local sets = Y.state and type(Y.state.sets) == "table" and Y.state.sets or {}
+    for _, m in ipairs(mons) do
+      if Y.hidden[m.name] or (plan[m.name] and (plan[m.name].disabled == true or (plan[m.name].mirror or "none") ~= "none")) then ours = true end
+      for _, s in pairs(sets) do
+        local sv = type(s) == "table" and saved_of(s, m)
+        if sv and (sv.disabled == true or (sv.mirror or "none") ~= "none") then ours = true end
+      end
+    end
+    if ours then
+      local keep = mons[1]
+      for _, m in ipairs(mons) do if m.embedded then keep = m break end end
+      local f = plan[keep.name] or {}
+      f.disabled, f.mirror, f.mode = false, "none", f.mode or "preferred"
+      plan[keep.name] = f
+    end
+  end
+  return plan, how, subst
+end
 
--- Apply the set's saved arrangement now (login, a screen coming or going). Nothing saved for the set:
--- nothing applied (FR-047 and the never-seen set are front A's). Never all screens off (FR-049): then
--- the built-in one, or the first, stays on at its preferred mode.
+-- Apply the set's arrangement now (login, reload, a screen coming or going). Only what differs from
+-- the screens' state is emitted, so a restore that finds everything in place changes nothing.
 function Y.restore(why)
   local t0 = now_ms()
   local mons = Y.known()
   local key = Y.set_key(mons)
-  local set = saved_set(key)
-  local plan, changes = {}, {}
-  if set then
-    for _, m in ipairs(mons) do
-      local sv = saved_of(set, m)
-      if sv then plan[#plan + 1] = { m = m, saved = sv }; changes[m.name] = sv end
-    end
+  local plan, how, subst = Y.plan(mons, key)
+  local entries = {}
+  for _, m in ipairs(mons) do
+    if plan[m.name] then entries[#entries + 1] = { m = m, fields = plan[m.name] } end
   end
-  if #plan > 0 and Y.all_off(mons, changes) then
-    local keep = mons[1]
-    for _, m in ipairs(mons) do if m.embedded then keep = m break end end
-    local fixed = false
-    for _, p in ipairs(plan) do
-      if p.m.name == keep.name then p.saved = copy(p.saved); p.saved.disabled = false; p.saved.mirror = "none"; p.saved.mode = "preferred"; fixed = true end
-    end
-    if not fixed then plan[#plan + 1] = { m = keep, saved = { disabled = false, mirror = "none", mode = "preferred" } } end
-  end
-  local n = 0
-  for _, p in ipairs(plan) do if emit(Y.rule_for(p.m, p.saved), p.m.name) then n = n + 1 end end
-  Y.last_restore = { why = why, at = os.time(), rules = n, ms = now_ms() - t0, set = key }
+  local n = emit_all(entries, true)
+  local nsub = 0
+  for _ in pairs(subst) do nsub = nsub + 1 end
+  Y.last_restore = { why = why, at = os.time(), rules = n, ms = now_ms() - t0, set = key, how = how,
+                     substitutes = nsub }
   return n
 end
 
--- --- the trial (FR-018 to FR-025) -------------------------------------------------------------------
+-- --- the trial (FR-018 to FR-026) -------------------------------------------------------------------
 Y.trial = nil
-local function mode_of(m) return string.format("%dx%d@%.3f", m.width, m.height, m.hz) end
 -- How each screen is now, as fields a rule takes; `m` kept for a screen that goes out of view.
 function Y.snapshot(mons)
   local snap = {}
@@ -480,27 +880,49 @@ function Y.end_trial(why)
   local tr = Y.trial
   if not tr then return false end
   Y.trial = nil
-  if tr.timer then pcall(function() tr.timer:set_enabled(false) end) end
+  for _, t in ipairs({ tr.timer, tr.check }) do pcall(function() t:set_enabled(false) end) end
   Y.last_trial_end = { why = why, at = os.time() }
   return true
 end
--- Back to the state before the Apply, for every screen the trial changed. "ok", or "error: no trial …".
+local post_revert
+-- Back to the state before the Apply, for every screen the trial changed (its main screen: front C's
+-- wrapper). "ok", or "error: no trial …". 1 s later the screens are read again (FR-022: what still differs is
+-- reported, and FR-049 holds).
 function Y.revert(why)
   local tr = Y.trial
   if not tr then return "error: no trial (reverted or none)" end
-  Y.end_trial(why or "revert")
+  why = why or "revert"
+  Y.end_trial(why)
   local by = {}
   for _, m in ipairs(Y.known()) do by[m.name] = m end
-  local n = 0
+  local entries = {}
   for name in pairs(tr.arrangement) do
     local s = tr.snapshot[name]
     local m = by[name] or (s and s.m)
-    if s and m and (by[name] or Y.hidden[name]) then
-      if emit(Y.rule_for(m, s.fields), name) then n = n + 1 end
+    if s and m and (by[name] or Y.hidden[name]) then entries[#entries + 1] = { m = m, fields = s.fields } end
+  end
+  local n = emit_all(entries, false)
+  Y.last_revert = { why = why, at = os.time(), rules = n, refused = tr.refused }
+  hl.timer(function() post_revert(tr) end, { timeout = 1000, type = "oneshot" })
+  return "ok"
+end
+-- FR-026: 1 s after the Apply, the screens are read again; a mode that didn't take reverts the whole
+-- trial at once, and the status says which screen and which mode (lastRevert.refused).
+local function check_refused(tr)
+  if Y.trial ~= tr then return end
+  local vis = {}
+  for _, m in ipairs(Y.visible()) do vis[m.name] = m end
+  for name, c in pairs(tr.arrangement) do
+    local w, h, hz = parse_mode(c.mode)
+    local m = vis[name]
+    if w and m and c.disabled ~= true and (c.mirror == nil or c.mirror == "none")
+        and (m.width ~= w or m.height ~= h or (hz and math.abs(m.hz - hz) > 0.1)) then
+      tr.refused = { screen = name, id = tr.snapshot[name] and tr.snapshot[name].m.id or name, asked = c.mode, got = mode_of(m) }
+      Y.revert("refused")
+      return
     end
   end
-  Y.last_revert = { why = why or "revert", at = os.time(), rules = n }
-  return "ok"
+  tr.checked = true
 end
 -- try(arrangement, ms): Apply. arrangement = { screens = { ["<port>"] = { mode, scale, position,
 -- transform, disabled, mirror } }, main = "<port>" } (a plain { ["<port>"] = {…} } also works). The
@@ -512,7 +934,6 @@ function Y.try(arrangement, ms)
   if type(arrangement) ~= "table" then return "error: no arrangement" end
   local screens, main = arrangement, nil
   if type(arrangement.screens) == "table" then screens, main = arrangement.screens, arrangement.main end
-  if Y.trial then Y.revert("new trial") end
   local mons = Y.known()
   local by = {}
   for _, m in ipairs(mons) do by[m.name] = m end
@@ -521,21 +942,31 @@ function Y.try(arrangement, ms)
     if type(name) ~= "string" or not by[name] then return "error: unknown screen " .. tostring(name) end
     local c, bad = Y.clean(f)
     if not c then return "error: " .. name .. ": " .. bad end
-    if type(c.mirror) == "string" and c.mirror ~= "none" and not by[c.mirror] then return "error: unknown screen " .. c.mirror end
+    if type(c.mirror) == "string" and c.mirror ~= "none" then
+      if not by[c.mirror] then return "error: unknown screen " .. c.mirror end
+      if c.mirror == name then return "error: " .. name .. " can't mirror itself" end
+    end
     changes[name] = c; any = true
   end
   if main ~= nil and not (type(main) == "string" and by[main]) then return "error: unknown main screen " .. tostring(main) end
   if not any and main == nil then return "error: nothing to apply" end
   if Y.all_off(mons, changes) then return "error: all screens would be off" end
+  if Y.trial then
+    Y.revert("new trial")
+    mons = Y.known()
+    by = {}
+    for _, m in ipairs(mons) do by[m.name] = m end
+  end
   local tr = { snapshot = Y.snapshot(mons), arrangement = changes, main = main, ms = ms, since = now_ms(),
                deadline = os.time() + math.ceil(ms / 1000), set = (Y.set_key(mons)), forget = false }
   tr.timer = hl.timer(function() if Y.trial == tr then Y.revert("timeout") end end, { timeout = ms, type = "oneshot" })
   Y.trial = tr
-  local n = 0
+  local entries = {}
   for _, m in ipairs(mons) do
-    local c = changes[m.name]
-    if c and emit(Y.rule_for(m, c), m.name) then n = n + 1 end
+    if changes[m.name] then entries[#entries + 1] = { m = m, fields = changes[m.name] } end
   end
+  local n = emit_all(entries, false)
+  tr.check = hl.timer(function() check_refused(tr) end, { timeout = math.min(1000, ms - 100), type = "oneshot" })
   return "ok " .. n
 end
 -- Keep (FR-021): the clock is cancelled first; then the trial's fields are saved in this set only
@@ -545,7 +976,7 @@ function Y.keep()
   local tr = Y.trial
   if not tr then return "error: no trial (reverted or none)" end
   Y.end_trial("keep")
-  if Y.state_error and Y.state_error:match("^newer") then return "error: not saved: " .. Y.state_error end
+  if not writable() then return "error: not saved: " .. Y.state_error end
   local st = Y.state or { version = STATE_VERSION, sets = {} }
   st.version, st.sets = STATE_VERSION, type(st.sets) == "table" and st.sets or {}
   local mons = Y.known()
@@ -556,6 +987,7 @@ function Y.keep()
   else
     local set = type(st.sets[tr.set]) == "table" and st.sets[tr.set] or {}
     set.screens = type(set.screens) == "table" and set.screens or {}
+    set.ports = type(set.ports) == "table" and set.ports or {}
     for name, c in pairs(tr.arrangement) do
       local id = id_of[name]
       if id then
@@ -564,9 +996,14 @@ function Y.keep()
         set.screens[id] = cur
       end
     end
-    if tr.main and id_of[tr.main] then set.main = id_of[tr.main] end
+    -- the ports, so an edited rule by port finds the screens it catches in every set (FR-034)
+    for _, m in ipairs(mons) do if set.screens[m.id] or set.main == m.id then set.ports[m.id] = m.name end end
+    if tr.main and id_of[tr.main] then set.main = id_of[tr.main]; set.ports[set.main] = tr.main end
+    set.at = os.time()
     st.sets[tr.set] = set
   end
+  -- The first Keep also keeps the base of the read this session made (if that read had no error).
+  if type(st.base) ~= "table" and Y.read_ok then st.base = Y.base_now() end
   local visible = {}
   for _, m in ipairs(mons) do if m.visible then visible[#visible + 1] = m end end
   st.last_set = { key = tr.set, visible = (Y.set_key(visible)) }
@@ -592,9 +1029,12 @@ function Y.forget_set(ms)
 end
 
 -- --- the helper's facts (S12) --------------------------------------------------------------------
--- `yorha displays sync <token>` reads, in this order, configerrors, monitors all, workspacerules and
--- cursor:default_monitor, and leaves $XDG_RUNTIME_DIR/yorha-shell/displays-sync.lua by mv. This side
--- looks for it every 100 ms, up to 2 s, and takes it when it carries the token it asked with.
+-- `yorha displays sync <token>` reads, in this order, configerrors, monitors all, workspacerules,
+-- cursor:default_monitor and workspaces, and leaves $XDG_RUNTIME_DIR/yorha-shell/displays-sync.lua by
+-- mv. This side looks for it every 100 ms, up to 2 s, and takes it when it carries the token it asked
+-- with. One helper at a time: a request while one waits is queued, and once that one's facts are in a
+-- new helper runs for every reason gathered (two at once could leave the older file last, and the
+-- newer token would never come).
 Y.facts = nil
 Y.sync_state = { status = "none" }
 local after_sync
@@ -603,28 +1043,42 @@ local function poll(token, n)
     local w = Y.sync_wait
     if not w or w.token ~= token then return end
     local text = read_file(Y.sync_path)
-    if text and text:find(token, 1, true) then
-      Y.sync(text, token)
+    local done = text and text:find('token = "' .. token .. '"', 1, true)
+    if done or n >= 20 then
+      if done then Y.sync(text, token)
+      else Y.sync_state = { status = "timeout", at = os.time(), why = w.why } end
       Y.sync_wait = nil
-      after_sync(w.why)
-    elseif n >= 20 then
-      Y.sync_wait = nil
-      Y.sync_state = { status = "timeout", at = os.time(), why = w.why }
-      after_sync(w.why)
+      local queued = Y.sync_queued
+      Y.sync_queued = nil
+      if queued then
+        -- what came while this helper ran needs facts read after it: one more helper, all the reasons
+        for k in pairs(w.whys) do queued[k] = true end
+        Y.request_sync(nil, queued)
+      else
+        after_sync(w.whys)
+      end
     else
       poll(token, n + 1)
     end
   end, { timeout = 100, type = "oneshot" })
 end
-function Y.request_sync(why)
+function Y.request_sync(why, whys)
+  whys = whys or {}
+  if why then whys[why] = true end
+  if Y.sync_wait then
+    Y.sync_queued = Y.sync_queued or {}
+    for k in pairs(whys) do Y.sync_queued[k] = true end
+    return
+  end
   Y.sync_seq = (Y.sync_seq or 0) + 1
   local token = string.format("t%d-%d", os.time(), Y.sync_seq)
-  Y.sync_wait = { token = token, why = why, t0 = now_ms() }
+  why = why or next(whys)
+  Y.sync_wait = { token = token, why = why, whys = whys, t0 = now_ms() }
   local ok = pcall(hl.exec_cmd, Y.helper .. " " .. token)
   if not ok then
     Y.sync_wait = nil
     Y.sync_state = { status = "error: hl.exec_cmd failed", at = os.time(), why = why }
-    after_sync(why)
+    after_sync(whys)
     return
   end
   poll(token, 0)
@@ -640,58 +1094,128 @@ function Y.sync(text, token)
   for _, e in ipairs(list(f.errors)) do
     if type(e) == "string" and e:match("%S") then errors[#errors + 1] = e end
   end
-  f.config_errors = errors          -- FR-035: with errors the file rule compares nothing (front A)
+  f.config_errors = errors          -- FR-035: with errors the file rule compares nothing
   Y.facts = f
   Y.sync_state = { status = "ok", at = os.time(), ms = w0 and (now_ms() - w0) or nil, errors = #errors }
   return "ok"
 end
--- What a sync was for. Front 0: a screen came or went → restore that set. (On reload and at login the
--- facts feed the file rule and the set check, front A.)
-after_sync = function(why)
-  if why == "hotplug" then Y.restore("hotplug") end
+
+-- After a reload or a login, with the helper's facts: the file rule (FR-033 to FR-036), then the set's
+-- arrangement where the read didn't already put it (the set the Lua guessed at load may be wrong: the
+-- helper sees the whole set). The main screen comes after, from front C's section.
+local function after_read(why)
+  local fresh = Y.sync_state.status == "ok" and Y.facts and Y.facts.config_errors
+  local nerr = fresh and #Y.facts.config_errors or nil
+  local st = Y.state
+  local gone = {}
+  Y.read_ok = nerr == 0
+  if nerr == 0 then
+    local base = Y.base_now()
+    local changed = {}
+    if st and type(st.base) == "table" then
+      changed = Y.changed_selectors(st.base.monitors, base.monitors)
+      if #changed > 0 then gone = Y.forget_selectors(st, changed, base.monitors) end
+    end
+    Y.compare = { at = os.time(), why = why, changed = arr(changed), forgotten = arr(gone),
+                  hadBase = st ~= nil and type(st.base) == "table" }
+    -- The new base goes in the state when it changed (a state only exists once the tab was used).
+    if st and writable() and (#gone > 0 or not same(st.base, base)) then
+      st.base = base
+      local ok, err = Y.write_state(st)
+      if not ok then Y.compare.writeError = tostring(err) end
+    end
+  else
+    Y.compare = { at = os.time(), why = why, skipped = nerr and "config errors" or "no facts", errors = nerr or 0 }
+  end
+  -- The screens the read gave a saved value that is now forgotten go back to the person's rule.
+  if #gone > 0 then
+    local mons = Y.known()
+    local by = {}
+    for _, m in ipairs(mons) do by[m.name] = m end
+    local key = Y.set_key(mons)
+    for name, p in pairs(Y.pending) do
+      local m = by[name]
+      if m and p.merged and not (saved_set(key) and saved_of(saved_set(key), m)) then
+        emit(Y.rule_for(m, {}), name)
+      end
+    end
+  end
+  Y.restore(why)
+end
+-- FR-022: after a revert, what still differs from before the Apply is reported (lastRevert.diff),
+-- and if the screens ended all off, the built-in one, or the first, comes on.
+post_revert = function(tr)
+  if Y.last_revert then Y.last_revert.pending_check = tr end
+  Y.request_sync("revert")
+end
+local function check_after_revert()
+  local lr = Y.last_revert
+  local tr = lr and lr.pending_check
+  if not tr then return end
+  lr.pending_check = nil
+  local mons = Y.known()
+  local diff = arr()
+  for _, m in ipairs(mons) do
+    local s = tr.arrangement[m.name] and tr.snapshot[m.name]
+    if s and not already(m, s.fields) then diff[#diff + 1] = { screen = m.name, asked = s.fields, got = Y.snapshot({ m })[m.name].fields } end
+  end
+  lr.diff = diff
+  if Y.all_off(mons, {}) and #mons > 0 then
+    local keep = mons[1]
+    for _, m in ipairs(mons) do if m.embedded then keep = m break end end
+    emit(Y.rule_for(keep, { disabled = false, mirror = "none", mode = "preferred" }), keep.name)
+    lr.allOffFixed = keep.name
+  end
+end
+after_sync = function(whys)
+  if whys.start then after_read("start")
+  elseif whys.reload then after_read("reload")
+  elseif whys.hotplug then Y.restore("hotplug") end
+  if whys.revert then check_after_revert() end
 end
 
 -- --- status() (the adapter reads it; contracts/adaptador.md) ---------------------------------------
-local function logical(m)
-  local s = (type(m.scale) == "number" and m.scale > 0) and m.scale or 1
-  local lw, lh = math.floor(m.width / s + 0.5), math.floor(m.height / s + 0.5)
-  if m.transform % 2 == 1 then lw, lh = lh, lw end
-  return lw, lh
-end
 function Y.status()
   local mons = Y.known()
   local key, ids = Y.set_key(mons)
   local set = saved_set(key)
+  local _, how, subst = Y.plan(mons, key)
   local screens = arr()
   for _, m in ipairs(mons) do
-    local fr, how = Y.person_rule_for(m)
+    local fr, rhow = Y.person_rule_for(m)
     local modes = arr()
     for _, md in ipairs(m.modes) do modes[#modes + 1] = { w = md.w, h = md.h, hz = md.hz, preferred = md.preferred } end
-    local lw, lh = logical(m)
+    local lw, lh = logical_of(m, {})
     screens[#screens + 1] = {
       id = m.id, name = m.name, description = m.description, make = m.make, model = m.model, serial = m.serial,
       embedded = m.embedded, enabled = m.enabled, mirrorOf = m.mirror, visible = m.visible,
       mode = { w = m.width, h = m.height, hz = m.hz }, modes = modes, scale = m.scale, transform = m.transform,
       x = m.x, y = m.y, lw = lw, lh = lh,
       saved = saved_of(set, m),
-      fileRule = (how == "name" or how == "desc") and { output = fr.output, how = how, fields = fr } or nil,
-      substitute = nil,
+      fileRule = (rhow == "name" or rhow == "desc") and { output = fr.output, how = rhow, fields = fr } or nil,
+      substitute = subst[m.name],
     }
   end
   local tr = Y.trial
   local stateFile = "ok"
   if Y.state_error then stateFile = Y.state_error:match("^(%a+)") or "unreadable" end
+  if not Y.state and not Y.state_error then stateFile = "missing" end
+  local lr = Y.last_revert and { why = Y.last_revert.why, at = Y.last_revert.at, rules = Y.last_revert.rules,
+                                 refused = Y.last_revert.refused, diff = Y.last_revert.diff,
+                                 allOffFixed = Y.last_revert.allOffFixed } or nil
   return json({
     available = true, version = Y.version,
     set = { key = key, ids = arr(ids) },
+    setHow = how,
     screens = screens,
     main = set and type(set.main) == "string" and set.main or "",
     trial = tr and { deadline = tr.deadline, remaining_ms = math.max(0, tr.since + tr.ms - now_ms()), ms = tr.ms,
                      arrangement = tr.arrangement, main = tr.main, since = tr.since, forget = tr.forget } or nil,
-    lastRestore = Y.last_restore, lastRevert = Y.last_revert, lastTrialEnd = Y.last_trial_end, emitError = Y.emit_error,
+    lastRestore = Y.last_restore, lastRevert = lr, lastTrialEnd = Y.last_trial_end, emitError = Y.emit_error,
     stateFile = stateFile, stateError = Y.state_error or "",
-    sync = Y.sync_state,
+    sync = Y.sync_state, compare = Y.compare, emitted = Y.emitted,
     base = { monitors = arr(Y.rules), workspaces = arr(Y.ws_rules) }, lateRules = #Y.late_rules,
+    savedBase = Y.state ~= nil and type(Y.state.base) == "table",
     loadPhase = Y.load_phase, session = Y.session,
   })
 end
@@ -701,22 +1225,42 @@ end
 hl.on("config.reloaded", function()
   Y.load_phase = false
   emit_uncovered()
+  -- At login the read saw no screen (S11): hyprland.start does the rest.
+  if Y.login and not Y.started then return end
   Y.request_sync("reload")
 end)
--- Login (Q3): the first read saw no screen (S11), so the set is restored here, once.
-hl.on("hyprland.start", function()
+-- Login (Q3): the first read saw no screen (S11), so the set is restored here, once the helper has
+-- said what the read asked and whether it had errors (the file rule first: an edit made with the
+-- session off counts, FR-036).
+local function started()
+  if Y.started then return end
   Y.load_phase = false
-  Y.restore("start")
+  Y.started = true
   Y.request_sync("start")
-end)
+end
+hl.on("hyprland.start", started)
 -- A screen comes or goes: the trial ends with nothing kept (FR-025); 1 s with no other screen event,
--- then the new set is confirmed by the helper and restored (FR-046).
+-- then the new set is confirmed by the helper and restored (FR-046). At login the screens appearing
+-- are the session starting, not a change of set.
 local function hotplug(kind)
   return function(m)
+    if Y.login and not Y.started then return end
     local ok, name = pcall(function() return m.name end)
     name = ok and name or nil
-    if name and Y.expect[name] and now_ms() <= Y.expect[name] then return end
-    if name and kind == "removed" then Y.hidden[name] = nil end
+    if not real_screen(name) then return end
+    if Y.expect[name] and now_ms() <= Y.expect[name] then return end
+    if kind == "removed" then
+      Y.hidden[name] = nil
+      -- The rules this side sent the screen stay in Hyprland's list and would be applied the moment it is
+      -- plugged again, before its set is known (the old set's values beside screens still in the new
+      -- one's: two screens over each other for 1 s, SC-006). The person's own rule for it, by name, goes
+      -- last, so the screen comes back as the file has it until the restore.
+      if Y.touched[name] then
+        local m = Y.seen[name] or { name = name, description = "" }
+        pcall(real_monitor, Y.rule_for(m, {}))
+        Y.touched[name] = nil
+      end
+    end
     if Y.trial then Y.revert("monitor." .. kind) end
     if Y.debounce then pcall(function() Y.debounce:set_enabled(false) end) end
     Y.debounce = hl.timer(function() Y.debounce = nil; Y.request_sync("hotplug") end, { timeout = 1000, type = "oneshot" })
@@ -735,11 +1279,23 @@ do
   if not st and err and err:match("^unreadable") then os.rename(Y.state_path, Y.state_path .. ".bak") end
   Y.state, Y.state_error = st, (err ~= "missing") and err or nil
   local mons = Y.known()
-  local set = saved_set((Y.set_key(mons)))
-  if set then
-    for _, m in ipairs(mons) do
-      local sv = saved_of(set, m)
-      if sv then Y.pending[m.name] = { m = m, saved = sv, covered = false } end
-    end
+  Y.login = Y.facts == nil and #mons == 0
+  if Y.login then
+    -- hyprland.start is what ends a login; should it not come, the same 5 s later.
+    hl.timer(started, { timeout = 5000, type = "oneshot" })
+  end
+  if st and type(st.base) == "table" then Y.old_prefix = prefixes(st.base.monitors) end
+  -- The set at load: the one the helper confirmed last; without facts, the one kept last when the Lua
+  -- sees the same screens it saw then (a screen this side turned off is still in the set, FR-043).
+  local key = Y.set_key(mons)
+  if not Y.facts and st and type(st.last_set) == "table" and #mons > 0 then
+    local vis = {}
+    for _, m in ipairs(mons) do if m.visible then vis[#vis + 1] = m end end
+    if Y.set_key(vis) == st.last_set.visible and type(st.last_set.key) == "string" then key = st.last_set.key end
+  end
+  Y.load_key = key
+  local plan = Y.plan(mons, key)
+  for _, m in ipairs(mons) do
+    if plan[m.name] then Y.pending[m.name] = { m = m, saved = plan[m.name], covered = false } end
   end
 end

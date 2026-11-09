@@ -22,14 +22,13 @@ return {
   version = 1,
   -- A base da regra do arquivo (FR-033): as chamadas de hl.monitor e hl.workspace_rule feitas durante a
   -- leitura da config, por seletor, com os campos delas, na última leitura sem erro. Guardada antes de comparar.
+  -- (frente A) A lista na ordem das chamadas: a comparação funde por seletor, e durante a leitura confere chamada a
+  -- chamada (o prefixo de cada seletor). Guardada no primeiro Keep e depois em todo reload/login sem erro que a mude.
   base = {
-    session = "<HYPRLAND_INSTANCE_SIGNATURE>",
     monitors = { { output = "eDP-1", mode = "2560x1600@240", position = "0x0", scale = 1.25 },
                  { output = "desc:Dell Inc. DELL P2425HE", mode = "1920x1080@100", position = "2048x0", scale = 1 },
                  { output = "", mode = "preferred", position = "auto", scale = 1.0 } },
-    workspaces = { { workspace = "1", monitor = "desc:Dell Inc. DELL P2425HE", default = true } },
-    cursor_default_monitor = "",          -- getoption cursor:default_monitor, lido pelo ajudante
-  },
+  },                      -- (a base da tela principal, FR-056, é da frente C: sets[*].main_base)
   -- O último conjunto confirmado pelo ajudante (todas as telas conectadas, ligadas ou não), e o que o Lua
   -- via sozinho na hora. Na leitura seguinte da config, se o que o Lua vê bate com `visible`, o conjunto é
   -- `key` (uma tela apagada pelo menu não sai do conjunto: FR-043; S5 mostrou que hl.get_monitors não a lista).
@@ -39,6 +38,9 @@ return {
     -- (FR-044); duas telas com a mesma descrição viram "<descrição>@<porta>" (S5: duas headless têm a mesma, vazia).
     ["Dell Inc. DELL P2425HE|eDP-1"] = {
       main = "Dell Inc. DELL P2425HE",   -- a tela principal (FR-053); nil = nada salvo
+      at = 1794210000,                   -- (frente A) a hora do Keep: o conjunto nunca visto herda do mais recente (FR-047)
+      ports = { ["eDP-1"] = "eDP-1", ["Dell Inc. DELL P2425HE"] = "DP-1" },   -- (frente A) a porta de cada id no Keep:
+                                         -- uma regra por porta editada acha as telas que pega em todo conjunto (FR-034)
       screens = {
         ["eDP-1"] = { mode = "2560x1600@240", scale = 1.25, position = "0x0", transform = 0, disabled = false },
         ["Dell Inc. DELL P2425HE"] = { mode = "1920x1080@100", scale = 1, position = "2048x0", mirror = "none" },
@@ -56,6 +58,8 @@ return {
   `"none"` (S5: `mirror = "none"` desfaz).
 - **Nunca guardados**: VRR, flip como opção, bitdepth (FR-011). Eles são **carregados** da regra da pessoa na hora de
   emitir (FR-038), nunca copiados pro estado.
+- **`ports` e `at` não são campos do menu:** `Y.clean` só vale pra `screens[id]`; `ports` e `at` são do lado de lá e
+  ficam fora da comparação e do shell.
 - **Migrations**: `version` sobe com o formato; a leitura de uma versão antiga converte na memória e grava na próxima
   escrita (princípio III). A versão 1 é a primeira: não há dado de ninguém a migrar (FR-037).
 
