@@ -139,6 +139,7 @@ Singleton {
         readonly property real settingsOptsW: 600
         readonly property real settingsCardW: 440
         readonly property real stepperValueW: 190          // text between ◂ and ▸
+        readonly property real toggleValueW: 100           // the same, for a toggle (ON / OFF)
         readonly property real sliderW: 220                // editable meter's track
         // --- spec 004: the wallpaper picker's list + preview + options layout (PickerLayout), in
         // the same 1612×908 frame: list at x 48, preview card at 560, Options card at 1160
