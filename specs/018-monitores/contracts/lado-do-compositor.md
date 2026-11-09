@@ -30,11 +30,33 @@ estado de monitores dele, na pasta de estado do produto, e nunca a config da pes
 | `keep()` | Keep (FR-021) | Cancela o relógio **primeiro**; grava só no conjunto da tentativa (FR-045) os campos que a `try` levou, por cima do que já estava salvo pra tela (um campo ausente é "o menu não mexeu"); atômico, `.bak`; `"ok"` ou `"error: not saved: …"` (o arranjo fica na sessão). Depois da volta: `"error: no trial (reverted or none)"` |
 | `revert(why)` | Revert, Esc, o timer (FR-022) | Emite o snapshot; `"ok"` |
 | `forget_set()` | Forget this arrangement (FR-029) | Uma `try` com as regras da pessoa; o `keep` dela apaga `sets[conjunto]` |
-| `status()` | O adaptador, `yorha displays dump` | **Um texto JSON** (uma linha) com o `DisplaysStatus` de `data-model.md`, mais `stateError`, `sync`, `base`, `lateRules`, `lastRestore`, `lastRevert`, `lastTrialEnd`, `emitError`, `loadPhase`, `session`. JSON, e não Lua serializado como o plano dizia: o shell lê com `JSON.parse` e os testes com `jq`, sem um leitor próprio. O `ser` (Lua) fica só pro arquivo de estado |
+| `status()` | O adaptador, `yorha displays dump` | **Um texto JSON** (uma linha) com o `DisplaysStatus` de `data-model.md`, mais `stateError`, `sync`, `base`, `lateRules`, `lastRestore`, `lastRevert`, `lastTrialEnd`, `emitError`, `loadPhase`, `session`. **Frente A acrescentou** (sem mudar `version`: nada saiu nem mudou de forma): `screens[].substitute = { asked, using }` (FR-048); `setHow` (`saved`, `inherited` pra um conjunto nunca visto, FR-047, ou `none`); `compare` (a última comparação: `changed`, `forgotten`, `hadBase`, ou `skipped` = `"config errors"`/`"no facts"`, FR-033 a FR-035); `savedBase`; `emitted` (as regras que o lado de lá mandou desde a leitura, SC-007); `lastRevert.refused = { screen, id, asked, got }` (FR-026), `lastRevert.diff` (o que sobrou diferente 1 s depois de voltar, FR-022) e `lastRevert.allOffFixed`; `lastRestore.how`, `.substitutes`; `stateFile` também `"missing"`. JSON, e não Lua serializado como o plano dizia: o shell lê com `JSON.parse` e os testes com `jq`, sem um leitor próprio. O `ser` (Lua) fica só pro arquivo de estado |
 | `sync(text, token)` | O ajudante entrega os fatos | Chamado **pelo próprio Lua**, lendo `displays-sync.lua`; nunca por `eval`. `request_sync(why)` pede o ajudante com um token novo e espera o arquivo **com aquele token** (100 ms, até 2 s) |
 | `known()`, `set_key()` | O conjunto inteiro | `hl.get_monitors()` + os fatos do ajudante + o que o próprio lado de lá apagou ou espelhou (`hidden`); uma tela que os fatos dão como ligada e o Lua não vê saiu |
 | `person_rule_for(m)`, `rule_for(m, campos)` | A regra da pessoa e a emitida | Ver "Regras de emissão" |
 | `real_monitor`, `restore(why)`, `revert(why)` | Testes e o próprio lado de lá | `revert` sem tentativa: `"error: no trial (reverted or none)"` |
+| `plan(mons, key)` | (frente A) O que um conjunto recebe | Os campos por porta (salvos, ou herdados num conjunto nunca visto), com o substituto da FR-048, o espelho sem fonte desfeito (FR-050), a recolagem e a FR-049. A tela principal não está aqui: é a seção da frente C, que embrulha `try`, `revert`, `keep` e `restore` por fora |
+
+**O que a frente A fixou no comportamento** (09.11):
+
+- `try` arma, além do relógio, uma releitura em 1 s (FR-026): um modo pedido que a tela não tem (`hl.monitor` em tempo
+  de execução aplica no ciclo seguinte, não dentro da chamada) volta a tentativa inteira na hora, com
+  `lastRevert.refused`. Uma tela espelhando a si mesma é recusada.
+- `revert` relê 1 s depois: o que sobrou diferente vai em `lastRevert.diff`, e se sobrou tudo apagado a embutida, ou a
+  primeira, acende.
+- A restauração (login, reload, troca de conjunto) só emite o que difere do estado da tela: um reload ou uma troca que
+  acha tudo no lugar não manda regra nenhuma.
+- A comparação (FR-033 a FR-036): depois do reload e do login, com os fatos do ajudante sem erro de config, a base nova
+  (as chamadas `hl.monitor` da leitura, `base.monitors` no estado) contra a do estado; um seletor diferente esquece, em
+  todos os conjuntos, as telas que ele pega (a reserva, as sem regra própria; as portas guardadas em `sets[*].ports` no
+  Keep acham as telas de outros conjuntos). A base da principal (FR-056) é da frente C (`sets[*].main_base`). Durante a leitura, uma regra que já difere da base
+  vai como a pessoa escreveu (sem o salvo fundido): a edição vale sem passar pelo valor velho. Com erro de config nada é
+  comparado e o valor do menu volta (FR-035).
+- No login a restauração espera o ajudante (a comparação primeiro: uma edição feita com a sessão desligada conta); os
+  `monitor.added` do começo da sessão não são troca de conjunto.
+- Uma tela em que o lado de lá mexeu, ao sair, ganha por nome a regra da pessoa: as regras que ele mandou ficam na lista
+  do Hyprland e seriam aplicadas no instante em que ela voltasse, antes de o conjunto ser conhecido (SC-006).
+- `FALLBACK` (a saída que o Hyprland cria sem tela nenhuma ligada) nunca entra no conjunto.
 
 Chamadas do shell: `hyprctl repl 'return YORHA_DISPLAYS.<fn>(…)'` (o `repl` imprime o valor; o `eval` imprime só `ok`:
 S4, rodada 1). Argumentos entram como literal Lua montado pelo backend, com nomes validados por `^[A-Za-z0-9_.:-]+$` e
