@@ -45,7 +45,7 @@ FocusScope {
     readonly property var window: QsWindow.window
     readonly property string menuScreen: window?.screen?.name ?? ""
     readonly property real dpr: Tokens.scaleOf(menuScreen)
-    readonly property int motionMs: Tokens.instant ? 0 : 280
+    readonly property int motionMs: Tokens.motion.map
 
     // --- the screens with the draft on top --------------------------------------------------------------
     readonly property var screens: Displays.screens
@@ -109,7 +109,7 @@ FocusScope {
             }
         }
         const live = e.enabled && !e.mirror, off = D.offOrMirroring, noList = e.modes.length === 0, dim = {};
-        if (e.enabled && eff.filter(o => o.enabled && !o.mirror).length <= 1 && !e.mirror)
+        if (e.enabled && eff.filter(o => o.enabled && !o.mirror).length <= 1 && !e.mirror && !Arrange.mirroredBy(eff, e))
             dim.screen = D.lastOn;
         if (noList) {
             dim.resolution = D.noModes;

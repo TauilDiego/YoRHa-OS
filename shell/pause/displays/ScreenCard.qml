@@ -36,7 +36,7 @@ Item {
     property bool bad: false
     property bool dragging: false
     property string focusMode: "list"             // "list" | "options" | "move": brackets dim unless moving
-    property int motionMs: 280
+    property int motionMs: Tokens.motion.map
     property var measure: null
 
     readonly property bool placed: kind === "placed"

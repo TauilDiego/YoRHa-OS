@@ -41,7 +41,8 @@ import "compositor/displays.js" as DisplaysJs
 //   mainLive       where the main is now: the saved one, or the screen workspace 1 is on (FR-053)
 // The rules: the draft holds only what differs from the live values; a change to the scale, the mode,
 // the orientation, Screen or Mirror glues the screens again (FR-015); only extend and mirror, no chain
-// (FR-012, FR-013); the last screen on can't go off (FR-010); Apply sends the draft as one trial
+// (FR-012, FR-013); the last screen on can't go off (FR-010), unless one mirrors it and stays on as a
+// normal screen (US3.9); Apply sends the draft as one trial
 // (FR-018), reads the screens again 1 s later and reverts at once when a mode didn't take (FR-026);
 // drift compares what was asked (the trial's, or what is saved) with what holds (FR-030) and never
 // applies anything (FR-031); a screen that comes or goes, or a change from outside, with changes not
@@ -206,9 +207,10 @@ Singleton {
             dimmed.resolution = D.noModes;
             dimmed.refresh = D.noModes;
         }
-        if (on.length === 1 && on[0].id === id)
-            dimmed.screen = D.lastOn;
         const mirroredBy = plannedRaw.filter(x => x.mirrorOf === p.name);
+        // US3.9: with a mirror of it, the source can go off (the mirror becomes a normal screen)
+        if (on.length === 1 && on[0].id === id && mirroredBy.length === 0)
+            dimmed.screen = D.lastOn;
         if (mirroredBy.length > 0)
             dimmed.mirror = D.mirroredCantMirror;
         if (!p.enabled || p.mirrorOf) {
@@ -463,7 +465,9 @@ Singleton {
         const others = before.filter(x => x.id !== id && x.enabled && !x.mirrorOf);
         if (field === "enabled") {
             const v = value === true || value === "true" || value === "on";
-            if (!v && p.enabled && !p.mirrorOf && others.length === 0)
+            // US3.9: a screen mirroring this one stays on as a normal screen, so it counts
+            const mirrors = before.some(x => x.mirrorOf === p.name && x.enabled);
+            if (!v && p.enabled && !p.mirrorOf && others.length === 0 && !mirrors)
                 return `error: ${D.lastOn}`;
             mine.enabled = v;
             if (!v) {
@@ -698,6 +702,10 @@ Singleton {
         }
     }
     property bool modeCheckPending: false
+    function refusedText(name: string, mode: string): string {
+        const m = DisplaysJs.parseMode(mode);
+        return m ? Strings.displays.refused.arg(name).arg(m.w).arg(m.h).arg(Number(m.hz.toFixed(2))) : Strings.displays.reverted;
+    }
     function checkModes(live: var, t: var): void {
         modeCheckPending = false;
         const a = lastArrangement?.screens ?? {};
@@ -714,7 +722,7 @@ Singleton {
                 pendingOp = "refused";
                 quietUntil = Date.now() + 3000;
                 Compositor.displaysRevert();
-                say("error", Strings.displays.refused.arg(name).arg(m.w).arg(m.h).arg(Number(m.hz.toFixed(2))));
+                say("error", refusedText(name, f.mode));
                 return;
             }
         }
@@ -816,7 +824,7 @@ Singleton {
             const gone = lastNames.filter(n => !names.includes(n));
             const saved = live.some(sc => sc.saved) || !!status.main;
             if (gone.length > 0 && names.length < lastNames.length)
-                text = saved ? D.disconnected.arg(gone[0]).arg(label) : "";
+                text = saved ? D.disconnected.arg(gone[0]).arg(label) : D.disconnectedNew.arg(gone[0]);
             else
                 text = saved ? D.connected.arg(label) : D.connectedNew;
             if (lastTrial && !t)
@@ -833,8 +841,16 @@ Singleton {
                 say("info", D.draftDropped.trim());
         }
         if (lastTrial && !t && key === lastKey && pendingOp === "") {
-            const rem = Number(lastTrial.remaining_ms ?? 0) - (Date.now() - trialReadAt);
-            say("info", rem <= 2500 ? D.timedOut : D.trialEnded.trim());
+            // FR-026: the compositor side's own check 1 s after the try usually comes first; it says
+            // which screen and which mode in lastRevert.refused.
+            const rf = status.lastRevert?.why === "refused" ? status.lastRevert.refused : null;
+            if (rf) {
+                modeCheckPending = false;
+                say("error", refusedText(String(rf.screen ?? ""), String(rf.asked ?? "")));
+            } else {
+                const rem = Number(lastTrial.remaining_ms ?? 0) - (Date.now() - trialReadAt);
+                say("info", rem <= 2500 ? D.timedOut : D.trialEnded.trim());
+            }
         }
         if (modeCheckPending)
             checkModes(live, t);
@@ -854,7 +870,7 @@ Singleton {
     // FR-052: with the tab on screen, read again often enough to show a change within 1 s (some changes
     // raise no event).
     Timer {
-        interval: 800
+        interval: 600
         repeat: true
         running: root.watching && root.supported
         onTriggered: Compositor.refreshDisplays()

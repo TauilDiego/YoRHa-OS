@@ -25,7 +25,7 @@ Item {
     property string selectedId: ""
     property string mainId: ""
     property string focusMode: "list"             // "list" | "options" | "move"
-    property int motionMs: 280
+    property int motionMs: Tokens.motion.map
     property var message: null                    // { kind: "info"|"ok"|"warn"|"error"|"busy", text }
     property string movingLabel: ""               // "Moving eDP-1" in move mode
     property int dirty: 0

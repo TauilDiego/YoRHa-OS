@@ -248,6 +248,9 @@ Singleton {
         readonly property int buildBody: 560                   // the cards fade in, the rows cascade
         readonly property int buildBodyFade: 90
         readonly property int buildFoot: 620                   // the footer slides in
+        // spec 018 (FR-066): the DISPLAYS map's cards, ghost and brackets move over map (ease-out);
+        // their text fades within the same time. 0 with Reduce motion and fixtures (FR-068).
+        readonly property int map: instant ? 0 : 280
         readonly property int buildKite: 670                   // the kite comes in
         readonly property int buildEnd: 1400                   // the assembly is over
         // What a pop-up's owner waits for before unloading it: the leaving row, then the triangles.
