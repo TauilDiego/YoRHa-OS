@@ -3,7 +3,9 @@
 -- ~/.config/hypr/hyprland.lua; it is read through ".../current/", so it follows every update.
 -- It sets no window rules of the person's and never writes their config. The one file it writes is
 -- the DISPLAYS tab's state, in the product's own state folder (~/.local/state/yorha-shell/displays.lua,
--- by yorha-displays.lua below, on Keep only).
+-- by yorha-displays.lua below): on Keep (Forget, too, is a trial kept with Keep), and when a reload or a
+-- login finds the person's monitor or workspace-1 rules changed (the new base, and what the edit made
+-- the menu forget). Never during a trial.
 -- YORHA_MOD, a global set on a line before the include, changes the modifier (default SUPER).
 
 -- The yorha command of the version in use, found from this file's own path (".../current/system/hypr/"),
