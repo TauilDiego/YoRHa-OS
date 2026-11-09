@@ -3,13 +3,11 @@
   "categories": [
     {
       "id": "display", "label": "Display",
-      "about": "Screens, resolution, scale, brightness and night light.",
+      "about": "Brightness and night light. Arranging your displays has its own tab.",
       "options": [
-        {"id": "resolution", "label": "Resolution", "type": "info", "setting": "sys.display.resolution", "requires": "monitorInfo", "desc": "Pixels on the screen in focus. The native resolution is the sharpest."},
-        {"id": "refresh", "label": "Refresh rate", "type": "info", "setting": "sys.display.refresh", "requires": "monitorInfo", "desc": "How many times per second the screen in focus redraws. Higher is smoother and uses more battery."},
-        {"id": "scale", "label": "Scale", "type": "info", "setting": "sys.display.scale", "requires": "monitorInfo", "desc": "How much bigger everything is drawn on the screen in focus. 1.25× suits a 2560 × 1600 laptop."},
         {"id": "brightness", "label": "Brightness", "type": "slider", "setting": "sys.display.brightness", "desc": "Backlight of the built-in screen.", "step": 5},
-        {"id": "night", "label": "Night light", "type": "toggle", "desc": "Warms the colors after sunset so the screen is easier on the eyes at night.", "value": false, "default": false}
+        {"id": "night", "label": "Night light", "type": "toggle", "desc": "Warms the colors after sunset so the screen is easier on the eyes at night.", "value": false, "default": false},
+        {"id": "arrange", "label": "Arrange displays…", "type": "action", "action": "pause-tab", "tab": "displays", "requires": "monitorSet", "text": "Open", "desc": "Resolution, refresh rate, scale, orientation and where each screen goes are in the pause menu's DISPLAYS tab. Enter opens it.", "busy": ""}
       ]
     },
     {

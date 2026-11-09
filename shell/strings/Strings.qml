@@ -298,6 +298,7 @@ Singleton {
         readonly property var tabs: ({
             apps: { label: "APPS", title: "APPS", subtitle: "-Launcher" },
             windows: { label: "WINDOWS", title: "WINDOWS", subtitle: "-Open Windows" },
+            displays: { label: "DISPLAYS", title: "DISPLAYS", subtitle: "-Arrangement" },   // spec 018
             system: { label: "SYSTEM", title: "SYSTEM", subtitle: "-Settings" },
             power: { label: "POWER", title: "POWER", subtitle: "-Session" },
             log: { label: "LOG", title: "LOG", subtitle: "-Text Log" }          // spec 013 (US8)
@@ -535,4 +536,152 @@ Singleton {
         })
     }
     // --- end spec 008 ----------------------------------------------------------------------------
+
+    // --- spec 018: the DISPLAYS tab (copy from the approved prototype, 1794017700-da09) -----------------
+    // Every text of the tab, its dialogs and SYSTEM › Display's shortcut lives here (FR-069). %1… are
+    // filled with .arg(). Front 0 froze the list; a new text goes through whoever coordinates.
+    readonly property DisplaysStrings displays: DisplaysStrings {}
+    component DisplaysStrings: QtObject {
+        // the page
+        readonly property string profile: "PROFILE"                      // the header, before the set
+        readonly property string builtIn: "Built-in"                     // the card's model, embedded screen
+        readonly property string builtInScreen: "Built-in screen"        // the footer's description
+        readonly property string offArea: "OFF"                          // the area of the screens that are off
+        readonly property string allScreens: "ALL SCREENS"
+        readonly property string optionsTitle: "%1  %2"                  // number, port
+        readonly property string listItem: "%1  %2"
+        // the footer's left text
+        readonly property string footerOn: "%1 · %2 · %3 × %4 logical px"    // port, description, lw, lh
+        readonly property string footerMirror: "%1 · %2 · same as %3"
+        readonly property string footerOff: "%1 · off"
+        readonly property string footerMoving: "Arrows jump to the next place where the screen fits, edge to edge."
+        readonly property string applying: "Applying…"
+        readonly property string applyingArrangement: "Applying the arrangement…"
+        // the rows of a screen (FR-005)
+        readonly property var rows: ({
+            screen: { label: "Screen", desc: "Off takes the screen out of the arrangement; its windows move to the others." },
+            resolution: { label: "Resolution", desc: "From the screen's own list of modes. %1 × %2 is its native one, the sharpest." },
+            refresh: { label: "Refresh rate", desc: "Only the rates this screen offers at this resolution." },
+            scale: { label: "Scale", desc: "Only scales that give whole pixels: %1 × %2 at %3 is %4 × %5." },
+            orientation: { label: "Orientation", desc: "Turn it when the screen stands on its side. R and Shift+R on the map do the same." },
+            mirror: { label: "Mirror", desc: "Shows another screen's picture, at that screen's resolution." },
+            main: { label: "Main screen", desc: "Workspace 1 and the pointer start here. Saved for this set of screens." }
+        })
+        // the ALL SCREENS group
+        readonly property var allRows: ({
+            identify: { label: "Identify screens", desc: "A big number on each screen, the same as on the map." },
+            apply: { label: "Apply", desc: "Applies now; you get %1 s to keep it, or it goes back." },
+            undo: { label: "Undo changes", desc: "Back to what the screens show now." },
+            forget: { label: "Forget this arrangement", desc: "Back to what your config says for these screens. You still get %1 s to keep it, or it goes back." }
+        })
+        // values
+        readonly property string stateOn: "On"
+        readonly property string stateOff: "Off"
+        readonly property string yes: "Yes"
+        readonly property string no: "No"
+        readonly property string sizeValue: "%1 × %2"
+        readonly property string hzValue: "%1 Hz"
+        readonly property string scaleValue: "%1×"
+        readonly property var orientations: ["Normal", "90°", "180°", "270°"]
+        readonly property var rotations: ["", "90°", "180°", "270°"]          // the card's mark (none for Normal)
+        readonly property string rotationMark: "↻ %1"
+        readonly property string mirrorOff: "Off"
+        readonly property string mirrorOf: "Same as %1"
+        readonly property string cardMode: "%1×%2 · %3 Hz · %4×"
+        readonly property string cardOff: "Off"
+        readonly property string position: "%1,%2"
+        // marks
+        readonly property string markMain: "MAIN"
+        readonly property string markConfig: "CONFIG"
+        // why a row is dimmed (FR-006, FR-010, FR-013)
+        readonly property string lastOn: "The last screen on can't be turned off."
+        readonly property string noModes: "This screen gives no list of modes."
+        readonly property string scaleNotOffered: " %1× isn't offered: %2 ÷ %1 isn't whole."
+        readonly property string mirroredCantMirror: "Another screen mirrors this one, so it can't mirror in turn."
+        readonly property string offOrMirroring: "Turn the screen on (and off mirroring) to change this."
+        readonly property string configNote: "Your hyprland.lua also sets this screen. What you apply here stays until you edit that line; then your file stands."
+        // the key plate under the map
+        readonly property string keyMove: "M"
+        readonly property string move: "Move"
+        readonly property string keyRotate: "R"
+        readonly property string rotate: "Rotate"
+        readonly property string keySwap: "S"
+        readonly property string swap: "Swap"
+        readonly property string keyIdentify: "I"
+        readonly property string identify: "Identify"
+        readonly property string keyApply: "A"
+        readonly property string apply: "Apply"
+        readonly property string keyUndo: "Z"
+        readonly property string undo: "Undo"
+        readonly property string moving: "Moving %1"
+        readonly property string keyArrows: "←↑→↓"
+        readonly property string place: "Place"
+        readonly property string drop: "Drop"
+        readonly property string cancel: "Cancel"
+        readonly property string options: "Options"
+        readonly property string choose: "Choose"
+        readonly property string change: "Change"
+        readonly property string applied: "APPLIED"
+        readonly property string oneNotApplied: "%1 CHANGE NOT APPLIED"
+        readonly property string manyNotApplied: "%1 CHANGES NOT APPLIED"
+        readonly property string overlapPlate: "OVERLAP"
+        readonly property string notTouching: "%1 NOT TOUCHING"
+        // messages (FR-014, FR-020, FR-026, FR-030, FR-040, FR-044, FR-048, FR-051)
+        readonly property string nothingToApply: "Nothing to apply: the screens already show this."
+        readonly property string nothingToUndo: "Nothing to undo."
+        readonly property string undone: "Back to what the screens show now."
+        readonly property string nothingSaved: "This menu has nothing saved for these screens."
+        readonly property string overlap: "Two screens overlap. Hyprland refuses overlapping screens: move one so they only touch."
+        readonly property string onlyOnHavePlace: "Only screens that are on, and not mirroring, have a place on the map."
+        readonly property string oneScreenNoMove: "With one screen there's nowhere to move it."
+        readonly property string noPlace: "No place for it that way."
+        readonly property string rotateNeedsOn: "Turn the screen on (and off mirroring) to rotate it."
+        readonly property string noSwap: "No screen touching this one to swap with."
+        readonly property string swapped: "%1 and %2 swapped places. A applies."
+        readonly property string placed: "%1 placed. A applies."
+        readonly property string scaleMoved: "Scale moved to %1: %2 doesn't give whole pixels at %3 × %4."
+        readonly property string refused: "%1 didn't take %2 × %3 @ %4 Hz. Put back how it was."
+        readonly property string reverted: "Reverted: the screens are back to how they were."
+        readonly property string timedOut: "No answer: the screens went back to how they were."
+        readonly property string keepTooLate: "Too late: the screens had already gone back. Nothing was kept."
+        readonly property string kept: "Kept and saved for %1. Applied at every login and whenever these screens connect."
+        readonly property string keptConfig: "Kept and saved for %1. Your hyprland.lua also sets %2: this stays until you edit that line. Then your file stands."
+        readonly property string notSaved: "Kept for this session, but not saved: %1"
+        readonly property string checking: "Saved. Checking the screens…"
+        readonly property string drift: "%1 changed after Apply: %2 is %3, not %4. This menu didn't do it and won't fight it. What you kept stays saved."
+        readonly property var driftFields: ({ position: "position", mode: "mode", scale: "scale", transform: "orientation" })
+        readonly property string fileWon: "You edited the line for %1 in your hyprland.lua: your file stands, and this menu forgot what it had saved for that screen."
+        readonly property string twins: "%1 and %2 look the same, so they're told apart by the port: swapping their cables swaps their arrangements. Identify shows which is which."
+        readonly property string substitute: "%1 no longer offers %2: it uses %3 until that mode is back. The saved one stays."
+        readonly property string connected: "Screen connected. Using the arrangement saved for %1."
+        readonly property string connectedNew: "Screen connected. These screens have nothing saved yet: the new one went to the right."
+        readonly property string disconnected: "%1 disconnected. Using the arrangement saved for %2."
+        readonly property string trialEnded: " Nothing was kept from the arrangement you were trying."
+        readonly property string draftDropped: " Your changes weren't applied."
+        readonly property string unreadableState: "The saved arrangements couldn't be read, so your config's rules hold. The file is set aside as displays.lua.bak."
+        readonly property string newerState: "The saved arrangements were written by a newer YoRHa-Shell; they are left as they are."
+        // why Apply is off (FR-027); keys are Compositor.displays.reason
+        readonly property var reasons: ({
+            none: "This compositor can't arrange screens.",
+            missing: "Apply is off: Hyprland hasn't loaded YoRHa-Shell's display side. Check the include line at the top of hyprland.lua, then reload Hyprland.",
+            version: "Apply is off: Hyprland still runs another version of YoRHa-Shell's display side. Reload Hyprland to load this one.",
+            unreadable: "Apply is off: Hyprland's display side gave an answer this shell can't read."
+        })
+        // the trial's dialog (FR-020)
+        readonly property string keepTitle: "Keep this arrangement?"
+        readonly property string keepBody: "The screens go back to how they were in %1 s."
+        readonly property string keepMini: "Keep? %1 s"
+        readonly property string keep: "Keep"
+        readonly property string revert: "Revert"
+        // Esc with changes (FR-017)
+        readonly property string leaveTitle: "Leave without applying?"
+        readonly property string leaveOne: "%1 change is not applied yet."
+        readonly property string leaveMany: "%1 changes are not applied yet."
+        readonly property string discard: "Discard"
+        readonly property string stay: "Stay"
+        // SYSTEM › Display (FR-058)
+        readonly property string arrange: "Arrange displays…"
+        readonly property string displayAbout: "Brightness and night light. Arranging your displays has its own tab."
+    }
+    // --- end spec 018 ----------------------------------------------------------------------------
 }

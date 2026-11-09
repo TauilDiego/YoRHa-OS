@@ -45,6 +45,8 @@ Singleton {
     // spec 019 (research R5): the SYSTEM category on screen, "" with the page out of view. Providers
     // re-read what raises no event only while their category is open.
     property string watching: ""
+    // spec 018 (FR-058): an action with "action": "pause-tab" opens the pause menu on its "tab" (shell.qml).
+    signal openTab(string tab)
 
     // spec 013 (front C): "multi", a list of marks (value: the marked indices of `values`), bound to a
     // Settings key of type "layouts" by "setting"; its `ids` are the XKB layout names.
@@ -430,6 +432,10 @@ Singleton {
             Sounds.play("confirm");              // spec 013, front D
             if (opt.updates === "now")           // spec 014: the terminal runs `yorha update`
                 Updater.updateNow();
+            if (opt.action === "pause-tab") {    // spec 018: SYSTEM › Display › Arrange displays…
+                openTab(String(opt.tab));
+                return;
+            }
             // spec 013, front D: an action with `clears` saves "" for that setting (Sound › Use
             // ours: the sound folder back to the built-in sounds, even over a shell.json folder).
             if (opt.clears && Settings.keyOf(String(opt.clears)))
@@ -541,6 +547,10 @@ Singleton {
                     return `${where}: a live setting is a choice over the setting's levels (or, spec 013, a toggle of a yes/no one, a slider of a 0–100 one, an info of a text one)`;
                 if (o.type === "action" && o.clears !== undefined && !Settings.keyOf(String(o.clears)))
                     return `${where}: clears names no shell setting`;
+                // spec 018: the only action by name, a tab of the pause menu
+                if (o.action !== undefined && !(o.type === "action" && o.action === "pause-tab"
+                        && typeof o.tab === "string" && /^[a-z]+$/.test(o.tab)))
+                    return `${where}: an action is "pause-tab" with the tab's id`;
             }
         }
         return "";

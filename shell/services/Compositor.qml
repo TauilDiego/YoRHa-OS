@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "compositor/displays.js" as DisplaysJs
 
 // Compositor adapter (specs/007-menu-de-pausa/contracts/compositor.md): the facade, the only thing
 // the UI uses. It owns what doesn't depend on the compositor: the fixtures ("workspaces" { existing,
@@ -70,6 +71,8 @@ Singleton {
     function supports(cap: string): bool {
         if (cap === "monitorInfo" && Fixtures.has("monitors"))
             return true;
+        if (cap === "monitorSet" && root.fixedDisplays)       // spec 018 (FR-062): nothing is applied
+            return true;
         if (keyboardCapabilities.includes(cap) && Fixtures.has("input"))
             return true;
         return backend?.capabilities?.[cap] === true;
@@ -118,6 +121,211 @@ Singleton {
         }
     }
     // --- end spec 019 ---------------------------------------------------------------------------------
+
+    // --- spec 018: the DISPLAYS tab (contracts/adaptador.md, data-model.md) ----------------------------
+    // `displays` is the DisplaysStatus: the backend's last read, or the fixtures'. `available` false with
+    // `reason` a code: "none" (no compositor side in this backend), "missing" (the include isn't loaded),
+    // "version" (another version of it), "unreadable" (its answer didn't parse); the text is the tab's
+    // (Strings.displays.reasons). Under the `displays` or `monitors` fixture monitorSet is true and nothing
+    // reaches the compositor: a try changes only this memory, and the fixture's scenario answers
+    // ("no-include", "unreadable-state", "refused-mode": every field but the mode takes; "mode-gone" and
+    // "twins" are data). The requests never throw; each one ends in displaysDone(op, ok, text).
+    readonly property bool fixedDisplays: Fixtures.has("displays") || Fixtures.has("monitors")
+    readonly property var displays: fixedDisplays ? fixtureDisplays : (backend?.displays ?? DisplaysJs.empty("none"))
+    property bool displaysWatching: false                // Displays.qml: the tab is on screen (FR-052)
+    signal displaysRead(var status)
+    signal displaysDone(string op, bool ok, string text)
+    Binding {
+        target: root.backend
+        when: root.backend !== null && !root.fixedDisplays
+        property: "displaysWatching"
+        value: root.displaysWatching
+    }
+    Connections {
+        target: root.backend
+        ignoreUnknownSignals: true
+        enabled: !root.fixedDisplays
+        function onDisplaysRead(status: var): void {
+            root.displaysRead(status);
+        }
+        function onDisplaysDone(op: string, ok: bool, text: string): void {
+            root.displaysDone(op, ok, text);
+        }
+    }
+    function refreshDisplays(): void {
+        if (fixedDisplays)
+            Qt.callLater(() => root.displaysRead(root.fixtureDisplays));
+        else
+            backend?.refreshDisplays();
+    }
+    // arrangement = { screens: { "<port>": { mode, scale, position, transform, disabled, mirror } }, main }
+    function displaysTry(arrangement: var, ms: int): void {
+        if (fixedDisplays)
+            fixtureTry(arrangement, ms);
+        else if (backend)
+            backend.displaysTry(arrangement, ms);
+    }
+    function displaysKeep(): void {
+        if (fixedDisplays)
+            fixtureEnd("keep");
+        else
+            backend?.displaysKeep();
+    }
+    function displaysRevert(): void {
+        if (fixedDisplays)
+            fixtureEnd("revert");
+        else
+            backend?.displaysRevert();
+    }
+    function displaysForgetSet(): void {
+        if (fixedDisplays) {
+            fixtureMemory = Object.assign({}, fixtureMemory, { saved: {} });
+            Qt.callLater(() => root.displaysDone("forget", true, "ok 0"));
+        } else {
+            backend?.displaysForgetSet();
+        }
+    }
+    function focusMonitor(name: string): void {
+        if (!Fixtures.active)
+            backend?.focusMonitor(name);
+    }
+
+    // The fixtures' memory: { applied: { port: fields }, saved: { port: fields }, trial, before }.
+    property var fixtureMemory: ({ applied: {}, saved: {}, trial: null, before: null })
+    property int fixtureClock: 0                         // ticks while a fixture trial counts down
+    readonly property string fixtureScenario: String(Fixtures.get("displays")?.scenario ?? "")
+    function withFields(sc: var, f: var, scenario: string): var {
+        const o = Object.assign({}, sc);
+        if (f.mode !== undefined && scenario !== "refused-mode") {
+            const m = DisplaysJs.parseMode(f.mode);
+            if (m)
+                o.mode = { w: m.w, h: m.h, hz: m.hz };
+        }
+        if (f.scale !== undefined)
+            o.scale = f.scale;
+        if (f.transform !== undefined)
+            o.transform = f.transform;
+        if (typeof f.position === "string") {
+            const p = /^(-?\d+)x(-?\d+)$/.exec(f.position);
+            if (p) {
+                o.x = Number(p[1]);
+                o.y = Number(p[2]);
+            }
+        }
+        if (f.disabled !== undefined)
+            o.enabled = !f.disabled;
+        if (f.mirror !== undefined)
+            o.mirrorOf = f.mirror === "none" ? "" : f.mirror;
+        const size = DisplaysJs.logical(o.mode.w, o.mode.h, o.scale, o.transform);
+        o.lw = size.lw;
+        o.lh = size.lh;
+        return o;
+    }
+    readonly property var fixtureDisplays: {
+        const d = Fixtures.get("displays") ?? {};
+        const st = d.status ?? {};
+        const scenario = fixtureScenario;
+        const mem = fixtureMemory;
+        void fixtureClock;
+        let screens;
+        if (Array.isArray(st.screens)) {
+            screens = st.screens.map(x => {
+                const sc = DisplaysJs.screenFromMonitor({
+                    name: x.name, description: x.description, make: x.make, model: x.model, serial: x.serial,
+                    embedded: x.embedded, disabled: x.enabled === false, mirrorOf: x.mirrorOf || "none",
+                    width: x.mode?.w, height: x.mode?.h, refreshRate: x.mode?.hz, availableModes: x.modes ?? [],
+                    scale: x.scale, transform: x.transform, x: x.x, y: x.y, focused: x.focused
+                }, {});
+                sc.id = String(x.id ?? "");
+                sc.saved = x.saved ?? null;
+                sc.fileRule = DisplaysJs.fileRuleOf(x.fileRule);
+                sc.substitute = x.substitute ?? null;
+                return sc;
+            });
+        } else {
+            screens = DisplaysJs.screensFromMonitors(Fixtures.get("monitors") ?? []);
+        }
+        screens = screens.map(sc => {
+            let o = mem.applied[sc.name] ? withFields(sc, mem.applied[sc.name], scenario) : sc;
+            if (mem.saved[sc.name])
+                o = Object.assign({}, o, { saved: Object.assign({}, o.saved ?? {}, mem.saved[sc.name]) });
+            return o;
+        });
+        DisplaysJs.assignIds(screens);
+        const t = mem.trial;
+        return Object.assign(DisplaysJs.empty(""), {
+            available: scenario !== "no-include",
+            reason: scenario === "no-include" ? "missing" : "",
+            version: scenario === "no-include" ? "" : "1",
+            set: st.set ?? DisplaysJs.setOf(screens),
+            screens: screens,
+            main: String(st.main ?? ""),
+            trial: t ? { deadline: t.deadline, remaining_ms: Math.max(0, t.since + t.ms - Date.now()), ms: t.ms, arrangement: t.arrangement,
+                         main: t.main ?? null, since: t.since, forget: false } : null,
+            stateFile: scenario === "unreadable-state" ? "unreadable" : String(st.stateFile ?? "ok"),
+            stateError: scenario === "unreadable-state" ? "unreadable: (fixture)" : ""
+        });
+    }
+    function fixtureTry(arrangement: var, ms: int): void {
+        const a = arrangement?.screens ?? {};
+        const names = Object.keys(a);
+        const known = fixtureDisplays.screens.map(x => x.name);
+        let err = "";
+        if (fixtureScenario === "no-include")
+            err = "error: the compositor side is missing or of another version";
+        else if (DisplaysJs.luaArrangement(arrangement) === "")
+            err = "error: a screen name or value can't go in the command";
+        else if (names.some(n => !known.includes(n)))
+            err = `error: unknown screen ${names.find(n => !known.includes(n))}`;
+        if (err !== "") {
+            Qt.callLater(() => root.displaysDone("try", false, err));
+            return;
+        }
+        const t = Number.isInteger(ms) && ms >= 1000 && ms <= 60000 ? ms : 15000;
+        const mem = fixtureMemory;
+        const before = mem.trial ? mem.before : mem.applied;
+        const applied = Object.assign({}, before);
+        for (const n of names)
+            applied[n] = Object.assign({}, applied[n] ?? {}, a[n]);
+        fixtureMemory = { applied: applied, saved: mem.saved, before: before,
+                          trial: { since: Date.now(), ms: t, deadline: Math.floor(Date.now() / 1000 + t / 1000), arrangement: a, main: arrangement?.main } };
+        fixtureTimer.interval = t;
+        fixtureTimer.restart();
+        fixtureTick.start();
+        Qt.callLater(() => root.displaysDone("try", true, `ok ${names.length}`));
+    }
+    function fixtureEnd(op: string): void {
+        const mem = fixtureMemory;
+        fixtureTimer.stop();
+        fixtureTick.stop();
+        if (!mem.trial) {
+            Qt.callLater(() => root.displaysDone(op, false, "error: no trial (reverted or none)"));
+            return;
+        }
+        if (op === "keep") {
+            const saved = Object.assign({}, mem.saved);
+            for (const n of Object.keys(mem.trial.arrangement))
+                saved[n] = Object.assign({}, saved[n] ?? {}, mem.trial.arrangement[n]);
+            fixtureMemory = { applied: mem.applied, saved: saved, trial: null, before: null };
+        } else {
+            fixtureMemory = { applied: mem.before ?? {}, saved: mem.saved, trial: null, before: null };
+        }
+        if (op !== "timeout")
+            Qt.callLater(() => root.displaysDone(op, true, "ok"));
+        Qt.callLater(() => root.displaysRead(root.fixtureDisplays));
+    }
+    Timer {
+        id: fixtureTimer
+        onTriggered: root.fixtureEnd("timeout")
+    }
+    Timer {
+        id: fixtureTick
+        interval: 100
+        repeat: true
+        onTriggered: root.fixtureClock++
+    }
+    onFixedDisplaysChanged: fixtureMemory = { applied: {}, saved: {}, trial: null, before: null }
+    // --- end spec 018 ---------------------------------------------------------------------------------
 
     // What the compositor can do (contracts/compositor.md §3). Under the "windows" fixture,
     // Hyprland's, so the reference images don't depend on the session the tests run in.
