@@ -17,6 +17,9 @@ import "../strings"
 // itself, so nothing is saved here (FR-017). The "powerProfile" fixture comes first: null = no daemon,
 // { profile, performance, degraded }; under it a write stays in memory, and under any fixture nothing
 // is written to the system (FR-009).
+// lid (spec 017, FR-046 to FR-049): Lid closed, read only: what closing the lid does now (Lid.qml), the
+// card's two cases and sleep mode (metaOf), and the note when the machine would stay awake or could sleep
+// deeper. Dimmed with "No lid on this machine." without a lid.
 Singleton {
     id: root
 
@@ -99,6 +102,8 @@ Singleton {
         return levelsOf(key).map(id => names[id] ?? id);
     }
     function levelOf(key: string): var {
+        if (key === "lid")                       // spec 017
+            return Lid.hasLid ? String(Strings.settings.power.lidActions[Lid.action] ?? "") : "";
         if (key === "profile")
             return !hasDaemon ? null : asked !== "" ? asked : realProfile;
         const bat = Battery.bat;
@@ -126,6 +131,8 @@ Singleton {
         writer.running = true;
     }
     function available(key: string): bool {
+        if (key === "lid")                       // spec 017
+            return Lid.hasLid;
         if (key === "profile")
             return hasDaemon;
         return key === "battery" && Battery.bat.available;
@@ -133,16 +140,24 @@ Singleton {
     function reason(key: string): string {
         if (available(key))
             return "";
+        if (key === "lid")                       // spec 017
+            return Strings.settings.power.noLid;
         if (key === "profile")
             return Strings.settings.sys.noPowerProfiles;
         // Under the fixture, the machine "has" UPower: `null` there means no battery.
         return Fixtures.has("battery") || Battery.upowerInstalled ? Strings.settings.sys.noBattery : Strings.settings.sys.noUpower;
+    }
+    // spec 017: Lid closed's card rows before NOW; the other rows have none.
+    function metaOf(key: string): var {
+        return key === "lid" && Lid.hasLid ? Lid.metaOf() : [];
     }
     function rangeOf(key: string): var {
         return { min: 0, max: 100 };
     }
     // A refused write first; else why performance is held back right now (ppd's degradation reason).
     function note(key: string): string {
+        if (key === "lid")                       // spec 017
+            return Lid.note();
         if (key !== "profile" || !hasDaemon)
             return "";
         if (failNote !== "")

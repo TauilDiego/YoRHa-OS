@@ -199,6 +199,14 @@ Singleton {
         }
     }
 
+    // spec 017 (contracts/servicos.md): the inhibitors that hold idle time (logind's `idle` in block
+    // mode), for Idle (FR-031); and a re-read of the list that Idle can ask for, outside POWER.
+    readonly property var idleInhibitors: inhibitors.filter(i => i.mode === "block" && String(i.what).split(":").includes("idle"))
+    function refreshInhibitors(): void {
+        if (!fixed && !inhibitorQuery.running)
+            inhibitorQuery.running = true;
+    }
+
     function parseInhibitors(text: string): void {
         if (fixed)                               // a fixture came in meanwhile, and wins
             return;
@@ -242,6 +250,13 @@ Singleton {
         const id = pendingId;
         if (id === "logout") {
             uwsmCheck.running = true;
+            return;
+        }
+        // spec 017 (FR-001): POWER › Lock asks the shell's own lock, with the menu's triangles, where the
+        // compositor can (sessionLock); elsewhere `loginctl lock-session`, as before.
+        if (id === "lock" && Compositor.supports("sessionLock")) {
+            Lock.lock("menu");
+            finishLive(0, "");
             return;
         }
         launch(commandOf(id));

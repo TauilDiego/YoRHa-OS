@@ -26,4 +26,8 @@ singleton SysPower 1.0 SysPower.qml
 singleton SysDisplay 1.0 SysDisplay.qml
 singleton SysInput 1.0 SysInput.qml
 singleton SysProof 1.0 SysProof.qml
+singleton Lock 1.0 Lock.qml
+singleton Idle 1.0 Idle.qml
+singleton Logind 1.0 Logind.qml
+singleton Lid 1.0 Lid.qml
 UiSound 1.0 UiSound.qml

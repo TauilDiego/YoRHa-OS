@@ -3,6 +3,10 @@
 -- ~/.config/hypr/hyprland.lua; it is read through ".../current/", so it follows every update.
 -- It writes nothing and sets no window rules of the person's.
 -- YORHA_MOD, a global set on a line before the include, changes the modifier (default SUPER).
+-- Options it sets, which the person's own lines after the include still override (spec 017):
+--   misc:allow_session_lock_restore  the shell locks again after it crashes, without the desktop showing;
+--   misc:key_press_enables_dpms      a key turns the screen back on even with the shell down;
+--   misc:mouse_move_enables_dpms     so does moving the mouse.
 
 -- The yorha command of the version in use, found from this file's own path (".../current/system/hypr/"),
 -- so the keys work even when ~/.local/bin is not in Hyprland's PATH.
@@ -72,6 +76,14 @@ end
 -- keeps the old default until then. A person's own setting, later in their config, still wins.
 -- pcall: an option this Hyprland does not know must not stop the rest of this file.
 pcall(hl.config, { quirks = { skip_non_kms_dmabuf_formats = false } })
+
+-- The lock screen and idle time (spec 017, research B2 and B7). With allow_session_lock_restore off,
+-- Hyprland keeps its own "lockscreen app died" screen after a crash and kills any new lock request, so
+-- the shell could never lock again; the shell reads the value in effect and only locks again when it is
+-- on. The two dpms options let a key or the mouse wake a screen the shell turned off, shell or no shell.
+pcall(hl.config, { misc = { allow_session_lock_restore = true,
+                            key_press_enables_dpms = true,
+                            mouse_move_enables_dpms = true } })
 
 hl.on("hyprland.start", function()
   hl.exec_cmd(yorha .. " shell start")

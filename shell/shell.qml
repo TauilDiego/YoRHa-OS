@@ -25,6 +25,7 @@ import "wallpaper"
 import "services"
 import "pause"
 import "notify"
+import "lock"
 
 ShellRoot {
     id: shell
@@ -837,6 +838,44 @@ ShellRoot {
             });
         }
     }
+
+    // --- spec 017: the lock screen (contracts/ipc.md) ----------------------------------------------------
+    LockScreen {}
+    // FR-007: when the session locks, the menus, dialogs and transmissions close first.
+    Connections {
+        target: Lock
+        function onCoveringChanged(): void {
+            if (!Lock.covering)
+                return;
+            shell.closePause();
+            shell.closePicker();
+            shell.closeLog();
+            NotifyStore.hideAll();
+        }
+    }
+    IpcHandler {
+        target: "lock"
+        // `yorha ipc lock lock [menu|cut]`: menu with the pause menu's triangles; cut as logind's
+        // loginctl lock-session would (source logind).
+        function lock(mode: string): string {
+            if (mode !== "" && mode !== "menu" && mode !== "cut")
+                return "error: lock takes menu or cut";
+            Lock.lock(mode === "menu" ? "menu" : "logind");
+            return "ok";
+        }
+        function dump(): string { return JSON.stringify(Lock.dump()); }
+        // Under a fixture only (US10): the screen in that state.
+        function fixture(state: string): string { return Lock.setFixtureState(state); }
+    }
+    IpcHandler {
+        target: "idle"
+        function dump(): string { return JSON.stringify(Idle.dump()); }
+    }
+    IpcHandler {
+        target: "lid"
+        function dump(): string { return JSON.stringify(Object.assign(Lid.dump(), { sleep: Lid.sleepDump() })); }
+    }
+    // --- end spec 017 ---------------------------------------------------------------------------------
 
     // spec 014 (contracts/updater.md): newer versions, for a shell installed with yorha.
     IpcHandler {

@@ -126,7 +126,7 @@
         },
         "setting": {
           "type": "string",
-          "description": "Spec 013: também em multi (lista de marcas, valor = índices marcados; `input.kbLayouts`). Spec 004, emenda (2): só em choice. Liga a opção a uma configuração do shell (Settings): `values` na ordem dos níveis dela (barContrast: normal, high); o valor vem da configuração, a troca vale na hora e é salva no estado (\"shell.<key>\"). Spec 019: `sys.<provedor>.<chave>` liga a linha a um provedor do sistema (contracts/system-provider.md da 019): choice, slider, toggle ou info, sem value, values nem default; e `shell.uiScale`/`shell.barHeight`, de tipo levels, são choice sem values, value nem default"
+          "description": "Spec 013: também em multi (lista de marcas, valor = índices marcados; `input.kbLayouts`). Spec 004, emenda (2): só em choice. Liga a opção a uma configuração do shell (Settings): `values` na ordem dos níveis dela (barContrast: normal, high); o valor vem da configuração, a troca vale na hora e é salva no estado (\"shell.<key>\"). Spec 019: `sys.<provedor>.<chave>` liga a linha a um provedor do sistema (contracts/system-provider.md da 019): choice, slider, toggle ou info, sem value, values nem default; e `shell.uiScale`/`shell.barHeight`, de tipo levels, são choice sem values, value nem default. Spec 017: power.screenOff, power.lockAfter, power.suspendAfter (choice), power.lockBeforeSuspend (toggle), lock.clock, lock.info (choice), com `values` na ordem dos ids da chave (Settings.keys); o padrão de power.suspendAfter é decidido na primeira subida (firstRun.power.suspendAfter, FR-066)"
         },
         "persist": {
           "type": "boolean",
@@ -141,6 +141,12 @@
           "type": "string",
           "pattern": "^sys\\.[a-z]+\\.[A-Za-z0-9_-]+$",
           "description": "Spec 019: só em action; a lista desse provedor abre na janelinha, só leitura"
+        },
+        "otherTool": {
+          "enum": [
+            "idle"
+          ],
+          "description": "Spec 017 (FR-054; emenda da 019 FR-004): a linha fica apagada, com o nome da ferramenta, enquanto outra ferramenta já faz isso (idle: o hypridle ou o swayidle contando o tempo sem uso)"
         }
       },
       "allOf": [

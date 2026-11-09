@@ -104,13 +104,17 @@
     },
     {
       "id": "power", "label": "Power",
-      "about": "Battery, profiles and what happens when idle.",
+      "about": "Battery, profile, idle time, the lid and the lock screen.",
       "options": [
         {"id": "battery", "label": "Battery", "type": "info", "setting": "sys.power.battery", "desc": "Charge of the internal battery. The top bar shows it as BAT."},
         {"id": "profile", "label": "Profile", "type": "choice", "setting": "sys.power.profile", "desc": "Trades speed for battery life. power-profiles-daemon keeps the choice; only the profiles this machine has are listed."},
-        {"id": "screen-off", "label": "Screen off after", "type": "choice", "desc": "Idle time before the screen turns off.", "values": ["2 min", "5 min", "10 min", "Never"], "value": 1, "default": 1},
-        {"id": "suspend", "label": "Suspend after", "type": "choice", "desc": "Idle time before the computer suspends.", "values": ["10 min", "15 min", "30 min", "Never"], "value": 1, "default": 1},
-        {"id": "lid", "label": "Lid closed", "type": "choice", "desc": "What happens when the laptop lid closes.", "values": ["Suspend", "Lock", "Do nothing"], "value": 0, "default": 0}
+        {"id": "screen-off", "label": "Screen off after", "type": "choice", "setting": "power.screenOff", "requires": "screenPower", "otherTool": "idle", "desc": "Idle time before the screen turns off. Any key or mouse motion turns it back on.", "values": ["1 min", "2 min", "5 min", "10 min", "15 min", "30 min", "Never"], "value": 2, "default": 2},
+        {"id": "lock-after", "label": "Lock after", "type": "choice", "setting": "power.lockAfter", "requires": "sessionLock", "otherTool": "idle", "desc": "Idle time before the session locks. The screen dims 10 seconds before, and moving the mouse or pressing a key stays.", "values": ["1 min", "2 min", "5 min", "10 min", "15 min", "30 min", "Never"], "value": 2, "default": 2},
+        {"id": "suspend", "label": "Suspend after", "type": "choice", "setting": "power.suspendAfter", "otherTool": "idle", "desc": "Idle time before the computer suspends. Programs that ask the system to stay awake still hold it.", "values": ["5 min", "10 min", "15 min", "30 min", "60 min", "Never"], "value": 2, "default": 2},
+        {"id": "lock-before-suspend", "label": "Lock before suspend", "type": "toggle", "setting": "power.lockBeforeSuspend", "requires": "sessionLock", "desc": "Locks the session before the computer sleeps, so it wakes up locked.", "value": true, "default": true},
+        {"id": "lid", "label": "Lid closed", "type": "info", "setting": "sys.power.lid", "desc": "What closing the laptop lid does now. It follows the system's rule; YoRHa-Shell only turns off the built-in screen when another screen is on."},
+        {"id": "lock-clock", "label": "Lock clock", "type": "choice", "setting": "lock.clock", "requires": "sessionLock", "desc": "The clock in the middle of the lock screen.", "values": ["Big", "Small", "None"], "value": 0, "default": 0},
+        {"id": "lock-info", "label": "Lock information", "type": "choice", "setting": "lock.info", "requires": "sessionLock", "desc": "What the lock screen shows beside the password. Recommended: the battery, unread transmissions and when it locked. Minimum: only the battery.", "values": ["Recommended", "Minimum", "None"], "value": 0, "default": 0}
       ]
     },
     {

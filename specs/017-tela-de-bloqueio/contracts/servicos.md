@@ -14,6 +14,10 @@ Congelado na frente 0 (T014). Mudar depois é parar as frentes e avisar quem coo
 | `unlockedBySystem(): void` | O `Unlock` do logind (chamado pelo `Logind`) |
 | `screenGone(name: string)` | A tela do cartão saiu: passa pra primeira que sobrou na numeração da 018 |
 | `signal lockConfirmed()`, `signal unlocked()` | `Logind` solta o sono no primeiro; `Idle` recomeça no segundo |
+| `locked: bool`, `covering: bool` | `locked`: `state == locked` (o que B lê). `covering`: há uma tela de bloqueio na tela (`requested`, `entering`, `locked`, `leaving`); o `shell.qml` fecha menus e transmissões quando vira verdadeiro (FR-007) |
+| `preview: bool` | Há fixture `lock`: as superfícies vão pras janelas `yorha-lock-preview`, nada tranca |
+| `setSecure(secure: bool)` | Do `LockScreen` (o `secure` do `WlSessionLock`); emite `lockConfirmed` |
+| `setFixtureState(name): string` | O `lock fixture <estado>` |
 | `dump(): var` | `contracts/ipc.md` |
 
 ## `Idle`
@@ -21,7 +25,8 @@ Congelado na frente 0 (T014). Mudar depois é parar as frentes e avisar quem coo
 | Membro | Regra |
 |---|---|
 | `limits`, `held`, `heldBy`, `warning` (bool), `warnLeft` (s), `screenOffByUs` | `data-model.md` |
-| `toolRunning: string` | `"hypridle"`, `"swayidle"` ou `""` (FR-054); as três linhas usam como motivo |
+| `toolRunning: string` | `"hypridle"`, `"swayidle"` ou `""` (FR-054); as três linhas usam como motivo (no catálogo, `"otherTool": "idle"`) |
+| `scale`, `generation` | `YORHA_IDLE_SCALE` (≥ 1) e quantas vezes os monitores foram refeitos |
 | `rebuild(): void` | Recria os monitores (B6); chamado por toda mudança |
 | `dump(): var` | |
 
@@ -30,7 +35,8 @@ Congelado na frente 0 (T014). Mudar depois é parar as frentes e avisar quem coo
 | Membro | Regra |
 |---|---|
 | `sessionPath` | O caminho desta sessão (`XDG_SESSION_ID`) |
-| `lidClosed`, `docked`, `rule`, `sleepCount` | Propriedades lidas (B12), com notify |
+| `lidClosed`, `docked`, `rule`, `sleepCount` | Propriedades lidas (B12), com notify; `readSleepCount()` relê o `suspend_stats/success` |
+| `lockedHint: bool` | O `LockedHint` da sessão, lido ao subir e atualizado por `setLockedHint` |
 | `holdingSleep: bool` | O filho `systemd-inhibit --mode=delay` está vivo; nunca `block` (FR-037) |
 | `setLockedHint(on: bool)` | `busctl call` |
 | `suspend(): void` | `systemctl suspend` |
@@ -41,11 +47,25 @@ Congelado na frente 0 (T014). Mudar depois é parar as frentes e avisar quem coo
 | Membro | Regra |
 |---|---|
 | `hasLid`, `action`, `otherScreenOn`, `sleepModes`, `deepOffer`, `deepCommand`, `lastHwSleep` | `data-model.md` |
-| `metaOf()` | As linhas do card de Lid closed: os dois casos, o modo de sono, o aviso do `deep` |
+| `metaOf()` | As linhas do card de Lid closed antes de NOW: os dois casos, o modo de sono, a última medida (se houver) |
+| `note(): string` | A nota do card: a máquina fica acordada (FR-047) ou o aviso do `deep` (FR-049) |
+| `personBind`, `staysAwake` | A config da pessoa cuida da tampa (FR-048); com a tampa fechada e sem outra tela, a máquina não dorme |
+| `dump()`, `sleepDump()` | `lid dump` e o `sleep` do `lock dump` |
 | `copyDeepCommand(): void` | Copia (Enter na linha); nunca roda |
 | `signal didNotSleep(who: string, why: string)` | Ao abrir a tampa (FR-052) |
 
 ## `SysPower` (acréscimo)
 
-`levelOf("lid")` = o texto de `Lid.action`; `available("lid")` falso sem tampa, com "No lid on this machine."; `metaOf("lid")`
-= `Lid.metaOf()`.
+`levelOf("lid")` = o texto de `Lid.action` (vazio sem tampa); `available("lid")` falso sem tampa, com "No lid on this machine.";
+`metaOf("lid")` = `Lid.metaOf()`; `note("lid")` = `Lid.note()`. Feito na frente 0 como delegação; a frente C enche o `Lid`.
+
+## `Session` (acréscimo)
+
+`idleInhibitors`: os inibidores `idle` em modo `block` da lista que POWER já lê; `refreshInhibitors()` relê a lista fora de
+POWER (pro `Idle`). POWER › Lock chama `Lock.lock("menu")` quando o compositor tem `sessionLock`; senão, `loginctl lock-session`.
+Até a frente A, o esqueleto do `Lock` responde ao `menu` rodando o mesmo `loginctl lock-session` de antes.
+
+## `Compositor` (acréscimo)
+
+`lockRestore`, `lockRestoreKnown`, `signal lockRestoreRead()`, `focusedScreen`, `setScreenPower(on, screens)` (lista vazia = todas),
+`screenPowerStates`, `lidState` (`contracts/adaptador.md`).

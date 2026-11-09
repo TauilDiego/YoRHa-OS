@@ -21,7 +21,11 @@ Item {
         keyboardOptions: false,
         monitorInfo: false,
         shortcutsList: false,
-        configFile: false
+        configFile: false,
+        // spec 017 (contracts/adaptador.md): the lock screen, the idle screen power and the lid
+        sessionLock: false,
+        screenPower: false,
+        lidSwitch: false
     })
     readonly property var monitors: []
     readonly property var workspaces: []
@@ -48,6 +52,15 @@ Item {
     function readConfig(trigger: string): void {
     }
     function setConfigValues(map: var): string {
+        return "error: no compositor";
+    }
+
+    // spec 017: nothing to lock, power off or read
+    readonly property bool lockRestore: false
+    readonly property bool lockRestoreKnown: true
+    readonly property var screenPowerStates: ({})
+    readonly property var lidState: null
+    function setScreenPower(on: bool, screens: var): string {
         return "error: no compositor";
     }
 

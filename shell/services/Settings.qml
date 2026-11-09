@@ -194,8 +194,26 @@ Singleton {
         "input.kbLayouts": { type: "layouts", fallback: [], config: ["kbLayouts"] },
         // spec 015 (contracts/sinal.md): how a newer version stays on screen, and the automatic check
         "updates.sign": { type: "choice", values: ["bar", "menu", "both", "login", "off"], fallback: "both", config: ["updates", "sign"] },
-        "updates.autoCheck": { type: "bool", fallback: true, config: ["updates", "autoCheck"] }
+        "updates.autoCheck": { type: "bool", fallback: true, config: ["updates", "autoCheck"] },
+        // spec 017 (data-model.md, FR-030, FR-064): SYSTEM › Power's rows of idle time and the lock screen.
+        // Suspend after's default is decided once, on the first start (FR-066, `firstRun` below).
+        "power.screenOff": { type: "choice", values: ["1m", "2m", "5m", "10m", "15m", "30m", "never"], fallback: "5m", config: ["power", "screenOff"] },
+        "power.lockAfter": { type: "choice", values: ["1m", "2m", "5m", "10m", "15m", "30m", "never"], fallback: "5m", config: ["power", "lockAfter"] },
+        "power.suspendAfter": { type: "choice", values: ["5m", "10m", "15m", "30m", "60m", "never"], fallback: "15m", firstRun: "firstRun.power.suspendAfter", config: ["power", "suspendAfter"] },
+        "power.lockBeforeSuspend": { type: "bool", fallback: true, config: ["power", "lockBeforeSuspend"] },
+        "lock.clock": { type: "choice", values: ["big", "small", "none"], fallback: "big", config: ["lock", "clock"] },
+        "lock.info": { type: "choice", values: ["recommended", "minimum", "none"], fallback: "recommended", config: ["lock", "info"] }
     })
+    // spec 017 (FR-066): a key's default. A key with `firstRun` takes the value decided on the first start
+    // and kept in SettingsState under that name, so an update that changes the default changes nothing
+    // for whoever installed before. (settings reset clears "settings." and the keys, never "firstRun.".)
+    function fallbackOf(key: string): var {
+        const t = keys[key];
+        if (!t?.firstRun)
+            return t?.fallback;
+        const v = SettingsState.get(t.firstRun, undefined);
+        return t.values.includes(v) ? v : t.fallback;
+    }
     // The key of the table for `key` or "shell." + `key`, or "".
     function keyOf(key: string): string {
         return keys[key] ? key : keys["shell." + key] ? "shell." + key : "";
@@ -222,15 +240,16 @@ Singleton {
     // From shell.json over defaults.json; a bad value falls back with an INFO line.
     function configuredOf(key: string): var {
         const t = keys[key];
+        const fallback = fallbackOf(key);
         let v = merged;
         for (const p of t.config)
             v = v && typeof v === "object" ? v[p] : undefined;
-        if (v === undefined || JSON.stringify(v) === JSON.stringify(t.fallback))
-            return t.fallback;
+        if (v === undefined || JSON.stringify(v) === JSON.stringify(fallback))
+            return fallback;
         if (validKey(key, v))
             return v;
         console.info(`settings: ${t.config.join(".")} = ${JSON.stringify(v)} is not valid, using the default`);
-        return t.fallback;
+        return fallback;
     }
     // What a menu saved (SettingsState) wins over the config.
     function valueOf(key: string): var {
@@ -259,7 +278,70 @@ Singleton {
     readonly property var kbLayouts: valueOf("input.kbLayouts")
     readonly property string updateSign: valueOf("updates.sign")              // spec 015
     readonly property bool updateAutoCheck: valueOf("updates.autoCheck")
+    // spec 017: idle time and the lock screen (ids of Settings.keys; Idle turns them into seconds)
+    readonly property string powerScreenOff: valueOf("power.screenOff")
+    readonly property string powerLockAfter: valueOf("power.lockAfter")
+    readonly property string powerSuspendAfter: valueOf("power.suspendAfter")
+    readonly property bool powerLockBeforeSuspend: valueOf("power.lockBeforeSuspend")
+    readonly property string lockClock: valueOf("lock.clock")
+    readonly property string lockInfo: valueOf("lock.info")
     // --- end spec 013 --------------------------------------------------------------------------------
+
+    // --- spec 017 (FR-066): Suspend after's default, decided once ---------------------------------------
+    // "15m" on a machine with an internal battery (UPower's laptop battery, or the "battery" fixture),
+    // "never" without one (a mouse's battery doesn't count: Battery reads only the laptop battery). Kept in
+    // SettingsState under firstRun.power.suspendAfter, the first time the shell starts with that key
+    // missing. With fixtures the store lives in memory, so a test decides again on every start and the VM
+    // keeps nothing. UPower answers a moment after the start: a battery decides at once, no battery after
+    // the wait below.
+    readonly property string firstRunSuspendKey: keys["power.suspendAfter"].firstRun
+    property bool firstRunLoaded: false
+    function decideFirstRun(final: bool): void {
+        if (!firstRunLoaded || SettingsState.has(firstRunSuspendKey))
+            return;
+        if (Battery.bat.available)
+            SettingsState.set(firstRunSuspendKey, "15m");
+        else if (final)
+            SettingsState.set(firstRunSuspendKey, "never");
+        else
+            return;
+        console.info(`settings: Suspend after's default decided once: ${SettingsState.get(firstRunSuspendKey, "")}`);
+    }
+    Connections {
+        target: Battery
+        function onBatChanged(): void {
+            root.decideFirstRun(false);
+        }
+    }
+    Timer {
+        id: firstRunWait
+        interval: 5000
+        onTriggered: root.decideFirstRun(true)
+    }
+    // SettingsState reads its file when it is made (synchronously); a fixture loaded later starts an empty
+    // store in memory, which decides again. So: look a moment after the start, and whenever the key is gone.
+    function lookFirstRun(): void {
+        if (!firstRunLoaded || SettingsState.has(firstRunSuspendKey))
+            return;
+        decideFirstRun(false);
+        if (!SettingsState.has(firstRunSuspendKey) && !firstRunWait.running)
+            firstRunWait.restart();
+    }
+    Timer {
+        interval: 300
+        running: true
+        onTriggered: {
+            root.firstRunLoaded = true;
+            root.lookFirstRun();
+        }
+    }
+    Connections {
+        target: SettingsState
+        function onValuesChanged(): void {
+            root.lookFirstRun();
+        }
+    }
+    // --- end spec 017 ----------------------------------------------------------------------------------
 
     // --- spec 007: the terminal that runs terminal apps (APPS, research R4) -----------------------
     // An argv prefix: a terminal app opens as [...terminal, "-e", ...its command]. A non-empty list

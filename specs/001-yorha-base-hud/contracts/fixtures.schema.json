@@ -422,6 +422,215 @@
           "type": "boolean"
         }
       }
+    },
+    "lock": {
+      "description": "Spec 017 (US10, FR-071): o estado da tela de bloqueio. Com ele, nada tranca, destrava, chama o PAM, apaga a tela nem suspende: as superfícies aparecem em janelas yorha-lock-preview",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "enum": [
+            "open",
+            "requested",
+            "entering",
+            "locked",
+            "leaving",
+            "heldByOther"
+          ],
+          "description": "padrão locked"
+        },
+        "card": {
+          "enum": [
+            "ready",
+            "typing",
+            "checking",
+            "failed",
+            "lockedOut"
+          ],
+          "description": "padrão ready"
+        },
+        "length": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "quantos caracteres foram digitados (nunca a senha)"
+        },
+        "capsLock": {
+          "type": "boolean"
+        },
+        "lockoutLeft": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "segundos que faltam com as tentativas travadas"
+        },
+        "cardScreen": {
+          "type": "string",
+          "description": "a tela dos cartões; padrão a primeira"
+        },
+        "source": {
+          "enum": [
+            "menu",
+            "logind",
+            "idle",
+            "sleep",
+            "lid",
+            "restore"
+          ]
+        },
+        "other": {
+          "type": "string",
+          "description": "o processo do outro bloqueador (heldByOther), ou \"\""
+        },
+        "clock": {
+          "type": "string",
+          "description": "a hora do bloqueio, \"13:37\""
+        }
+      }
+    },
+    "idle": {
+      "description": "Spec 017: o tempo sem uso. Com ele, nada é contado nem feito",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "warnLeft": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "segundos do aviso antes de bloquear; 0 = sem aviso"
+        },
+        "held": {
+          "type": "boolean",
+          "description": "alguém pede pra tela não apagar"
+        },
+        "heldBy": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "who"
+            ],
+            "properties": {
+              "who": {
+                "type": "string"
+              },
+              "why": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "wayland",
+                  "logind",
+                  "tool"
+                ]
+              }
+            }
+          }
+        },
+        "tool": {
+          "enum": [
+            "hypridle",
+            "swayidle",
+            null
+          ],
+          "description": "outra ferramenta contando o tempo (FR-054); as três linhas de tempo ficam apagadas"
+        }
+      }
+    },
+    "lid": {
+      "description": "Spec 017: a tampa. hasLid false = máquina sem tampa",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hasLid": {
+          "type": "boolean",
+          "description": "padrão true"
+        },
+        "closed": {
+          "type": "boolean"
+        },
+        "otherScreenOn": {
+          "type": "boolean",
+          "description": "outra tela ligada além da embutida (FR-041)"
+        },
+        "rule": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "lid": {
+              "type": "string",
+              "description": "HandleLidSwitch (suspend, hibernate, lock, ignore, …)"
+            },
+            "docked": {
+              "type": "string",
+              "description": "HandleLidSwitchDocked"
+            },
+            "external": {
+              "type": "string",
+              "description": "HandleLidSwitchExternalPower"
+            }
+          }
+        },
+        "personBind": {
+          "type": "boolean",
+          "description": "a config da pessoa tem bind de tampa (FR-048)"
+        }
+      }
+    },
+    "sleep": {
+      "description": "Spec 017: como a máquina dorme (/sys/power/mem_sleep, a medida do último sono)",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "modes": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "s2idle",
+              "shallow",
+              "deep"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "inUse": {
+          "enum": [
+            "s2idle",
+            "shallow",
+            "deep",
+            ""
+          ]
+        },
+        "lastHwSleep": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "µs do último sono do hardware; null = o kernel não mede"
+        },
+        "didNotSleep": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "who"
+              ],
+              "properties": {
+                "who": {
+                  "type": "string"
+                },
+                "why": {
+                  "type": "string"
+                }
+              }
+            }
+          ],
+          "description": "a tampa ficou fechada e a máquina não dormiu (FR-052)"
+        }
+      }
     }
   }
 }

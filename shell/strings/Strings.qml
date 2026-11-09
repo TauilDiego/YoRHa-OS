@@ -170,6 +170,85 @@ Singleton {
         readonly property string done: "Done"
         // spec 019: the texts of the SYSTEM rows the system answers (Sys* providers, FileWins)
         readonly property SysStrings sys: SysStrings {}
+        // spec 017: SYSTEM › Power's rows of the lock screen, idle time and the lid
+        readonly property PowerStrings power: PowerStrings {}
+    }
+    // spec 017 (FR-030, FR-046 to FR-049, FR-054, FR-064). The rows' texts by their setting (the
+    // catalog repeats them only as a fallback, like the notifications'); values in the order of the
+    // Settings key's ids. Battery and Profile keep the 019's texts.
+    component PowerStrings: QtObject {
+        readonly property var labels: ({
+            "power.screenOff": "Screen off after",
+            "power.lockAfter": "Lock after",
+            "power.suspendAfter": "Suspend after",
+            "power.lockBeforeSuspend": "Lock before suspend",
+            "sys.power.lid": "Lid closed",
+            "lock.clock": "Lock clock",
+            "lock.info": "Lock information"
+        })
+        readonly property var descs: ({
+            "power.screenOff": "Idle time before the screen turns off. Any key or mouse motion turns it back on.",
+            "power.lockAfter": "Idle time before the session locks. The screen dims 10 seconds before, and moving the mouse or pressing a key stays.",
+            "power.suspendAfter": "Idle time before the computer suspends. Programs that ask the system to stay awake still hold it.",
+            "power.lockBeforeSuspend": "Locks the session before the computer sleeps, so it wakes up locked.",
+            "sys.power.lid": "What closing the laptop lid does now. It follows the system's rule; YoRHa-Shell only turns off the built-in screen when another screen is on.",
+            "lock.clock": "The clock in the middle of the lock screen.",
+            "lock.info": "What the lock screen shows beside the password. Recommended: the battery, unread transmissions and when it locked. Minimum: only the battery."
+        })
+        readonly property var values: ({
+            "power.screenOff": ["1 min", "2 min", "5 min", "10 min", "15 min", "30 min", "Never"],
+            "power.lockAfter": ["1 min", "2 min", "5 min", "10 min", "15 min", "30 min", "Never"],
+            "power.suspendAfter": ["5 min", "10 min", "15 min", "30 min", "60 min", "Never"],
+            "lock.clock": ["Big", "Small", "None"],
+            "lock.info": ["Recommended", "Minimum", "None"]
+        })
+        // Lid closed's value: what closing the lid does now (Lid.action ids)
+        readonly property var lidActions: ({
+            turnOff: "Turn off this screen",
+            suspend: "Suspend",
+            hibernate: "Hibernate",
+            lockOnly: "Lock only",
+            nothing: "Nothing",
+            personConfig: "Your config handles the lid."
+        })
+        readonly property string noLid: "No lid on this machine."
+        // Lid closed's card (FR-046, FR-047, FR-049)
+        readonly property string withScreen: "WITH ANOTHER SCREEN"
+        readonly property string withoutScreen: "WITHOUT"
+        readonly property string sleepMode: "SLEEP MODE"
+        readonly property string lastSleep: "LAST SLEEP"
+        readonly property var sleepModeNames: ({ s2idle: "s2idle (light)", deep: "deep", shallow: "shallow" })
+        readonly property string staysAwake: "With the lid closed and no other screen, this machine stays awake."
+        readonly property string deepOffer: "This machine can sleep deeper (deep) but uses s2idle. Enter copies the command that changes it; test it on this machine first, because some machines don't wake well from deep sleep."
+        readonly property string deepCopied: "Command copied. Run it in a terminal, then close the lid to test."
+        // why the three idle rows are dimmed while another tool counts idle time (FR-054; 019 FR-004 amended)
+        readonly property var toolHandles: ({
+            hypridle: "hypridle is handling idle time.",
+            swayidle: "swayidle is handling idle time."
+        })
+    }
+    // --- spec 017: the lock screen (FR-008 to FR-017, FR-033, FR-052) --------------------------------
+    readonly property LockStrings lock: LockStrings {}
+    component LockStrings: QtObject {
+        readonly property string title: "LOCKED"
+        readonly property string subtitle: "-Session"
+        readonly property string brand: Product.pretty                  // "YoRHa-Shell", under the clock
+        readonly property string locked: "SESSION LOCKED"
+        readonly property string lockedAt: "Locked at %1"               // %1 = the time it locked
+        readonly property string unread: "%1 unread"                    // %1 = unread transmissions
+        readonly property string failed: "Authentication failed."
+        readonly property string lockedOut: "Too many failed attempts. Try again in %1."     // %1 = m:ss
+        readonly property string capsLock: "Caps Lock is on."
+        readonly property string lockingIn: "Locking in %1 s."          // the idle warning
+        readonly property string stay: "Move the mouse or press a key to stay."
+        readonly property string didNotSleep: "The computer didn't sleep: %1 held it."     // %1 = who
+        readonly property string keyEnter: "Enter"
+        readonly property string unlock: "Unlock"
+        readonly property string keyEsc: "Esc"
+        readonly property string clear: "Clear"
+        // the cards' titles
+        readonly property string status: "Status"
+        readonly property string authentication: "Authentication"
     }
     component SysStrings: QtObject {
         // why a row is dimmed (FR-004): what this machine lacks

@@ -3,8 +3,8 @@
 Rodadas em 09.11.2026, pelo agente U46, numa VM só (`t-bloqueio-57`, camada de `hypr-057`: Hyprland 0.57.0-3, Quickshell
 0.3.2-1, systemd 262, kernel 7.2.14), dentro da sessão `lab/perf`
 `2026-11-09T035548-vm-t-bloqueio-57-017-sondagens-do-plano-u46-lock-pam-fail` (pass, 30 min, CPU média 2 pp acima da base).
-A camada foi apagada no fim. **A 0.56.2 não rodou** (uma VM só por vez, e o tempo): a T003 repete as sondagens que mudam o
-desenho (B2, B4, B6, B8) na `hypr-iso` antes de congelar o contrato.
+A camada foi apagada no fim. A 0.56.2 não rodou aqui; a T003 repetiu as sondagens que mudam o desenho (B2, B4, B6, B8) na
+`hypr-iso` antes de congelar o contrato: ver "A 0.56.2 (T003)" abaixo. Nenhuma diferença muda o desenho.
 
 Os instrumentos estão no repositório privado (branch `lab-017`): `lab/017/sonda-ui/shell.qml` (um shell de sondagem, não o
 produto: `WlSessionLock`, `PamContext`, `IdleMonitor`, `gdbus monitor` do logind e o atraso do sono, tudo por `qs ipc call
@@ -34,6 +34,26 @@ janela com `IdleInhibitor`), `lab/017/b4-matriz.guest` (dois bloqueadores) e `la
 | B14 | Pra onde vão as teclas com duas telas | O Hyprland dá o teclado a **uma** superfície de bloqueio e não muda com o ponteiro nem com cliques. Qual: a da tela em foco ao trancar, numa rodada; a da tela criada por último, na outra | As teclas vão pro estado do cartão por qualquer superfície (FR-060 se cumpre sem depender do Hyprland) |
 | B15 | Saber do hypridle e de outro bloqueador | O hypridle aparece em três lugares: o processo, o nome `org.freedesktop.ScreenSaver` no bus da sessão, e um inibidor `delay` de `sleep` com `who=hypridle` na lista do logind. Bloqueadores conhecidos: processo (`hyprlock`, `swaylock`, `gtklock`, `waylock`) | Lista do logind + `pgrep -x` |
 | B16 | O bind de tampa da pessoa e o `allow_session_lock_restore` dela | Não sondado; a técnica é a da 018 S1 (anotar `hl.bind` durante a leitura), provada lá | Frente C usa o embrulho da 018; `getoption` dá o valor efetivo da opção |
+
+## A 0.56.2 (T003)
+
+Rodada em 09.11.2026 pelo agente U56, na `t-bloqueio-56` (camada de `hypr-iso`: Hyprland 0.56.2-4, Quickshell 0.3.2-1, systemd
+262.1, kernel 7.2.11), com `lab/017/sondagens` (branch `lab-017`), dentro da sessão `lab/perf`
+`2026-11-09T151118-vm-t-bloqueio-56-017-frente-0-t003-sondagens-b2-b4-b6-b8-` (pass). Saídas em
+`YoRHa-OS-private/central/bloqueio-017/frente-0/t003-056/` (`results.txt` e um `.txt` por sondagem).
+
+| # | 0.56.2 | 0.57.0 (acima) | Igual? |
+|---|---|---|---|
+| B2, opção falsa | 6 subidas da sonda em 11 s, 11 linhas de erro fatal do protocolo; rajada a cada 250 ms: papel 3 (antes do `kill`), tela morta 37, nenhum quadro do desktop | laço de 4 subidas em 10 s, `invalid object 46`; nenhum quadro do desktop | Sim |
+| B2b | `loginctl unlock-session` pelo TTY com o cliente morto: continua a tela morta do Hyprland, `LockedHint=no` | não faz nada | Sim |
+| B2, opção verdadeira | a tela de bloqueio volta (`secure`) 2348 ms depois do `kill -9`, uma subida, nenhum erro; rajada: papel 34, tela morta 6, nenhum quadro do desktop | 2,1 s | Sim |
+| B4 | opção falsa: o segundo morre com erro fatal, nas duas ordens; opção verdadeira: os dois ficam vivos e `secure` | o mesmo | Sim |
+| B6 | o monitor da carga dispara em 5 s; mudar o tempo em execução (5→3) não dispara mais; recriado pelo `Loader` dispara em 4 s; o pedido do Wayland segura o monitor com `respectInhibitors` (0 disparos; o outro, 1); o `systemd-inhibit --what=idle` não segura (1 disparo) | o mesmo | Sim |
+| B8 | o Hyprland lista o "Lid Switch"; `LidClosed` vira `true` e volta; os binds `switch:on` e `switch:off` disparam; o logind escreve "Lid closed."/"Lid opened."; com o inibidor `handle-lid-switch` a VM não suspende | o mesmo | Sim |
+| Extra | `getoption -j misc:allow_session_lock_restore` responde `"bool": true` (o adaptador aceita `bool` e `int`); `hl.dsp.dpms({ action = "off", monitor = "Virtual-1" })` apaga só aquela tela | — | — |
+
+Uma lição do lab, não do produto: soltar o inibidor `handle-lid-switch` com a tampa falsa fechada faz o logind suspender a VM. Os
+roteiros abrem a tampa antes de soltar.
 
 ## Decisões
 

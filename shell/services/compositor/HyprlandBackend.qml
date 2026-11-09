@@ -30,7 +30,11 @@ Item {
         keyboardOptions: true,
         monitorInfo: true,
         shortcutsList: true,
-        configFile: true
+        configFile: true,
+        // spec 017 (contracts/adaptador.md). lidSwitch turns true with front C (the 018's lid part).
+        sessionLock: true,
+        screenPower: true,
+        lidSwitch: false
     })
 
     // [Monitor] { name, x, y, w, h (logical), width, height (physical px), refreshRate (Hz), scale,
@@ -242,6 +246,12 @@ Item {
                         root.monitorNames = names;
                         root.monitors = next;
                     }
+                    // spec 017: each screen's power, kept apart so a change doesn't re-read the windows
+                    const power = {};
+                    for (const m of list)
+                        power[String(m.name)] = m.dpmsStatus !== false;
+                    if (JSON.stringify(power) !== JSON.stringify(root.screenPowerStates))
+                        root.screenPowerStates = power;
                 } catch (e) {
                     // keep the last known monitors
                 }
@@ -518,7 +528,66 @@ Item {
     }
     // --- end spec 019 ---------------------------------------------------------------------------------
 
+    // --- spec 017: the lock screen and the screen power (contracts/adaptador.md) ---------------------
+    // misc:allow_session_lock_restore, the value in effect (the person's file may turn it off, D2): with
+    // it off, a shell that locks again after a crash dies in a loop (research B2), so Lock asks this
+    // before it locks again. Read at start and after every reload; unknown counts as false. getoption
+    // doesn't touch configerrors (only repl, eval and dispatch do). 0.57 answers "bool", 0.56 "int".
+    property bool lockRestore: false
+    property bool lockRestoreKnown: false
+    signal lockRestoreRead()
+    Process {
+        id: lockRestoreQuery
+        command: ["hyprctl", "-j", "getoption", "misc:allow_session_lock_restore"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let on = false;
+                try {
+                    const r = JSON.parse(text);
+                    on = r.bool === true || r.int === 1;
+                } catch (e) {
+                    console.info(`compositor: allow_session_lock_restore unreadable (${text.trim()}), taken as false`);
+                }
+                root.lockRestore = on;
+                root.lockRestoreKnown = true;
+                root.lockRestoreRead();
+            }
+        }
+    }
+    function readLockRestore(): void {
+        if (lockRestoreQuery.running)
+            lockRestoreAgain.restart();
+        else
+            lockRestoreQuery.running = true;
+    }
+    Timer {
+        id: lockRestoreAgain
+        interval: 50
+        onTriggered: root.readLockRestore()
+    }
+    // { <screen>: bool }, from dpmsStatus in `hyprctl monitors -j` (re-read after every change asked here).
+    property var screenPowerStates: ({})
+    // Turn screens off or on (an empty list = every screen). Any key or motion turns them on through
+    // Hyprland itself, with the options yorha-shell.lua sets (research B7).
+    function setScreenPower(on: bool, screens: var): string {
+        const list = Array.isArray(screens) ? screens.map(x => String(x)) : [];
+        if (!list.every(n => /^[A-Za-z0-9_.-]+$/.test(n)))
+            return "error: not a screen name";
+        const action = on ? "on" : "off";
+        const one = n => Hyprland.usingLua
+            ? (n === "" ? `hl.dsp.dpms({ action = "${action}" })` : `hl.dsp.dpms({ action = "${action}", monitor = "${n}" })`)
+            : `dpms ${action}${n === "" ? "" : " " + n}`;
+        for (const n of (list.length === 0 ? [""] : list))
+            Hyprland.dispatch(one(n));
+        scaleQuery.restart();
+        return "ok";
+    }
+    // The lid as the compositor's side keeps it (spec 018 YORHA_DISPLAYS.status().lid); front C.
+    readonly property var lidState: null
+    // --- end spec 017 ----------------------------------------------------------------------------------
+
     Component.onCompleted: {
+        readLockRestore();          // spec 017: before anything can ask for a lock
         refresh("all");
         readConfig("start");
     }
@@ -553,6 +622,7 @@ Item {
             if (event.name.startsWith("monitor") || event.name.startsWith("focusedmon"))
                 root.readMonitors();
             if (event.name === "configreloaded") {
+                root.readLockRestore();                // spec 017: the person's file may have changed it
                 root.readConfig("reload");             // spec 019 (R1): the file's values, before any reapply
                 root.readMonitors();
                 windowsTimer.restart();

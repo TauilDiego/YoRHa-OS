@@ -119,6 +119,34 @@ Singleton {
     }
     // --- end spec 019 ---------------------------------------------------------------------------------
 
+    // --- spec 017: the lock screen, the screen power and the lid (contracts/adaptador.md) ---------------
+    // Capabilities sessionLock, screenPower and lidSwitch come through supports(). The WlSessionLock itself
+    // is Wayland (ext-session-lock-v1), not the compositor's IPC: sessionLock says the backend guarantees
+    // what the 017 needs on top (the restore option, read below).
+    // misc:allow_session_lock_restore in effect; false while unknown and on a compositor without it.
+    readonly property bool lockRestore: backend?.lockRestore === true
+    readonly property bool lockRestoreKnown: backend?.lockRestoreKnown === true
+    signal lockRestoreRead()
+    // The screen in focus, by name (where the lock screen's cards go, FR-059).
+    readonly property string focusedScreen: focusedMonitorInfo?.name ?? focusedMonitor
+    // "ok", or "error: …". With fixtures nothing reaches the compositor (FR-071).
+    function setScreenPower(on: bool, screens: var): string {
+        if (Fixtures.active)
+            return "error: fixtures are active";
+        return backend && typeof backend.setScreenPower === "function" ? backend.setScreenPower(on, screens) : "error: no compositor";
+    }
+    readonly property var screenPowerStates: backend?.screenPowerStates ?? ({})
+    // { closed, offByLid, personBind } from the compositor's side of the lid (front C), or null.
+    readonly property var lidState: backend?.lidState ?? null
+    Connections {
+        target: root.backend
+        ignoreUnknownSignals: true
+        function onLockRestoreRead(): void {
+            root.lockRestoreRead();
+        }
+    }
+    // --- end spec 017 ---------------------------------------------------------------------------------
+
     // What the compositor can do (contracts/compositor.md §3). Under the "windows" fixture,
     // Hyprland's, so the reference images don't depend on the session the tests run in.
     readonly property var hyprlandCapabilities: ({

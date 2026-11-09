@@ -29,6 +29,9 @@ import "../strings"
 // labelsOf, an info's text from levelOf, and it dims with the provider's reason (FR-004). "opens" does
 // the same for an action that shows a read-only list. "requires": "<capability>" makes a row disappear
 // where the compositor can't do it (FR-045): `visibleCategories` is the list every screen uses.
+// spec 017: SYSTEM › Power's new rows take their texts from Strings.settings.power (powerTexts), and
+// "otherTool": "idle" dims a row with the other tool's name while hypridle or swayidle counts idle time
+// (FR-054): the 019's FR-004 reason gets a second kind, "another tool already does it".
 Singleton {
     id: root
 
@@ -97,7 +100,25 @@ Singleton {
     }
     // The option as the page draws it: a notifications option takes its texts from Strings.notify and
     // its values from NotifyPrefs (the Monitor option lists the outputs).
-    function resolve(opt: var): var {
+    // spec 017: a Power row of the 017 with its label, description and values from Strings.
+    function powerTexts(opt: var): var {
+        const P = Strings.settings.power;
+        const k = String(opt?.setting ?? "");
+        if (!P.labels[k])
+            return opt;
+        const out = Object.assign({}, opt, { label: P.labels[k], desc: P.descs[k] ?? opt.desc ?? "" });
+        if (opt.type === "choice" && P.values[k])
+            out.values = P.values[k];
+        return out;
+    }
+    // spec 017 (FR-054): why a row is dimmed because another tool already does it, or "".
+    function toolReason(opt: var): string {
+        if (opt?.otherTool !== "idle" || Idle.toolRunning === "")
+            return "";
+        return String(Strings.settings.power.toolHandles[Idle.toolRunning] ?? "");
+    }
+    function resolve(given: var): var {
+        const opt = powerTexts(given);
         // spec 019: what the provider says, never the catalog (FR-002). No values yet: one dash.
         if (String(opt?.setting ?? "").startsWith("sys.")) {
             const p = sysOf(opt.setting);
@@ -195,7 +216,10 @@ Singleton {
         for (const c of visibleCategories)
             for (const o of c.options) {
                 const l = sysSource(o);
-                if (l && !l.src.available(l.key))
+                const tool = toolReason(o);              // spec 017 (FR-054)
+                if (tool !== "")
+                    out[c.id + "." + o.id] = tool;
+                else if (l && !l.src.available(l.key))
                     out[c.id + "." + o.id] = String(l.src.reason(l.key) ?? "");
             }
         return out;
@@ -313,6 +337,10 @@ Singleton {
             const k = Settings.keyOf(String(opt.setting));
             return Settings.levelLabel(k, Settings.configuredOf(k));
         }
+        // spec 017 (FR-066): a default decided on the first start (Suspend after)
+        const fk = Settings.keyOf(String(opt?.setting ?? ""));
+        if (opt?.type === "choice" && Settings.keys[fk]?.firstRun)
+            return textOf(opt, Math.max(0, Settings.levelsOf(fk).indexOf(Settings.fallbackOf(fk))));
         return hasValue(opt) ? textOf(opt, opt.default) : "";
     }
 
@@ -325,6 +353,8 @@ Singleton {
         const opt = find(catId, optId);
         if (opt?.updates === "now")                  // spec 014: only with a newer version
             return !Updater.available;
+        if (toolReason(opt) !== "")                  // spec 017 (FR-054): another tool already does it
+            return true;
         const sys = sysSource(opt);                  // spec 019 (FR-004): what this machine lacks
         if (sys)
             return !sys.src.available(sys.key);
@@ -341,6 +371,9 @@ Singleton {
         const opt = find(catId, optId);
         if (opt?.updates === "now")
             return Updater.installed ? Strings.updates.noNewer : Strings.updates.notInstalled;
+        const tool = toolReason(opt);                // spec 017 (FR-054)
+        if (tool !== "")
+            return tool;
         const sys = sysSource(opt);
         if (sys)
             return String(sys.src.reason(sys.key) ?? "");
@@ -515,6 +548,8 @@ Singleton {
                     return `${where}: opens is an action over a known provider`;
                 if (o.requires !== undefined && typeof o.requires !== "string")
                     return `${where}: requires names a capability`;
+                if (o.otherTool !== undefined && o.otherTool !== "idle")
+                    return `${where}: otherTool is "idle"`;
                 if (isLevels(o))
                     continue;
                 if (o.type === "toggle" && typeof o.value !== "boolean")
@@ -622,7 +657,9 @@ Singleton {
         "settings.display.resolution", "settings.display.refresh", "settings.display.scale", "settings.display.brightness",
         "settings.keyboard.caps", "settings.keyboard.delay", "settings.keyboard.rate",
         "settings.power.profile",
-        "settings.appearance.ui-scale", "settings.appearance.bar-height"
+        "settings.appearance.ui-scale", "settings.appearance.bar-height",
+        // spec 017: Power's made-up idle and lid values, now real rows (data-model.md)
+        "settings.power.screen-off", "settings.power.suspend", "settings.power.lid"
     ]
     function forgetRetired(): void {
         if (SettingsState.persisted)
