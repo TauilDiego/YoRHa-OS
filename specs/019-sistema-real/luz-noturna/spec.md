@@ -31,6 +31,16 @@ O card de Night light mostra, antes de NOW, o estado de agora e a próxima troca
 Em Sunset to sunrise mostra também o pôr e o nascer do sol de hoje e o lugar de onde vieram (`Fortaleza, from the time zone`).
 Nenhuma linha a mais pra isso.
 
+## Perguntas ao dono
+
+Respostas do dono em 09.11:
+
+1. **Warmth em 4 passos** (Low 5000 K, Medium 4000 K, High 3400 K, Max 2800 K; de fábrica Medium): **aprovado** (09.11).
+2. **A tela volta ao normal por 1 a 2 s quando o shell reinicia de noite** (Edge Case "Shell reiniciado ou caído"): o dono não
+   acompanhou de todo e pediu pra decidir depois (09.11). Fica o jeito simples: o hyprsunset é processo filho do shell, sai
+   junto com ele, e o shell novo sobe outro. **Pergunta aberta: decidir depois do uso real.**
+3. **O lugar vem só do fuso** (`zone1970.tab` + NOAA), sem escolher cidade por enquanto: **aprovado** (09.11).
+
 ## User Scenarios & Testing
 
 ### Como se prova
@@ -86,7 +96,7 @@ nada não precisa mexer: de fábrica fica desligada, e nada é instalado sem per
 - **Horário que passa da meia-noite** (20:00 a 06:00): vale de um dia pro outro. **Horário no mesmo dia** (13:00 a 15:00):
   vale dentro dele.
 - **Starts at igual a Ends at:** a luz nunca acende nesse modo, e o card diz `Starts and ends at the same time.`
-- **Fuso sem lugar** (`UTC`, `Etc/GMT+3`, um nome que não está no `zone1970.tab`, ou o arquivo ausente): Sunset to sunrise
+- **Fuso sem lugar** (`UTC`, `Etc/GMT+3`, um nome que não está no `zone.tab` nem no `zone1970.tab`, ou os arquivos ausentes): Sunset to sunrise
   usa o horário de Starts at e Ends at, e o card diz `No place for this time zone. Using 20:00 to 06:00.`
 - **Dia sem pôr ou sem nascer do sol** (perto dos polos): no dia polar a luz fica apagada, na noite polar fica acesa, e o
   card diz qual dos dois.
@@ -139,7 +149,9 @@ nada não precisa mexer: de fábrica fica desligada, e nada é instalado sem per
 - **FR-056**: Um salto do relógio de mais de 90 s entre duas contas (o sinal de que a máquina acordou) MUST mandar a
   temperatura de novo ao hyprsunset, mesmo sem mudança de estado.
 - **FR-057**: O pôr e o nascer do sol MUST ser calculados no shell, sem rede e sem perguntar nada, pelas equações da NOAA
-  (`solareqns.PDF`, zênite 90,833°), com as coordenadas da cidade do fuso no `/usr/share/zoneinfo/zone1970.tab`. O fuso vem de
+  (zênite 90,833°; as da planilha da NOAA, não a série de Fourier do `solareqns.PDF`, emenda de 09.11 pela L004), com as
+  coordenadas da cidade do fuso no `/usr/share/zoneinfo/zone.tab` e, se não estiver lá, no `zone1970.tab` (emenda de 09.11 pela
+  L003: o `zone1970.tab` não tem Oslo, Estocolmo nem Longyearbyen). O fuso vem de
   `$TZ` (se for um nome de zona) ou do `timedatectl show -p Timezone --value`, lido na subida, a cada hora e ao abrir Display.
 - **FR-058**: Os casos sem lugar e sem pôr ou nascer do sol MUST seguir os Edge Cases, com o motivo no card.
 
@@ -173,7 +185,7 @@ nada não precisa mexer: de fábrica fica desligada, e nada é instalado sem per
 ### Key Entities
 
 - **Escolha da luz noturna**: modo, início, fim, calor; quatro chaves salvas, de fábrica Off, 20:00, 06:00, Medium.
-- **Lugar**: cidade, latitude e longitude da linha do fuso no `zone1970.tab`; pode faltar.
+- **Lugar**: cidade, latitude e longitude da linha do fuso no `zone.tab` (ou no `zone1970.tab`); pode faltar.
 - **Estado de agora**: quente ou normal, a temperatura e a próxima troca, a partir da escolha, do lugar e do relógio.
 
 ## Success Criteria

@@ -19,19 +19,34 @@ tarefa roda na máquina do dono. Agentes commitam só nas branches deles.
 
 **Purpose**: provar o hyprsunset na VM e fazer as contas, só em arquivos novos.
 
-- [ ] L001 Criar a branch `lab-019-luz` a partir da `lab-instalacao-dono`, na worktree `YoRHa-OS-private-wt/lab-019-luz`, e uma
+- [x] L001 Criar a branch `lab-019-luz` a partir da `lab-instalacao-dono`, na worktree `YoRHa-OS-private-wt/lab-019-luz`, e uma
   camada de VM com `hyprsunset` instalado (`t-luz-1` sobre `hypr-iso`, 0.56.2; `t-luz-57` sobre `hypr-057`). **Evidência:**
   `git log -1 lab-019-luz`, `pacman -Q hyprsunset` nas duas.
-- [ ] L002 [P] Sondagens S1 a S4 do `plan.md` (item 6) nas duas VMs, sem o shell, por um script `lab/019/sonda-luz`, e o
+  **Feito (09.11, U49):** `lab-019-luz` sai da `e22d116`; o passo novo `lab/provision-step night` instala só o `hyprsunset`
+  (sem `-y`, Archive do dia). `t-luz-1`: Hyprland 0.56.2-4, hyprsunset 0.4.0-3; `t-luz-57`: 0.57.0-3, hyprsunset 0.4.0-3
+  (`version.txt` em `central/luz-noturna/fase-1/sonda-05{6,7}/`). As duas VMs foram removidas no fim; o passo refaz.
+- [x] L002 [P] Sondagens S1 a S4 do `plan.md` (item 6) nas duas VMs, sem o shell, por um script `lab/019/sonda-luz`, e o
   resultado em `specs/019-sistema-real/luz-noturna/sondagem.md`, com o resumo do `lab/perf`. **Evidência:** `results.txt` das
   duas versões. **Portão:** se S1 ou S3 mudarem o desenho, corrigir `plan.md` antes da L006.
-- [ ] L003 [P] `lab/019/sol-ref`: a tabela de referência (12 fusos × 4 datas, com o polar), em Python num container `archlinux`,
+  **Feito (09.11, U49):** [sondagem.md](sondagem.md). S1, S2 e S4 confirmam o desenho nas duas versões. **S3 mudou o backend:** o
+  segundo hyprsunset tira o socket do primeiro (9 em 12 na 0.57), então IPC sem resposta vira parar e subir de novo; `plan.md`
+  item 1 já corrigido. `results.txt` em `central/luz-noturna/fase-1/sonda-056/` e `sonda-057/`.
+- [x] L003 [P] `lab/019/sol-ref`: a tabela de referência (12 fusos × 4 datas, com o polar), em Python num container `archlinux`,
   salva em `lab/019/sol-ref.tsv`. **Evidência:** a linha de Fortaleza em 2026-11-09 dá 05:10 e 17:26.
-- [ ] L004 [P] `shell/services/nightsun.js`: `parseZoneTab`, `sunTimes`, `stateAt` (plano, item 3), sem QML e sem processo,
+  **Feito (09.11, U49):** 49 linhas (mais Berlin em 29.03), por outro método (altura do Sol, Astronomical Almanac, bisseção);
+  Fortaleza 09.11: 05:10 e 17:26. Lugares do `zone.tab` e depois do `zone1970.tab` (o segundo não tem Longyearbyen; sondagem.md).
+- [x] L004 [P] `shell/services/nightsun.js`: `parseZoneTab`, `sunTimes`, `stateAt` (plano, item 3), sem QML e sem processo,
   comentários em inglês. **Evidência:** a L007.
-- [ ] L005 [P] `shell/services/SysNight.qml`: o provedor do item 2 do plano, ainda fora do `qmldir` e do catálogo, e
+  **Feito (09.11, U49):** e também `zoneName`, `halfHours`, `clockText`. Antes da L012, o `lab/019/sol-check` (container `node`,
+  `TZ` de cada fuso): as 49 linhas dentro de 1 min, erro máximo 0,07 min, e 23 casos do `stateAt`/`zoneName`, todos PASS
+  (`central/luz-noturna/fase-1/sol-check.txt`). As equações são as da planilha da NOAA: a série de Fourier errava até 8,6 min.
+- [x] L005 [P] `shell/services/SysNight.qml`: o provedor do item 2 do plano, ainda fora do `qmldir` e do catálogo, e
   `lab/019/block-night.sh`, ainda fora da lista da `check-019` (os casos com fixture do item 7). **Evidência:** o arquivo carrega
   num `qs` de teste na `t-luz-1` sem erro de QML (`ui.log`).
+  **Feito (09.11, U49):** numa cópia do shell com a linha no `qmldir` e um `IpcHandler night` (só na cópia), `ui.log` sem WARN nem
+  ERROR, com e sem fixture (`central/luz-noturna/fase-1/l005-ui*.log`); zona, lugar, sol, salvar e limpar `night.*`, ferramenta
+  de fora e o fixture `nightLight` conferidos pelo IPC (sondagem.md, "O provedor"). `block-night.sh` escrito, ainda não rodado:
+  depende dos nomes da fase 2 (ids das linhas, `night` no `settings dump`), listados no começo dele.
 
 **Checkpoint**: sondagem registrada; contas e provedor prontos, sem mudar o shell.
 

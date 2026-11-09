@@ -16,7 +16,7 @@ do fuso, sem rede. Nada é escrito nos arquivos da pessoa.
 **Language/Version**: QML / JS (Qt 6.12), Quickshell 0.3.2, Bash (lab)
 
 **Primary Dependencies**: `hyprsunset` 0.4.0 (extra, opcional, novo em `system/deps`); `hyprctl hyprsunset`; `pgrep`;
-`timedatectl`; `/usr/share/zoneinfo/zone1970.tab` (tzdata)
+`timedatectl`; `/usr/share/zoneinfo/zone.tab` e `zone1970.tab` (tzdata)
 
 **Storage**: `settings.json` do estado, chaves `night.*`; arquivo de PID em `$XDG_RUNTIME_DIR/yorha-shell/hyprsunset.pid`
 
@@ -63,12 +63,19 @@ Sem violações.
 **No `HyprlandBackend`:**
 - Um `Process` só, com `running` ligado ao pedido. Comando: `hyprsunset -t <K>`. O ambiente do filho tem `XDG_CONFIG_HOME` e
   `HOME` apontando pra uma pasta vazia em `$XDG_RUNTIME_DIR/yorha-shell/hyprsunset-home`, pra ele não ler o
-  `~/.config/hypr/hyprsunset.conf` da pessoa (o `-c` está quebrado na 0.4.0, PR #98 do hyprsunset). **A sondagem S2 prova.**
+  `~/.config/hypr/hyprsunset.conf` da pessoa (a 0.4.0 nem tem `-c`: `Argument not recognized`). **A sondagem S2 provou**, na 0.56 e
+  na 0.57 ([sondagem.md](sondagem.md)).
 - O PID vai pro `hyprsunset.pid` ao subir e sai ao parar. Na subida do shell, um hyprsunset com o PID do arquivo (e `comm`
   igual a `hyprsunset`) é um órfão do produto: `kill`, e o arquivo sai, antes de qualquer conferência da FR-061.
-- Saída com código diferente de 0 (o Hyprland diz `blocked` quando já há um cliente de cor): até 3 tentativas, com 2 s, 5 s e
-  10 s; depois `error` fica até o próximo pedido diferente.
-- `configreloaded` e `monitoradded`, com a luz acesa: `temperature <K>` de novo (FR-063).
+- Saída com código diferente de 0 (o hyprsunset diz `A CTM manager is already running on the current compositor.` quando já há
+  um cliente de cor): até 3 tentativas, com 2 s, 5 s e 10 s; depois `error` fica até o próximo pedido diferente.
+- **IPC sem resposta = socket perdido (S3, 09.11):** um segundo hyprsunset, antes de sair com o erro acima, troca o socket do
+  primeiro na maioria das vezes (9 em 12 na 0.57), e o primeiro fica vivo e com a cor, mas sem IPC. Quando `temperature <K>` não
+  responde `ok` com o do produto vivo, o backend para o dele e sobe de novo com `-t <K>`; conta como tentativa. Isso cobre a pessoa
+  que roda `hyprsunset` na mão com a luz acesa (o dela sai em menos de 1 s, e nem a conferência de cada minuto vê).
+- Nunca `hyprctl hyprsunset identity` sem argumento: isso **liga** a matriz identidade (S1).
+- `configreloaded` e `monitoradded`, com a luz acesa: `temperature <K>` de novo (FR-063). Na tela nova o próprio hyprsunset já
+  aplica (S4: "already initialized, applying CTM instantly"); o de novo é barato e fica.
 - `QProcess` mata o filho quando o shell sai, e o Hyprland põe a matriz normal quando o cliente some: desligar é parar o
   processo. Por isso a luz pisca no reinício do shell (Edge Case). Manter vivo entre shells pediria um processo solto,
   adoção e limpeza no `yorha stop` e no uninstall; fica de fora (princípio VII, pergunta 2 do dono).
@@ -95,27 +102,36 @@ Sem violações.
   90 s (FR-055, FR-056). Pede `Compositor.nightLightSet(kelvin ou 0)` só quando o pedido muda, e `nightLightRefresh()` no salto.
   Com fixture, só guarda `wanted` na memória (FR-066).
 - Conferência de fora (FR-061): `pgrep -a -x 'hyprsunset|wlsunset|gammastep|wl-gammarelay-rs'`, ignorando o PID do backend.
-  Roda na subida, ao abrir Display, antes de pedir uma temperatura com o hyprsunset parado, e a cada minuto com a luz acesa.
-  Achou: `nightLightSet(0)` e as linhas apagadas.
+  Roda na subida, ao abrir Display, antes de pedir uma temperatura com o hyprsunset parado, e a cada minuto com a luz acesa
+  **ou com uma ferramenta de fora achada** (pra as linhas voltarem em até 1 minuto depois que ela sai; L005). Achou:
+  `nightLightSet(0)` e as linhas apagadas. O padrão vai na linha de comando (`pgrep -a -f '^([^ ]*/)?(hyprsunset|…)( |$)'`): o
+  nome do processo tem no máximo 15 letras, e `wl-gammarelay-rs` tem 16.
+- Os textos da fase 1 estão num mapa de reserva dentro do `SysNight` (`nightNoTool`, `nightForeign`, …); a L009 os leva pro
+  `Strings.settings.sys` com os mesmos nomes, e o mapa sai.
 
 ### 3. As contas (`nightsun.js`, sem QML, sem processo)
 
-- `parseZoneTab(text) → { "<zona>": { lat, lon, city } }`: as linhas de `zone1970.tab`, coordenadas ISO 6709
+- `parseZoneTab(text, into) → { "<zona>": { lat, lon, city } }`: as linhas de `zone.tab` e depois de `zone1970.tab` (o primeiro
+  que tem a zona vence; o `zone1970.tab` não tem `Europe/Oslo`, `Europe/Stockholm` nem `Arctic/Longyearbyen`; L003), coordenadas ISO 6709
   (`-0343-03830` = −3,717, −38,5; `±DDMM` ou `±DDMMSS`). A cidade é o fim do nome, com `_` virando espaço.
-- `sunTimes(lat, lon, date) → { rise, set }` em minutos locais, ou `{ polar: "day" | "night" }`: NOAA, γ do dia ao meio-dia,
-  `eqtime` e declinação pela série de Fourier, `ha = acos(cos 90,833° / (cos φ cos δ) − tan φ tan δ)`,
-  `nascer/pôr UTC = 720 − 4(lon ± ha) − eqtime`, e o fuso do dia pelo `Date` (horário de verão certo). `|c| > 1`: polar, pelo
-  sinal (dia se o Sol não se põe).
+- `sunTimes(lat, lon, date) → { rise, set }` em minutos locais, ou `{ polar: "day" | "night" }`: NOAA, `eqtime` e declinação
+  pelas equações da planilha da NOAA (Solar Calculator, de Meeus), primeiro ao meio-dia local e de novo no instante de cada evento,
+  `ha = acos(cos 90,833° / (cos φ cos δ) − tan φ tan δ)`, `nascer/pôr UTC = meio-dia solar ∓ 4·ha`, com o meio-dia solar
+  (`720 − 4·lon − eqtime`) no dia UTC mais perto do meio-dia local, e o fuso do dia pelo `Date` (horário de verão certo). `|c| > 1`:
+  polar, pelo sinal (dia se o Sol não se põe). **A série de Fourier do `solareqns.PDF` saiu (L004):** em 2026 ela errava até 2 a
+  4 min nas latitudes médias perto dos equinócios e 8,6 min em Longyearbyen.
 - `stateAt(choice, place, now) → { warm, kelvin, next, why }`: os modos da FR-054, a passagem da meia-noite, início igual ao
   fim, a falta de lugar e o polar (FR-058). `next` é a hora da próxima troca, só pro card; nada é agendado nela.
 - O fuso: `$TZ` se for um nome de zona, senão `timedatectl show -p Timezone --value`, num `Process` do `SysNight`; o
-  `zone1970.tab` por um `FileView` (FR-057). Sem `timedatectl` ou sem tzdata: sem lugar, o Edge Case.
+  `zone.tab` e o `zone1970.tab` por dois `FileView` (FR-057). Sem `timedatectl` ou sem tzdata: sem lugar, o Edge Case.
 
-**Referência das contas:** `lab/019/sol-ref` gera a tabela com a mesma equação em Python, num container: 12 fusos
+**Referência das contas:** `lab/019/sol-ref` gera a tabela em Python, num container, por outro método (a altura do Sol pelas
+fórmulas do Astronomical Almanac, o cruzamento de −0,833° achado por bisseção), com a coluna das equações do shell ao lado: 12 fusos
 (`America/Fortaleza`, `America/Sao_Paulo`, `Europe/Berlin`, `Europe/Lisbon`, `America/New_York`, `Asia/Tokyo`,
 `Australia/Sydney`, `Pacific/Auckland`, `America/Anchorage`, `Arctic/Longyearbyen`, `America/Punta_Arenas`, `Asia/Kolkata`)
-× 4 datas (2026-03-21, 06-21, 11-09, 12-21). O bloco compara pelo `settings dump` com o fixture `clock`. Valor de controle,
-calculado em 09.11: Fortaleza, 2026-11-09, nascer 05:10 e pôr 17:26.
+× 4 datas (2026-03-21, 06-21, 11-09, 12-21), e Berlin em 2026-03-29. O bloco compara pelo `settings dump` com o fixture `clock`;
+antes dele, o `lab/019/sol-check` roda o `nightsun.js` num container `node` contra a tabela (fase 1: 49 linhas, erro máximo
+0,07 min). Valor de controle, calculado em 09.11: Fortaleza, 2026-11-09, nascer 05:10 e pôr 17:26 (a referência dá o mesmo).
 
 **Precisão no fuso do dono:** em 09.11, o pôr do sol na cidade do fuso é 17:26; em São Luís, 17:48; em Teresina, 17:45; em
 Natal, 17:15; em João Pessoa, 17:16. O erro vai de 0 a ~25 min dentro do fuso, e varia pouco no ano (o dia tem ~12 h).
@@ -172,8 +188,8 @@ vem do fixture `clock` (já existe); `fixtures load` troca a hora no meio do tes
 | S3 | O segundo hyprsunset sai com `blocked` e apaga o socket do primeiro? | Dois em seguida; `hyprctl hyprsunset temperature` depois | Confirma a FR-061 (nunca subir o segundo). Se o primeiro ficar sem socket, o backend para e sobe de novo em vez de mandar pelo IPC |
 | S4 | Depois de `hyprctl reload` e de uma tela `headless` nova, a temperatura continua? | `hyprctl reload`, `hyprctl output create headless`, ler a temperatura | Confirma que o mandar de novo da FR-063 basta |
 
-Resultado em `specs/019-sistema-real/luz-noturna/sondagem.md`. **Portão:** se S1 ou S3 mudarem o desenho, o plano é corrigido
-antes da fase 2.
+Resultado em [sondagem.md](sondagem.md) (09.11, nas duas versões). **Portão:** S1 não mudou nada; **S3 mudou** o backend (o IPC
+sem resposta vira parar e subir de novo, item 1), já corrigido acima. S2 e S4 confirmaram o desenho.
 
 ### 7. Testes
 
@@ -227,7 +243,8 @@ No máximo 4 VMs ao mesmo tempo no lab inteiro, cada uma com `NIER_LAB_CPUS=4 NI
 | Risco | O que faz |
 |---|---|
 | A VM não tem CTM (S1) | O caminho real fica no IPC e no processo; a cor, no teste do dono |
-| O hyprsunset lê a config da pessoa mesmo com `HOME` trocado (S2) | `-c` com conf vazio a partir da 0.4.1; até lá, o card avisa quando há `profile` no conf da pessoa |
+| O hyprsunset lê a config da pessoa mesmo com `HOME` trocado (S2) | Não lê (S2, 09.11). Se uma versão nova passar a ler de outro lugar: um `-c` com conf vazio, se ele voltar a existir (a 0.4.0 não tem); senão o card avisa quando há `profile` no conf da pessoa |
+| Outro hyprsunset tira o socket do do produto (S3) | Parar e subir de novo quando o IPC não responde (item 1) |
 | NVIDIA não esquenta uma das telas | Backend por `wlr-gamma-control`; decisão do dono |
 | Uma versão nova do hyprsunset muda o IPC | O backend lê a resposta; erro vira o motivo da FR-064, não um WARN |
 | Conflito com a 018 | Fase 2 só depois dela; fase 1 só em arquivos novos |
