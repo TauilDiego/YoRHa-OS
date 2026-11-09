@@ -255,6 +255,12 @@ Singleton {
 
     // Where a new entry goes: the critical band, the log (held), or the stack (grouped).
     function place(e: var, arrivedAt: real, now: real): void {
+        // spec 017 (FR-007, US1.6): with the session locked nothing shows, not even a critical one, and
+        // nothing sounds; it waits in the log, unread (the lock screen's Status counts it).
+        if (Lock.covering) {
+            e.read = false;
+            return;
+        }
         if (e.urgency === "critical") {
             const mon = critical?.monitor ?? monitorFor();
             critical = { ids: [e.id].concat((critical?.ids ?? []).filter(x => x !== e.id)), page: 0, monitor: mon };

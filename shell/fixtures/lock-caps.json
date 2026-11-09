@@ -28,5 +28,37 @@
     "source": "menu",
     "other": "",
     "clock": "13:37"
+  },
+  "notifications": {
+    "server": true,
+    "dnd": false,
+    "fullscreen": false,
+    "osd": null,
+    "overflow": 0,
+    "critical": [],
+    "screen": [],
+    "log": [
+      {
+        "id": -3,
+        "app": "Chat",
+        "title": "Mika",
+        "body": "Are you still coming tonight?",
+        "at": "2026-10-26T13:35:12"
+      },
+      {
+        "id": -2,
+        "app": "Calendar",
+        "title": "Stand-up",
+        "body": "In 10 minutes.",
+        "at": "2026-10-26T13:20:00"
+      },
+      {
+        "id": -1,
+        "app": "Mail",
+        "title": "Invoice",
+        "body": "Your invoice is ready.",
+        "at": "2026-10-26T12:58:41"
+      }
+    ]
   }
 }

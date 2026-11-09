@@ -4,31 +4,38 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../ds"
+import "../popup"
 import "../services"
 import "../strings"
 
-// spec 017 (FR-001, FR-058, FR-071): the lock screen. One WlSessionLock (Quickshell's
-// ext-session-lock-v1) bound to Lock's state, with one surface per screen, made by the compositor for
-// every screen, including one that appears while locked. Under the "lock" fixture nothing locks: the
-// same surfaces show in "yorha-lock-preview" layer windows instead, so the states can be screenshot.
-// Front 0 is the skeleton (paper, the header and the screen's name); front A draws the screen of the
-// prototype (LockPaper, LockClock, StatusCard, AuthCard, PasswordSquares) and the entry and exit.
+// spec 017 (FR-001 to FR-013, FR-058 to FR-063, FR-071): the lock screen.
+//   - One WlSessionLock (Quickshell's ext-session-lock-v1) bound to Lock.sessionLocked, with one surface
+//     per screen, made by the compositor for every screen, a new one included, paper from its first frame
+//     (FR-058). The card's screen (the screen in focus when it locked, FR-059) draws the Status and the
+//     Authentication cards and the key bar; the others, the paper, the header, the clock and the mark
+//     (FR-061). Every surface takes keys and hands them to Lock (B14: the compositor gives the keyboard to
+//     one surface, not always the card's, FR-060).
+//   - The overlay (namespace yorha-popup, no compositor animation): the pause menu's triangles turn the
+//     same paper in over the desktop before the lock when the menu asked (0.3 s, the keys held, FR-005),
+//     and out over the unlocked desktop after the panels left (0.23 s, FR-006). It stays whole between
+//     the triangles and the lock, so no frame of the desktop shows in between (B13).
+//   - Under the "lock" fixture nothing locks: the same view shows in "yorha-lock-preview" layer windows.
+// The game's size by each screen's height (FR-063); the thin lines through Tokens.vline (Rule, FR-013).
 Scope {
     id: root
 
-    // The real lock: only without a fixture (Lock never covers without one in front 0).
     WlSessionLock {
         id: sessionLock
-        locked: !Lock.preview && Lock.covering
+        locked: Lock.sessionLocked
         onSecureChanged: Lock.setSecure(secure)
 
         WlSessionLockSurface {
             id: surface
             color: Tokens.color.darkYellow
-            Surface {
+            LockView {
                 anchors.fill: parent
-                screenInfo: surface.screen
-                screenHeight: surface.height
+                screenName: String(surface.screen?.name ?? "")
+                takesKeys: true
             }
         }
     }
@@ -56,40 +63,347 @@ Scope {
                 WlrLayershell.namespace: "yorha-lock-preview"
                 WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
                 color: Tokens.color.darkYellow
-                Surface {
+                LockView {
                     anchors.fill: parent
-                    screenInfo: slot.modelData
-                    screenHeight: preview.height
+                    screenName: String(slot.modelData?.name ?? "")
                 }
             }
         }
     }
 
-    // What every surface draws in front 0: the paper, the header, and whether it holds the cards.
-    component Surface: Item {
-        id: surf
-        property var screenInfo: null                          // the screen (a QuickshellScreenInfo)
-        readonly property string screenName: String(screenInfo?.name ?? "")
-        property real screenHeight: 1080
-        readonly property real s: screenHeight / 1080          // the game's size by this screen's height (FR-063)
-        readonly property bool hasCard: screenName === Lock.cardScreen
+    // The triangles' overlay, one per screen.
+    Variants {
+        model: Quickshell.screens
 
-        Text {
-            x: Tokens.px(96, surf.s)
-            y: Tokens.px(60, surf.s)
-            text: Strings.lock.title + " " + Strings.lock.subtitle
-            color: Tokens.color.darkGray
-            font.family: Tokens.type.pageHeader.family
-            font.pixelSize: Tokens.px(Tokens.type.pageHeader.size, surf.s)
-            font.weight: Tokens.type.pageHeader.weight
+        LazyLoader {
+            id: tslot
+            required property var modelData
+            active: Lock.overlay !== ""
+
+            PanelWindow {
+                id: tris
+                screen: tslot.modelData
+                anchors {
+                    left: true
+                    right: true
+                    top: true
+                    bottom: true
+                }
+                exclusionMode: ExclusionMode.Ignore
+                WlrLayershell.layer: WlrLayer.Overlay
+                WlrLayershell.namespace: "yorha-popup"
+                // Entering, the keys stop here: nothing reaches a program during the triangles (FR-005).
+                WlrLayershell.keyboardFocus: Lock.overlay === "in" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+                color: "transparent"
+
+                readonly property string mode: Lock.overlay
+                readonly property real s: height / 1080
+                readonly property real duration: mode === "in" ? Tokens.motion.openTris : Tokens.motion.closeTris
+                property real t: 0
+                property int seed: Math.floor(Math.random() * 100000)
+
+                function play(): void {
+                    anim.stop();
+                    if (mode !== "in" && mode !== "out")
+                        return;
+                    t = 0;
+                    seed = Math.floor(Math.random() * 100000);
+                    anim.to = duration;
+                    anim.duration = Math.max(1, duration);
+                    anim.start();
+                }
+                onModeChanged: play()
+                Component.onCompleted: play()
+
+                NumberAnimation {
+                    id: anim
+                    target: tris
+                    property: "t"
+                    from: 0
+                    onFinished: {
+                        if (tris.mode === "in")
+                            Lock.entryDone();
+                        else if (tris.mode === "out")
+                            Lock.exitDone();
+                    }
+                }
+
+                LockPaper {
+                    id: paper
+                    anchors.fill: parent
+                    s: tris.s
+                }
+                TriangleReveal {
+                    anchors.fill: parent
+                    target: paper
+                    s: tris.s
+                    dpr: Tokens.scaleOf(String(tslot.modelData?.name ?? ""))
+                    mode: tris.mode === "in" ? "open" : tris.mode === "out" ? "close" : "off"
+                    elapsed: tris.t
+                    duration: tris.duration
+                    seed: tris.seed
+                }
+            }
         }
-        Text {
-            anchors.centerIn: parent
-            text: `${Strings.lock.locked} · ${surf.screenName}${surf.hasCard ? " · " + Lock.card : ""}`
+    }
+
+    // What every surface draws: the paper, the header and the clock; on the card's screen, the cards and
+    // the key bar. The panels rise in (350 ms, 100 ms apart) and leave in 120 ms (FR-005, FR-006); under a
+    // fixture they are in place at once, and reduced motion only fades them (FR-013).
+    component LockView: Item {
+        id: view
+
+        property string screenName: ""
+        property bool takesKeys: false
+        readonly property real s: height / 1080
+        readonly property bool hasCard: screenName !== "" && screenName === Lock.cardScreen
+        property bool shown: false
+
+        function u(v: real): int {
+            return Tokens.px(v, view.s);
+        }
+
+        Component.onCompleted: {
+            if (Tokens.frozen)
+                shown = true;
+            else
+                Qt.callLater(() => view.shown = true);
+        }
+
+        Item {
+            id: content
+            anchors.fill: parent
+
+            LockPaper {
+                anchors.fill: parent
+                s: view.s
+            }
+
+            // The header: "LOCKED" and "-Session" (the login's title, FR-010).
+            Rise {
+                shown: view.shown
+                s: view.s
+                x: view.u(65.28)
+                y: view.u(119)
+                height: view.u(101)
+                width: head.width
+                delay: 0
+                Row {
+                    id: head
+                    height: parent.height
+                    spacing: view.u(19.2)
+                    Item {
+                        width: title.implicitWidth
+                        height: parent.height
+                        LockLabel {
+                            x: Math.round(6.72 * view.s)
+                            y: title.y + Math.round(6.72 * view.s)
+                            s: view.s
+                            size: 65.28
+                            spacing: 4.8
+                            weight: Font.ExtraBold
+                            color: Qt.rgba(0x7E / 255, 0x7E / 255, 0x74 / 255, 0.35)
+                            text: title.text
+                        }
+                        LockLabel {
+                            id: title
+                            anchors.verticalCenter: parent.verticalCenter
+                            s: view.s
+                            size: 65.28
+                            spacing: 4.8
+                            weight: Font.ExtraBold
+                            text: Strings.lock.title
+                        }
+                    }
+                    LockLabel {
+                        y: parent.height - view.u(26) - implicitHeight
+                        s: view.s
+                        size: 24.96
+                        spacing: 1.92
+                        weight: Font.Medium
+                        text: Strings.lock.subtitle
+                    }
+                }
+            }
+
+            // The clock, the date and the mark, centered.
+            Rise {
+                shown: view.shown
+                s: view.s
+                y: view.u(288)
+                width: parent.width
+                height: clock.implicitHeight
+                delay: 200
+                LockClock {
+                    id: clock
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    s: view.s
+                    mode: Settings.lockClock
+                }
+            }
+
+            // The Status card, left.
+            Rise {
+                shown: view.shown
+                s: view.s
+                x: view.u(65.28)
+                y: view.u(230.4)
+                width: view.u(422.4)
+                height: status.implicitHeight
+                delay: 100
+                visible: view.hasCard && Settings.lockInfo !== "none"
+                StatusCard {
+                    id: status
+                    width: parent.width
+                    s: view.s
+                    info: Settings.lockInfo
+                }
+            }
+
+            // The Authentication card, right.
+            Rise {
+                shown: view.shown
+                s: view.s
+                x: parent.width - view.u(65.28) - width
+                y: view.u(230.4)
+                width: view.u(499.2)
+                height: auth.implicitHeight
+                delay: 300
+                visible: view.hasCard
+                AuthCard {
+                    id: auth
+                    width: parent.width
+                    s: view.s
+                }
+            }
+
+            // The key bar: Enter Unlock, Esc Clear (FR-008).
+            Rise {
+                shown: view.shown
+                s: view.s
+                x: view.u(65.28)
+                y: view.u(1040)
+                width: parent.width - 2 * view.u(65.28)
+                height: view.u(40)
+                delay: 0
+                visible: view.hasCard
+                Row {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: view.u(30)
+                    KeyHint {
+                        s: view.s
+                        key: Strings.lock.keyEnter
+                        label: Strings.lock.unlock
+                    }
+                    KeyHint {
+                        s: view.s
+                        key: Strings.lock.keyEsc
+                        label: Strings.lock.clear
+                    }
+                }
+            }
+        }
+
+        // A wrong password: the bands over the card's screen.
+        Interference {
+            id: interference
+            anchors.fill: parent
+            s: view.s
+            source: content
+        }
+        Connections {
+            target: Lock
+            function onFailedAttempt(): void {
+                if (view.hasCard)
+                    interference.run();
+            }
+        }
+
+        // The keys of this surface go to the card, wherever it is (B14, FR-060).
+        Item {
+            id: keys
+            anchors.fill: parent
+            focus: view.takesKeys
+            Component.onCompleted: if (view.takesKeys) forceActiveFocus()
+            Keys.onPressed: event => {
+                event.accepted = true;
+                if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                    Lock.submit();
+                else if (event.key === Qt.Key_Escape)
+                    Lock.clear();
+                else if (event.key === Qt.Key_Backspace)
+                    Lock.backspace();
+                else if (event.key === Qt.Key_CapsLock)
+                    Lock.noteKey("", false);
+                else if (event.text !== "" && (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) === 0) {
+                    Lock.noteKey(event.text, (event.modifiers & Qt.ShiftModifier) !== 0);
+                    Lock.type(event.text);
+                }
+            }
+        }
+    }
+
+    // A panel: rises 19 game px while it fades in, after `delay`; leaves by fading in 120 ms.
+    component Rise: Item {
+        id: rise
+        property int delay: 0
+        property bool shown: false
+        property real s: 1
+        readonly property bool up: shown && !Lock.panelsLeaving
+        readonly property bool moves: !Tokens.instant
+        readonly property bool fades: !Tokens.frozen
+
+        opacity: up ? 1 : 0
+        transform: Translate {
+            y: rise.moves && !rise.shown ? Math.round(19 * rise.s) : 0
+            Behavior on y {
+                enabled: rise.moves
+                SequentialAnimation {
+                    PauseAnimation { duration: rise.delay }
+                    NumberAnimation { duration: 350; easing.type: Easing.OutQuad }
+                }
+            }
+        }
+        Behavior on opacity {
+            enabled: rise.fades
+            SequentialAnimation {
+                PauseAnimation { duration: rise.up ? rise.delay : 0 }
+                NumberAnimation { duration: rise.up ? 350 : 120; easing.type: rise.up ? Easing.OutQuad : Easing.Linear }
+            }
+        }
+    }
+
+    // A key hint of the bar: the key in an ink box, then what it does.
+    component KeyHint: Row {
+        id: hint
+        property string key
+        property string label
+        property real s: 1
+        spacing: Tokens.px(9, s)
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            width: keyText.implicitWidth + 2 * Tokens.px(8, hint.s)
+            height: keyText.implicitHeight + 2 * Tokens.px(1, hint.s)
             color: Tokens.color.darkGray
-            font.family: Tokens.type.subheader.family
-            font.pixelSize: Tokens.px(Tokens.type.subheader.size, surf.s)
-            font.weight: Tokens.type.subheader.weight
+            LockLabel {
+                id: keyText
+                anchors.centerIn: parent
+                s: hint.s
+                size: 15.36
+                weight: Font.Medium
+                color: Tokens.color.lightYellow
+                text: hint.key
+            }
+        }
+        LockLabel {
+            anchors.verticalCenter: parent.verticalCenter
+            s: hint.s
+            size: 18.24
+            spacing: 1.536
+            weight: Font.Normal
+            color: Tokens.color.mediumGray
+            text: hint.label
         }
     }
 }
