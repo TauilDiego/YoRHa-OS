@@ -92,9 +92,46 @@ st_kind[st_n] = 1; st_a[st_n] = ""; st_b[st_n] = ""; st_alen[st_n] = 0; st_blen[
 # @generated-end
 
 # ---------------------------------------------------------------- screen, scale, colors, fonts
-W = Window.GetWidth();
-H = Window.GetHeight();
-S = H / 1080;
+# The script plugin has ONE canvas for all the heads (displays): Window.GetWidth()/GetHeight() with no
+# argument are the largest head's size, Window.GetWidth(i)/GetHeight(i) head i's own, and each head
+# shows the canvas region of its own size centred on the canvas (Window.GetX(i)/GetY(i) are those
+# offsets). So a sprite is seen whole on every head only inside the rectangle the heads have in common:
+# the layout (W x H, offset OX/OY, scale S) is made for that rectangle, and the full-bleed layers
+# (film, vignette, overlay, bands) cover the whole canvas (CVW x CVH). With one head (or equal heads) the
+# rectangle is the screen and OX = OY = 0. The size is read again every frame and on a display hotplug:
+# Plymouth can start on the firmware framebuffer (simpledrm) and move to the real GPU's driver later,
+# at another size (spec 011, 09.11).
+CVW = 1920; CVH = 1080;                   # the canvas (the largest head)
+W = 1920; H = 1080;                     # the layout rectangle (the smallest width and height)
+OX = 0; OY = 0;                         # where the rectangle starts on the canvas
+S = 1;
+N_HEADS = 0;
+
+# Reads the heads; returns 1 when the sizes changed (and sets the globals above), else 0.
+fun screen_read () {
+    maxw = 0; maxh = 0; minw = 0; minh = 0; n = 0;
+    for (i = 0; i < 16; i++) {
+        w = Window.GetWidth(i);
+        h = Window.GetHeight(i);
+        if (!w || !h) break;
+        if (n == 0 || w < minw) minw = w;
+        if (n == 0 || h < minh) minh = h;
+        if (w > maxw) maxw = w;
+        if (h > maxh) maxh = h;
+        n++;
+    }
+    # no head listed (between two drivers): keep the last layout
+    if (n == 0) return 0;
+    if (maxw == global.CVW && maxh == global.CVH && minw == global.W && minh == global.H && n == global.N_HEADS) return 0;
+    global.N_HEADS = n;
+    global.CVW = maxw; global.CVH = maxh;
+    global.W = minw; global.H = minh;
+    global.OX = Math.Int((maxw - minw) / 2);
+    global.OY = Math.Int((maxh - minh) / 2);
+    global.S = minh / 1080;
+    return 1;
+}
+screen_read();
 MODE = Plymouth.GetMode();
 FONT = "YoRHa-Shell Boot";
 BAND_FONT = "M PLUS 1";                 # the shutdown runs from the mounted system: pango, any weight
@@ -193,16 +230,16 @@ fun item_show (i) {
 }
 
 fun item_place (i, x, y) {
-    x = round(x);
-    y = round(y);
+    x = round(x) + global.OX;               # (x, y) are in the layout rectangle; items[].x/y on the canvas
+    y = round(y) + global.OY;
     global.items[i].x = x;
     global.items[i].y = y;
     global.items[i].smain.SetPosition(x, y, global.items[i].z + 2);
     if (global.items[i].fx) {
         w = global.items[i].main.GetWidth();
         h = global.items[i].main.GetHeight();
-        dx = round(global.LENS * (global.W / 2 - (x + w / 2)));
-        dy = round(global.LENS * (global.H / 2 - (y + h / 2)));
+        dx = round(global.LENS * (global.CVW / 2 - (x + w / 2)));
+        dy = round(global.LENS * (global.CVH / 2 - (y + h / 2)));
         global.items[i].dx = dx;
         global.items[i].dy = dy;
         global.items[i].sred.SetPosition(x + dx, y + dy, global.items[i].z + 1);
@@ -267,28 +304,37 @@ fun tick () {
 # ================================================================ shutdown and reboot (US5)
 # Only the passage band, over black, already open (the login's band closes into it, research R10).
 fun band_screen (text) {
+    global.band_msg = text;
     Window.SetBackgroundTopColor(0, 0, 0);
     Window.SetBackgroundBottomColor(0, 0, 0);
-    by = round(global.H * 903 / 2160);
+    # full-bleed over the canvas; the height and the text follow the layout rectangle's height
+    by = global.OY + round(global.H * 903 / 2160);
     bh = round(global.H * 383 / 2160);
-    global.band_fill = Sprite(Image("assets/px-band.png").Scale(global.W, bh));
+    global.band_fill = Sprite(Image("assets/px-band.png").Scale(global.CVW, bh));
     global.band_fill.SetPosition(0, by, 10);
     p = Math.Clamp(round(10 * global.S), 5, 20);
-    global.band_dots = Sprite(Image("assets/band-dots-" + p + ".png").Tile(global.W, bh));
+    global.band_dots = Sprite(Image("assets/band-dots-" + p + ".png").Tile(global.CVW, bh));
     global.band_dots.SetPosition(0, by, 11);
     cw = round(900 * global.H / 2160);
     global.band_capl = Sprite(Image("assets/band-cap-l.png").Scale(cw, bh));
     global.band_capl.SetPosition(0, by, 12);
     global.band_capr = Sprite(Image("assets/band-cap-r.png").Scale(cw, bh));
-    global.band_capr.SetPosition(global.W - cw, by, 12);
+    global.band_capr.SetPosition(global.CVW - cw, by, 12);
     img = Image.Text(text, 138 / 255, 137 / 255, 135 / 255, 1, global.BAND_FONT + " " + Math.Max(1, round(21 * global.S * global.PT)));
     global.band_text = Sprite(img);
-    global.band_text.SetPosition(round(global.W / 2 - img.GetWidth() / 2), round(by + bh / 2 - img.GetHeight() / 2), 13);
+    global.band_text.SetPosition(round(global.CVW / 2 - img.GetWidth() / 2), round(by + bh / 2 - img.GetHeight() / 2), 13);
 }
 
-if (MODE == "shutdown") band_screen("Shutting down…");
-else if (MODE == "reboot") band_screen("Rebooting…");
-else {
+fun band_resize () {
+    if (screen_read()) band_screen(global.band_msg);
+}
+
+if (MODE == "shutdown" || MODE == "reboot") {
+    if (MODE == "shutdown") band_screen("Shutting down…");
+    else band_screen("Rebooting…");
+    Plymouth.SetRefreshFunction(band_resize);
+    Plymouth.SetDisplayHotplugFunction(band_resize);
+} else {
 
 # ================================================================ boot: the check list (US2)
 Window.SetBackgroundTopColor(27 / 255, 24 / 255, 20 / 255);
@@ -298,45 +344,33 @@ EXIT_DUR = 0.4;
 if (cfg_exit == "game") EXIT_DUR = 0.9;
 
 # ---- the fixed layers: film, vignette, overlay
-film_p = Math.Clamp(round(7 * S), 4, 16);
 FILM_OPACITY = 0.5;          # the mesh at half of the game's strength (the owner, 29.10: "diminui a opacidade dos quadradinhos")
-film = Sprite(Image("assets/film-" + film_p + ".png").Tile(W, H));
-film.SetPosition(0, 0, 60);
-film.SetOpacity(FILM_OPACITY);
-vignette = Sprite(Image("assets/vignette.png").Scale(W, H));
-vignette.SetPosition(0, 0, 70);
-overlay = Sprite(Image("assets/px-black.png").Scale(W, H));
-overlay.SetPosition(0, 0, 80);
-overlay.SetOpacity(1);
 overlay_op = 1;
+
+# Made again (the old sprites are freed) when the size changes.
+fun build_fixed () {
+    film_p = Math.Clamp(round(7 * global.S), 4, 16);
+    global.film = Sprite(Image("assets/film-" + film_p + ".png").Tile(global.CVW, global.CVH));
+    global.film.SetPosition(0, 0, 60);
+    global.film.SetOpacity(global.FILM_OPACITY);
+    global.vignette = Sprite(Image("assets/vignette.png").Scale(global.CVW, global.CVH));
+    global.vignette.SetPosition(0, 0, 70);
+    global.overlay = Sprite(Image("assets/px-black.png").Scale(global.CVW, global.CVH));
+    global.overlay.SetPosition(0, 0, 80);
+    global.overlay.SetOpacity(global.overlay_op);
+}
+build_fixed();
 
 # ---- watermark (our wordmark, no emblem), faint
 WM_ALPHA = 0.12;
 wm1 = item_new(4, 0);
 wm2 = item_new(4, 0);
-wm1_img = Image.Text("YoRHa-Shell", TXT_R, TXT_G, TXT_B, 1, font(156));
-wm2_img = Image.Text("SYSTEM INTERFACE", TXT_R, TXT_G, TXT_B, 1, font(30));
-items[wm1].op = WM_ALPHA;
-items[wm2].op = WM_ALPHA;
-item_image(wm1, wm1_img, W / 2 - 210 * S, 606 * S - ASC * wm1_img.GetHeight());
-item_image(wm2, wm2_img, W / 2 - 198 * S, 666 * S - ASC * wm2_img.GetHeight());
-
-# ---- header: "STARTUP" big and "-System check" small, with the dots (three items of their own)
+# ---- header: "STARTUP" big and "-System check" small, with the dots (items of their own; build_texts)
 HEAD_X = 99;
 HEAD_BASE = 126;
 head1 = item_new(20, 1);
 head2 = item_new(20, 1);
-init_ts = text_set("STARTUP", 60, TXT_R, TXT_G, TXT_B);
-item_text(head1, init_ts, HEAD_X * S, HEAD_BASE * S - ASC * init_ts.main.GetHeight());
-init_x = HEAD_X * S + init_ts.main.GetWidth() + 12 * S;
-init_ts = text_set("-System check", 24, TXT_R, TXT_G, TXT_B);
-item_text(head2, init_ts, init_x, HEAD_BASE * S - ASC * init_ts.main.GetHeight());
-init_x = init_x + init_ts.main.GetWidth();
-dot_ts = text_set(".", 24, TXT_R, TXT_G, TXT_B);
-for (init_k = 0; init_k < 3; init_k++) {
-    head_dot[init_k] = item_new(20, 1);
-    item_text(head_dot[init_k], dot_ts, init_x + init_k * dot_ts.main.GetWidth(), HEAD_BASE * S - ASC * dot_ts.main.GetHeight());
-}
+for (init_k = 0; init_k < 3; init_k++) head_dot[init_k] = item_new(20, 1);
 head_dots = 3;
 
 fun header_dots () {
@@ -357,16 +391,17 @@ fun header_dots () {
 }
 
 # ---- the loading ring (the cursor's Loading_Circle, light on dark), top right, 60 frames/s
-RING_PX = round(64 * S);
 ring = item_new(22, 0);
 ring_frame = -1;
+ring_gen = 0;                # the cached frames are scaled for one size: a new size starts a new set
 
 fun ring_update () {
     f = Math.Int(global.t * 60) % 90;
     if (f == global.ring_frame) return;
     global.ring_frame = f;
-    if (!global.ring_img[f]) global.ring_img[f] = Image("assets/ring/ring-" + pad2(f) + ".png").Scale(global.RING_PX, global.RING_PX);
-    item_image(global.ring, global.ring_img[f], global.W - 145.5 * global.S - global.RING_PX / 2, 82.5 * global.S - global.RING_PX / 2);
+    key = global.ring_gen * 100 + f;
+    if (!global.ring_img[key]) global.ring_img[key] = Image("assets/ring/ring-" + pad2(f) + ".png").Scale(global.RING_PX, global.RING_PX);
+    item_image(global.ring, global.ring_img[key], global.W - 145.5 * global.S - global.RING_PX / 2, 82.5 * global.S - global.RING_PX / 2);
 }
 
 # ---- the list
@@ -384,8 +419,31 @@ INSTANT = cfg_typing == "instant";
 INSTANT_PER_FRAME = 4;
 GROUP_EVERY = 0.5;
 gen_next = 0;
-fail_ts = text_set("[FAIL]", LINE_PX, ALERT_R, ALERT_G, ALERT_B);
-cursor_ts = text_set("_", LINE_PX, TXT_R, TXT_G, TXT_B);
+
+# The size-dependent texts and images of the fixed items: the watermark, the header, the ring's size
+# and the two list texts. Run at the start and whenever the size changes.
+fun build_texts () {
+    s = global.S;
+    global.wm1_img = Image.Text("YoRHa-Shell", global.TXT_R, global.TXT_G, global.TXT_B, 1, font(156));
+    global.wm2_img = Image.Text("SYSTEM INTERFACE", global.TXT_R, global.TXT_G, global.TXT_B, 1, font(30));
+    item_image(global.wm1, global.wm1_img, global.W / 2 - 210 * s, 606 * s - global.ASC * global.wm1_img.GetHeight());
+    item_image(global.wm2, global.wm2_img, global.W / 2 - 198 * s, 666 * s - global.ASC * global.wm2_img.GetHeight());
+    ts = text_set("STARTUP", 60, global.TXT_R, global.TXT_G, global.TXT_B);
+    item_text(global.head1, ts, global.HEAD_X * s, global.HEAD_BASE * s - global.ASC * ts.main.GetHeight());
+    x = global.HEAD_X * s + ts.main.GetWidth() + 12 * s;
+    ts = text_set("-System check", 24, global.TXT_R, global.TXT_G, global.TXT_B);
+    item_text(global.head2, ts, x, global.HEAD_BASE * s - global.ASC * ts.main.GetHeight());
+    x = x + ts.main.GetWidth();
+    ts = text_set(".", 24, global.TXT_R, global.TXT_G, global.TXT_B);
+    for (k = 0; k < 3; k++) item_text(global.head_dot[k], ts, x + k * ts.main.GetWidth(), global.HEAD_BASE * s - global.ASC * ts.main.GetHeight());
+    global.head_dots = -1;   # header_dots() shows the dots of this moment on the next frame
+    global.RING_PX = round(64 * s);
+    global.ring_gen++;
+    global.ring_frame = -1;
+    global.fail_ts = text_set("[FAIL]", global.LINE_PX, global.ALERT_R, global.ALERT_G, global.ALERT_B);
+    global.cursor_ts = text_set("_", global.LINE_PX, global.TXT_R, global.TXT_G, global.TXT_B);
+    item_hide(global.cursor);
+}
 
 for (init_r = 0; init_r < ROWS; init_r++) {
     row_body[init_r] = item_new(20, 1);
@@ -393,6 +451,7 @@ for (init_r = 0; init_r < ROWS; init_r++) {
     row_stat[init_r] = item_new(20, 1);
 }
 cursor = item_new(20, 1);
+build_texts();
 
 n_lines = 0;                 # lines started
 first = 0;                   # the first line on the screen
@@ -561,7 +620,7 @@ fun place_rows () {
         its[2] = global.row_stat[r];
         for (m = 0; m < 3; m++) {
             it = its[m];
-            if (global.items[it].on) item_place(it, global.items[it].x, line_y(k) - global.ASC * global.items[it].main.GetHeight());
+            if (global.items[it].on) item_place(it, global.items[it].x - global.OX, line_y(k) - global.ASC * global.items[it].main.GetHeight());
         }
     }
 }
@@ -659,7 +718,7 @@ fun cursor_blink () {
     if (k >= 0 && global.t >= global.cursor_since && global.q_head == global.q_tail) {
         if (Math.Int((global.t - global.cursor_since) / 0.49) % 2 == 0) {
             x = round(global.LINE_X * global.S + global.ln_w[k]);
-            if (!global.items[global.cursor].on || global.items[global.cursor].x != x) line_place(k, global.cursor, global.cursor_ts, x);
+            if (!global.items[global.cursor].on || global.items[global.cursor].x != x + global.OX) line_place(k, global.cursor, global.cursor_ts, x);
         } else item_hide(global.cursor);
     } else item_hide(global.cursor);
 }
@@ -776,10 +835,7 @@ N_BANDS = 3;
 N_PIECES = 24;
 if (EFFECTS) {
     # full-screen images the bands crop their strips from
-    full_bg = Image("assets/px-bg.png").Scale(W, H);
-    full_black = Image("assets/px-black.png").Scale(W, H);
-    full_rings = Image("assets/rings.png");
-    if (full_rings.GetWidth() != W || full_rings.GetHeight() != H) full_rings = full_rings.Scale(W, H);
+    # (build_effects, below, makes them: the canvas size)
     for (init_b = 0; init_b < N_BANDS; init_b++) {
         band[init_b].on = 0;
         band[init_b].patch = Sprite(); band[init_b].patch.SetZ(40); band[init_b].patch.SetOpacity(0);
@@ -832,23 +888,23 @@ fun band_tear (b) {
 }
 
 fun band_start (b) {
-    h = round(0.168 * quantile(global.LOGNQ) * global.H);
-    h = Math.Clamp(h, round(0.03 * global.H), round(0.8 * global.H));
-    y = round((Math.Random() * (1 - h / global.H * 0.6) - h / global.H * 0.2) * global.H);
+    h = round(0.168 * quantile(global.LOGNQ) * global.CVH);
+    h = Math.Clamp(h, round(0.03 * global.CVH), round(0.8 * global.CVH));
+    y = round((Math.Random() * (1 - h / global.CVH * 0.6) - h / global.CVH * 0.2) * global.CVH);
     y0 = Math.Max(0, y);
-    y1 = Math.Min(global.H, y + h);
+    y1 = Math.Min(global.CVH, y + h);
     if (y1 - y0 < 2) return;
     global.band[b].on = 1;
     global.band[b].y = y0;
     global.band[b].h = y1 - y0;
     global.band[b].until = global.t + (1 + Math.Int(Math.Random() * 8)) * global.GFRAME;
-    global.band[b].patch.SetImage(global.full_bg.Crop(0, y0, global.W, y1 - y0));
+    global.band[b].patch.SetImage(global.full_bg.Crop(0, y0, global.CVW, y1 - y0));
     global.band[b].patch.SetPosition(0, y0, 40);
     global.band[b].patch.SetOpacity(1);
-    global.band[b].dark.SetImage(global.full_black.Crop(0, y0, global.W, y1 - y0));
+    global.band[b].dark.SetImage(global.full_black.Crop(0, y0, global.CVW, y1 - y0));
     global.band[b].dark.SetPosition(0, y0, 45);
     global.band[b].dark.SetOpacity(0.06 + Math.Random() * 0.13);
-    global.band[b].rings.SetImage(global.full_rings.Crop(0, y0, global.W, y1 - y0));
+    global.band[b].rings.SetImage(global.full_rings.Crop(0, y0, global.CVW, y1 - y0));
     global.band[b].rings.SetPosition(0, y0, 46);
     global.band[b].rings.SetOpacity(1);
     band_tear(b);
@@ -861,6 +917,17 @@ fun band_stop (b) {
     global.band[b].rings.SetOpacity(0);
     for (p = 0; p < global.N_PIECES; p++) global.band[b].piece[p].SetOpacity(0);
 }
+
+# The full-screen images the bands cut from, for the canvas; the bands on screen end (a new size).
+fun build_effects () {
+    if (!global.EFFECTS) return;
+    for (b = 0; b < global.N_BANDS; b++) if (global.band[b].on) band_stop(b);
+    global.full_bg = Image("assets/px-bg.png").Scale(global.CVW, global.CVH);
+    global.full_black = Image("assets/px-black.png").Scale(global.CVW, global.CVH);
+    global.full_rings = Image("assets/rings.png");
+    if (global.full_rings.GetWidth() != global.CVW || global.full_rings.GetHeight() != global.CVH) global.full_rings = global.full_rings.Scale(global.CVW, global.CVH);
+}
+build_effects();
 
 fun effects_update (start) {
     t = global.t;
@@ -938,7 +1005,7 @@ fun debug_update () {
     }
     if (global.t - global.dbg_t < 1) return;
     fps = (global.frame - global.dbg_f) / (global.t - global.dbg_t);
-    s = "fps " + Math.Int(fps * 10) / 10 + "  t " + Math.Int(global.t * 10) / 10 + "  lines " + global.n_lines + "  queue " + (global.q_tail - global.q_head) + "  " + global.W + "x" + global.H;
+    s = "fps " + Math.Int(fps * 10) / 10 + "  t " + Math.Int(global.t * 10) / 10 + "  lines " + global.n_lines + "  queue " + (global.q_tail - global.q_head) + "  " + global.CVW + "x" + global.CVH + " " + global.N_HEADS + "h " + global.W + "x" + global.H;
     img = Image.Text(s, 0.6, 0.9, 0.6, 1, font(18));
     item_image(global.dbg, img, 20 * global.S, global.H - 40 * global.S);
     global.dbg_t = global.t;
@@ -967,7 +1034,7 @@ fun pw_build () {
     global.pw_built = 1;
     s = global.S;
     cw = round(760 * s); ch = round(236 * s);
-    cx = round(global.W / 2 - cw / 2); cy = round(global.H / 2 - ch / 2);
+    cx = global.OX + round(global.W / 2 - cw / 2); cy = global.OY + round(global.H / 2 - ch / 2);
     global.pw_cx = cx; global.pw_cy = cy;
     global.pw_card = pw_sprite(Image("assets/px-band.png").Scale(cw, ch), cx, cy, 100);
     global.pw_bar = pw_sprite(Image("assets/px-text.png").Scale(cw, round(44 * s)), cx, cy, 101);
@@ -1001,6 +1068,8 @@ fun pw_frame (op) {
 }
 
 fun pw_show (prompt, bullets) {
+    global.pw_last_prompt = prompt;
+    global.pw_last_bullets = bullets;
     pw_build();
     if (!global.pw_on) {
         global.pw_on = 1;
@@ -1048,10 +1117,42 @@ fun pw_hide () {
 Plymouth.SetDisplayPasswordFunction(pw_show);
 Plymouth.SetDisplayNormalFunction(pw_hide);
 
+# ---- the display changed (spec 011, 09.11)
+# Plymouth can start on the firmware framebuffer and move to the GPU driver's display later, at another
+# size, or have another head plugged. The sizes are read in screen_read(); everything that depends on
+# them is made again here, and what does not (the clock, the lines, the queue, the bands' schedule,
+# the overlay's opacity) is kept.
+fun relayout () {
+    build_fixed();
+    build_texts();
+    build_effects();
+    # the lines on screen, drawn again at the new scale
+    for (k = global.first; k < global.n_lines; k++) {
+        s = global.ln_full[k];
+        ts = text_set(s, global.LINE_PX, global.TXT_R, global.TXT_G, global.TXT_B);
+        global.ln_ts[k] = ts;
+        line_widths(k, s, ts.main.GetWidth());
+        if (global.ln_done[k]) line_finish(k);
+        else if (global.ln_n[k] > 0) line_type(k, global.ln_n[k]);
+    }
+    global.prep_text = "";
+    # the disk password card, if it was built, is built again where it now belongs
+    if (global.pw_built) {
+        global.pw_built = 0;
+        if (global.pw_on) pw_show(global.pw_last_prompt, global.pw_last_bullets);
+    }
+}
+
+fun resize_check () {
+    if (screen_read()) relayout();
+}
+Plymouth.SetDisplayHotplugFunction(resize_check);
+
 # ---- every frame
 enqueue("Kernel loaded", "", "ok", 0);
 
 fun refresh_cb () {
+    resize_check();
     tick();
     t = global.t;
     e = t - global.t0;
