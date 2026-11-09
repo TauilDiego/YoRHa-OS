@@ -12,8 +12,9 @@ import "../strings"
 // data-model.md). The shell owns org.freedesktop.Notifications (research R1); every notification
 // becomes an Entry in the log (newest first, at most NotifyPrefs.logSize, transient ones excepted)
 // and, unless held (do not disturb, a held full-screen window, the log open), a transmission on
-// screen: on the stack (at most NotifyPrefs.onScreen per monitor, and only what fits the monitor's
-// free height, the newest first; the oldest go to the log) or, if critical, on the critical band.
+// screen: on the stack (at most NotifyPrefs.onScreen per monitor, one in Top band, and only what fits
+// the monitor's free height, the newest first; the oldest go to the log) or, if critical, on the
+// critical band.
 // Leaving the screen never closes a notification for its app (FR-008): only the user (dismiss, Clear
 // all) or the app do.
 //   Arrivals are queued and applied once per frame (R18): `entries` and `stack` are reassigned once
@@ -324,14 +325,29 @@ Singleton {
         settle(now);
     }
 
-    // The stack over its limit: the oldest (per monitor) go to the log, unread when not typed out (FR-018).
+    // How many a monitor's stack holds: the On screen option; in Top band, one (the owner's decision
+    // of 09.11: a stack of bands is not what that position is for; a new one replaces the one showing).
+    // A function, not a bound property: the prefs' change handlers below run before a binding on
+    // the same signal would be re-evaluated.
+    function limitOf(): int {
+        return NotifyPrefs.position === "top" ? 1 : NotifyPrefs.onScreen;
+    }
+
+    // The stack over its limit: the oldest (per monitor) go to the log, unread when not typed out
+    // (FR-018). One with its reply field open stays (and takes no place): never replaced under the
+    // user's typing.
     function enforceLimit(): void {
         const keep = [];
         const perMon = {};
+        const limit = limitOf();
         let out = 0;
         for (const t of stack) {
+            if (t.replying) {
+                keep.push(t);
+                continue;
+            }
             perMon[t.monitor] = (perMon[t.monitor] ?? 0) + 1;
-            if (perMon[t.monitor] <= NotifyPrefs.onScreen) {
+            if (perMon[t.monitor] <= limit) {
                 keep.push(t);
                 continue;
             }
@@ -786,6 +802,10 @@ Singleton {
             root.enforceLimit();
             root.commit(false);
         }
+        function onPositionChanged(): void {     // Top band: one at a time
+            root.enforceLimit();
+            root.commit(false);
+        }
         function onMonitorChanged(): void {
             const m = root.monitorFor();
             for (const t of root.stack)
@@ -862,6 +882,7 @@ Singleton {
         const crit = (Array.isArray(f.critical) ? f.critical : []).filter(id => list.some(e => e.id === id));
         critical = crit.length > 0 ? { ids: crit, page: 0, monitor: monitorFor() } : null;
         overflow = Number.isInteger(f.overflow) ? f.overflow : 0;
+        enforceLimit();                          // in Top band a fixture shows only its newest
         trimLog();
         clock.stop();
         commit(false);

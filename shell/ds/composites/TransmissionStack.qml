@@ -9,8 +9,9 @@ import "../../strings"
 // the three positions of the Position option:
 //   corner    under the bar (topInset), against the right edge, Tokens.notify.stackW wide, the newest
 //             on top; the "+N in log" line under it, on the right;
-//   top       bands as wide as the monitor right under the bar, the text in a centered column,
-//             2 px apart, the newest on top;
+//   top       a band as wide as the monitor right under the bar, the text in a centered column; one
+//             at a time (the store keeps one: a new one replaces it), so the 2 px stacking only
+//             shows while one leaves;
 //   subtitle  centered at the bottom, Tokens.notify.subtitleW wide, its bottom bottomInset above the
 //             monitor's bottom (above the OSD's area), the newest at the bottom.
 // A new transmission sweeps in from its edge (Tokens.notify.sweep); one that leaves fades out

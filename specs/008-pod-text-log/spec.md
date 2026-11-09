@@ -317,8 +317,9 @@ o log; tudo por screenshots e pelo estado exportado.
 - **Volume acima de 100%:** o medidor fica cheio e o número mostra o valor real (ex.: 120).
 - **Tela pequena ou escala alta:** as larguras são em medidas do jogo × escala da tela; nada vaza do
   monitor.
-- **`Top band` com a faixa crítica:** a crítica fica em cima, logo abaixo da barra; as faixas normais
-  empilham embaixo dela, cada uma da largura do monitor, a mais nova em cima.
+- **`Top band` com a faixa crítica:** a crítica fica em cima, logo abaixo da barra; a faixa normal (uma
+  só, desde 09.11) fica embaixo dela, da largura do monitor, com a linha `+N in log` embaixo quando
+  outras saíram sem terminar de digitar.
 - **`Subtitle` com o OSD embaixo:** a pilha fica acima da área do OSD, que nunca é coberta; a mais nova
   fica embaixo, mais perto do centro de baixo.
 - **OSD no topo com a faixa crítica:** o OSD desce pra logo abaixo da faixa crítica.
@@ -362,8 +363,8 @@ o log; tudo por screenshots e pelo estado exportado.
   `Position`, todas como no mockup:
   - **Corner** (de fábrica): abaixo da barra do topo, encostada na direita, 540 de largura, a mais nova
     em cima;
-  - **Top band**: faixas da largura do monitor logo abaixo da barra, o texto numa coluna centrada,
-    separadas por 2 px, a mais nova em cima;
+  - **Top band**: uma faixa da largura do monitor logo abaixo da barra, o texto numa coluna centrada;
+    **uma por vez** (nota de 09.11 abaixo): a que chega substitui a que está na tela, que vai pro log;
   - **Subtitle**: embaixo, no centro, 1100 de largura, acima da área do OSD, a mais nova embaixo.
 - **FR-005**: A transmissão MUST entrar com uma varredura da faixa a partir da borda (≈150 ms, o
   `motion.highlight`) e sair com um fade (≈150 ms). As outras da pilha deslizam pro lugar novo.
@@ -427,6 +428,15 @@ o log; tudo por screenshots e pelo estado exportado.
     por quadro, sem ciclo. Em Subtitle o limite de cima passa a ser a banda enquanto ela mostra (a pilha
     continua ancorada embaixo). `On screen` continua: é o máximo; a pilha ainda encolhe pro que cabe.
     Medidas depois da correção em `central/fix-transmissoes-altura/antes-depois/notas.txt` (privado).
+  - **Nota de 09.11.2026 (decisão do dono, depois de ver a página da correção):** em `Top band` fica
+    **uma transmissão normal por vez** no monitor, seja qual for o valor de `On screen` (que continua
+    valendo em Corner e Subtitle): "esse tipo de notificação do top band não é pra ser muito comum… o
+    ideal é que só fique uma por vez". A que chega substitui a que está na tela, com a semântica desta
+    FR (a que sai vai pro log, não lida se não tinha terminado de digitar, `+N in log` embaixo da faixa
+    única). O agrupamento do mesmo app (FR-017) vale antes do limite; uma com o campo de resposta aberto
+    não é substituída; a faixa crítica não muda (fica em cima). Com dados de teste, uma fixture com mais
+    de uma na pilha mostra só a mais nova em Top band. A troca de `Position` pra Top band com várias na
+    tela manda as mais velhas pro log na hora (FR-041).
 
 **Text log (US4)**
 
