@@ -18,7 +18,9 @@ import "../strings"
 //   - The overlay (namespace yorha-popup, no compositor animation): the pause menu's triangles turn the
 //     same paper in over the desktop before the lock when the menu asked (0.3 s, the keys held, FR-005),
 //     and out over the unlocked desktop after the panels left (0.23 s, FR-006). It stays whole between
-//     the triangles and the lock, so no frame of the desktop shows in between (B13).
+//     the triangles and the lock, so no frame of the desktop shows in between (B13). Every other lock (the
+//     cut) puts it up whole for a moment first, for the same reason: Hyprland draws the desktop between a
+//     lock's request and its surfaces' first frame (after a crash, too).
 //   - Under the "lock" fixture nothing locks: the same view shows in "yorha-lock-preview" layer windows.
 // The game's size by each screen's height (FR-063); the thin lines through Tokens.vline (Rule, FR-013).
 Scope {
@@ -31,11 +33,24 @@ Scope {
 
         WlSessionLockSurface {
             id: surface
+            // The screen, through a var (qmllint doesn't see `name` on QuickshellScreenInfo here).
+            readonly property var info: screen
             color: Tokens.color.darkYellow
-            LockView {
+            // After a crash (source restore) the compositor shows the desktop between the new lock's request and
+            // its surfaces' first frame (seen on 0.57: one frame, with the new shell's bar and wallpaper). The
+            // view is then made asynchronously, so the first frame is the paper's color alone and comes at once.
+            Loader {
                 anchors.fill: parent
-                screenName: String(surface.screen?.name ?? "")
-                takesKeys: true
+                focus: true
+                asynchronous: Lock.source === "restore"
+                onLoaded: (item as LockView).takeFocus()
+                sourceComponent: Component {
+                    LockView {
+                        focus: true
+                        screenName: String(surface.info?.name ?? "")
+                        takesKeys: true
+                    }
+                }
             }
         }
     }
@@ -92,8 +107,9 @@ Scope {
                 exclusionMode: ExclusionMode.Ignore
                 WlrLayershell.layer: WlrLayer.Overlay
                 WlrLayershell.namespace: "yorha-popup"
-                // Entering, the keys stop here: nothing reaches a program during the triangles (FR-005).
-                WlrLayershell.keyboardFocus: Lock.overlay === "in" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+                // Entering, the keys stop here: nothing reaches a program during the triangles (FR-005) nor while the
+                // paper waits for the lock (the cut). Leaving, the keys go back to the windows.
+                WlrLayershell.keyboardFocus: Lock.overlay === "in" || Lock.liveState === "requested" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
                 color: "transparent"
 
                 readonly property string mode: Lock.overlay
@@ -150,7 +166,7 @@ Scope {
     // What every surface draws: the paper, the header and the clock; on the card's screen, the cards and
     // the key bar. The panels rise in (350 ms, 100 ms apart) and leave in 120 ms (FR-005, FR-006); under a
     // fixture they are in place at once, and reduced motion only fades them (FR-013).
-    component LockView: Item {
+    component LockView: FocusScope {
         id: view
 
         property string screenName: ""
@@ -161,6 +177,10 @@ Scope {
 
         function u(v: real): int {
             return Tokens.px(v, view.s);
+        }
+        function takeFocus(): void {
+            if (takesKeys)
+                keys.forceActiveFocus();
         }
 
         Component.onCompleted: {

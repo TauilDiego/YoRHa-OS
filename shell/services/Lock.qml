@@ -252,9 +252,17 @@ Singleton {
             liveState = "entering";
             entryGuard.restart();
         } else {
-            overlay = "";
-            liveState = "locked";
+            // The cut: the overlay's paper goes up first, then the lock. Hyprland draws the desktop between a lock's
+            // request and its surfaces' first frame (seen after a crash, on 0.56 and 0.57, with an idle shell too);
+            // with the paper on top of the desktop that frame is paper as well.
+            overlay = "cover";
+            coverFirst.restart();
         }
+    }
+    Timer {
+        id: coverFirst
+        interval: 150
+        onTriggered: if (root.liveState === "requested") root.liveState = "locked"
     }
     // The overlay calls this when its triangles have covered the screen (Tokens.motion.openTris).
     function entryDone(): void {
@@ -283,7 +291,7 @@ Singleton {
     readonly property string markerDir: Product.runtimeDir
     readonly property string markerPath: markerDir + "/lock.state"
     function writeMarker(src: string): void {
-        const text = `locked=1\nsource=${src}\nrequestedAt=${Math.floor(Date.now() / 1000)}\nsleepCount=${Logind.sleepCount}\n`;
+        const text = `locked=1\nsource=${src}\nrequestedAt=${Math.floor(Date.now() / 1000)}\nsleepCount=${Logind.sleepCount}\nsession=${Logind.sessionId}\n`;
         markerWrite.command = ["sh", "-c", "mkdir -p \"$1\" && printf '%s' \"$2\" > \"$1/lock.state.tmp\" && mv -f \"$1/lock.state.tmp\" \"$1/lock.state\"",
                                "sh", markerDir, text];
         markerWrite.running = true;
@@ -310,7 +318,16 @@ Singleton {
         startDecided = true;
         startGuard.stop();
         markerFile.reload();
-        const marker = markerFile.loaded && /(^|\n)locked=1/.test(markerFile.text());
+        const text = markerFile.loaded ? markerFile.text() : "";
+        let marker = /(^|\n)locked=1/.test(text);
+        // The marker is this session's: the runtime folder outlives a session ended from a TTY while the user
+        // has another one open, and a new login must not start locked.
+        const sess = /(^|\n)session=([^\n]*)/.exec(text);
+        if (marker && sess && sess[2] !== "" && Logind.sessionId !== "" && sess[2] !== Logind.sessionId) {
+            console.info(`lock: a lock marker of session ${sess[2]}, not this one (${Logind.sessionId}): dropped`);
+            markerRemove.running = true;
+            marker = false;
+        }
         if (!marker) {
             // A LockedHint left on by a shell that died while unlocking is ours, and stale (no marker,
             // no locker): clear it, or every later lock would read as another locker's.
@@ -665,9 +682,13 @@ Singleton {
             return;
         if (liveState === "heldByOther")
             return;
-        if (liveState === "entering") {
+        if (liveState === "entering" || liveState === "requested") {
+            // Not locked yet: nothing to unlock but the overlay and the marker.
             entryGuard.stop();
-            liveState = "locked";
+            coverFirst.stop();
+            console.info("lock: logind asked to unlock before the lock: cancelled");
+            finishUnlock();
+            return;
         }
         if (liveState !== "locked")
             return;

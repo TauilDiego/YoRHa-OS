@@ -107,7 +107,7 @@ Row {
                 height: row.sq
                 color: row.color
                 transform: Scale {
-                    id: scale
+                    id: grow
                     origin.x: box.width / 2
                     origin.y: box.height / 2
                 }
@@ -117,14 +117,14 @@ Row {
             SequentialAnimation {
                 id: popIn
                 PauseAnimation { duration: cell.delay }
-                NumberAnimation { target: scale; properties: "xScale,yScale"; from: 0; to: 1.35; duration: 88; easing.type: Easing.OutQuad }
-                NumberAnimation { target: scale; properties: "xScale,yScale"; to: 1; duration: 72; easing.type: Easing.OutQuad }
+                NumberAnimation { target: grow; properties: "xScale,yScale"; from: 0; to: 1.35; duration: 88; easing.type: Easing.OutQuad }
+                NumberAnimation { target: grow; properties: "xScale,yScale"; to: 1; duration: 72; easing.type: Easing.OutQuad }
             }
             // Backspace: shrink and fold the slot in 90 ms, ease-in, then go
             SequentialAnimation {
                 id: shrink
                 ParallelAnimation {
-                    NumberAnimation { target: scale; properties: "xScale,yScale"; to: 0; duration: 90; easing.type: Easing.InQuad }
+                    NumberAnimation { target: grow; properties: "xScale,yScale"; to: 0; duration: 90; easing.type: Easing.InQuad }
                     NumberAnimation { target: cell; property: "fold"; to: 0; duration: 90; easing.type: Easing.InQuad }
                 }
                 ScriptAction { script: row.removeKey(cell.key) }
@@ -132,15 +132,15 @@ Row {
             // a clear: fold away vertically and fade in 140 ms
             ParallelAnimation {
                 id: fade
-                NumberAnimation { target: scale; property: "yScale"; to: 0; duration: 140; easing.type: Easing.InQuad }
+                NumberAnimation { target: grow; property: "yScale"; to: 0; duration: 140; easing.type: Easing.InQuad }
                 NumberAnimation { target: box; property: "opacity"; to: 0; duration: 140; easing.type: Easing.InQuad }
             }
 
             Component.onCompleted: {
                 if (Tokens.instant || !cell.pop)
                     return;
-                scale.xScale = 0;
-                scale.yScale = 0;
+                grow.xScale = 0;
+                grow.yScale = 0;
                 popIn.start();
             }
             onOutChanged: {
