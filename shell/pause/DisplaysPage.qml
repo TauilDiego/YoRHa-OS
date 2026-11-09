@@ -81,17 +81,27 @@ FocusScope {
         onTriggered: root.note = null
     }
     // A new message of the service (kept, reverted, drift, a refused mode, a screen that came…) shows on
-    // the plate too: the last one, when it changes (front C's list is computed, so by its text).
-    property string seenMessage: ""
+    // the plate too, when it first appears (front C's list is computed, so by its text). The service lists
+    // what stays true (drift, a substitute mode, the state file) before its events, so a new one of those
+    // must not lose to an older "Kept" (junção, US7.1): of the new ones, an error first, then a warning,
+    // then the last.
+    property var seenMessages: ({})
     Connections {
         target: Displays
         function onMessagesChanged(): void {
             const m = Displays.messages ?? [];
-            const last = m.length > 0 ? m[m.length - 1] : null;
-            const key = last ? `${last.kind}|${last.text}` : "";
-            if (last && key !== root.seenMessage)
-                root.say(last.kind === "error" ? "error" : last.kind, String(last.text ?? ""));
-            root.seenMessage = key;
+            const seen = {};
+            const fresh = [];
+            for (const x of m) {
+                const key = `${x.kind}|${x.text}`;
+                seen[key] = true;
+                if (!root.seenMessages[key])
+                    fresh.push(x);
+            }
+            const pick = fresh.find(x => x.kind === "error") ?? fresh.find(x => x.kind === "warn") ?? fresh[fresh.length - 1];
+            if (pick)
+                root.say(pick.kind === "error" ? "error" : pick.kind, String(pick.text ?? ""));
+            root.seenMessages = seen;
         }
     }
 
