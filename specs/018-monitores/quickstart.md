@@ -40,7 +40,7 @@ lab/check-018 [--only lado,tentativa,arquivo,conjuntos,aba,mapa,visual,telas,pri
 | `aba` | US1.2 a US1.6, US1.8, US2.1 a US2.3, US2.10, US2.12, US4.11, US5.4, SC-001 (fixtures) | Cada linha igual ao fixture ou apagada com motivo; VRR, Flip e "This menu wins" ausentes (busca); CONFIG; telas iguais |
 | `telas` | US1.1, US1.2, US1.5 a US1.7, US1.9, US5.10, SC-001 (sem fixture) | Cada linha igual ao `monitors all -j`; a headless entrando com a aba aberta |
 | `mapa` | US3.1 a US3.10 | Colagem sem buraco nem sobreposição (contas no `monitors all -j`), arrastar 1:1 (`lab/burst` + `lab/click`), M, S, espelho tracejado, Identify |
-| `principal` | US6.1 a US6.5 | `workspaces -j`, `clients -j`, `cursorpos` depois de um login |
+| `principal` | US6.1 a US6.5 (a US6.3 confere o limite documentado da FR-055: o ponteiro dentro da tela que sobrou) | `workspaces -j`, `clients -j`, `cursorpos` depois de um login |
 | `avisar` | US7.1 a US7.3, SC-007 | Com um `hl.on` que re-cola: a aba avisa, e em 30 s o produto não pediu nada além do Apply |
 | `display` | US8.1 a US8.4 | Display com 3 linhas; Arrange displays… abre a aba; `none` esconde as duas; check-003 passa |
 | `visual` | US9.1 a US9.6, SC-010 | `geometry` sem corte, 280 ms no `lab/burst`, Reduce motion parado, contraste 4,5:1 |

@@ -299,8 +299,9 @@ A pessoa diz qual é a tela principal, em cada conjunto: o workspace 1 fica nela
 1. **Given** duas telas, **When** Main screen muda e aplica, **Then** o workspace 1 vai pra ela com as janelas. **Evidência:**
    `workspaces -j`, `clients -j`.
 2. **Given** a principal salva, **When** a sessão recomeça, **Then** o ponteiro começa nela. **Evidência:** `cursorpos`.
-3. **Given** dois conjuntos, **When** um troca pelo outro, **Then** cada um usa a sua principal, e o ponteiro não pula.
-   **Evidência:** `workspaces -j`, `cursorpos` antes e depois.
+3. **Given** dois conjuntos, **When** um troca pelo outro, **Then** cada um usa a sua principal. O ponteiro não pula quando uma tela
+   entra. Quando uma tela sai, o ponteiro fica dentro da tela que sobrou, onde o Hyprland o puser (limite documentado, ver a FR-055),
+   e o shell não registra aviso. **Evidência:** `workspaces -j`, `cursorpos` antes e depois, `ui.log`.
 4. **Given** um arquivo que põe o workspace 1 numa tela, **When** o menu escolhe outra, **Then** o menu vale, depois de cada
    reload; **When** a linha do arquivo muda, **Then** vale o arquivo, e o menu esquece a principal. **Evidência:** `workspaces -j`,
    arquivo de estado.
@@ -525,7 +526,12 @@ A aba é a que o dono aprovou no protótipo.
 - **FR-053**: Main screen MUST guardar, por conjunto, onde fica o workspace 1 e onde o ponteiro começa. Só uma tela é a principal, e ela não pode ser espelho nem
   estar desligada: se for, a marca passa pra primeira ligada. Sem nada salvo, a linha mostra onde o workspace 1 está, e o produto não aplica nada.
 - **FR-054**: Ao aplicar e ao restaurar, o workspace 1 MUST ir pra tela principal, com as janelas dele.
-- **FR-055**: O ponteiro MUST começar na principal só no início da sessão (no Hyprland, `cursor.default_monitor`). Ele não pula quando uma tela entra ou sai.
+- **FR-055**: O ponteiro MUST começar na principal só no início da sessão (no Hyprland, `cursor.default_monitor`). Ele não pula quando uma tela entra.
+  **Limite documentado (decisão do dono, 09.11, opção A):** quando uma tela sai, o próprio Hyprland leva o ponteiro pro centro da tela
+  que sobrou, antes de o shell saber que ela saiu. O produto não acompanha o ponteiro o tempo todo pra desfazer isso (seria um custo
+  constante). A sondagem da junção mostra o mesmo sem o produto (o `hyprland.lua` do lab, sem o include), no 0.56 e no 0.57
+  (`central/displays-018/juncao/ponteiro/notas.txt`: 400,300 → 960,540 já na primeira amostra). O que vale: o ponteiro fica dentro da
+  tela que sobrou, e o shell não registra aviso.
 - **FR-056**: Se o arquivo também define o workspace 1 ou o ponteiro, vale a regra das FR-032 a FR-036, com a base no que o arquivo pede pra eles. Editou: vale o arquivo
   e o menu esquece a principal.
 - **FR-057**: A tampa MUST NOT entrar nesta spec. Vai pra Power › Lid closed, na etapa 3 (FR-043).
