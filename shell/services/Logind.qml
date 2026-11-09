@@ -92,7 +92,11 @@ Singleton {
             letGo = true;
             delay.running = false;
             if (sleeping) {
+                // The lock's confirmation reaches here first (sessionSafe follows Lock.confirmed, before
+                // lockConfirmed is emitted): logged with the same instant, then the release.
                 const now = Date.now();
+                if (sessionSafe && Lock.state !== "heldByOther")
+                    console.info(`logind: lock confirmed at ${now}, ${now - sleepAt} ms after PrepareForSleep`);
                 console.info(`logind: sleep delay released at ${now}, ${now - sleepAt} ms after PrepareForSleep (${sessionSafe ? (Lock.state === "heldByOther" ? "another locker holds the session" : "lock confirmed") : "not locked"})`);
             }
         }
@@ -159,10 +163,6 @@ Singleton {
     Connections {
         target: Lock
         function onLockConfirmed(): void {
-            if (root.sleeping) {
-                const now = Date.now();
-                console.info(`logind: lock confirmed at ${now}, ${now - root.sleepAt} ms after PrepareForSleep`);
-            }
             root.syncHold();
         }
     }
