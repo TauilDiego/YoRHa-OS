@@ -179,19 +179,30 @@ Singleton {
         readonly property string noBrightnessctl: "brightnessctl is not installed, so this can't change here."
         readonly property string noBattery: "No battery on this machine."
         readonly property string noUpower: "UPower is not installed."
+        readonly property string noPowerProfiles: "power-profiles-daemon is not installed."
         // a write the system refused: the row goes back to the real value and the card says so (FR-002)
         readonly property string writeFailed: "That didn't work. This is the value in use."
         readonly property string soundWriteFailed: "The sound system didn't accept that. This is the value in use."
         readonly property string brightnessWriteFailed: "brightnessctl couldn't change the backlight. This is the value in use."
         readonly property string compositorWriteFailed: "The compositor didn't accept that. This is the value in use."
+        readonly property string profileWriteFailed: "power-profiles-daemon didn't accept that. This is the profile in use."
         // state notes
         readonly property string micMuted: "The microphone is muted."
         readonly property string custom: "Custom"                      // a Caps Lock rule of the person's
         readonly property string charging: "charging"                  // "87% · charging"
+        // Power › Profile: why performance is held back now (power-profiles-daemon's degradation reason)
+        readonly property string profileLap: "Performance is limited while the laptop is on a lap."
+        readonly property string profileHot: "Performance is limited while the machine is too hot."
         readonly property string scaleUnit: "%1%"                      // Interface scale: "110%"
         readonly property string pxUnit: "%1 px"                       // Top bar height: "68 px"
         readonly property string msUnit: "%1 ms"                       // Repeat delay: "300 ms"
         readonly property string empty: "—"                            // a list with nothing in it
+        // Power › Profile's values, by power-profiles-daemon's id
+        readonly property var profileNames: ({
+            "power-saver": "Power saver",
+            balanced: "Balanced",
+            performance: "Performance"
+        })
         // Caps Lock's values
         readonly property string capsLock: "Caps Lock"
         readonly property string capsEscape: "Escape"

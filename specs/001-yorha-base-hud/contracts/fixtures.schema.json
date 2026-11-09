@@ -266,6 +266,42 @@
         }
       ]
     },
+    "powerProfile": {
+      "oneOf": [
+        {
+          "type": "null",
+          "description": "Spec 019, onda 3: sem o power-profiles-daemon"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "profile"
+          ],
+          "properties": {
+            "profile": {
+              "enum": [
+                "power-saver",
+                "balanced",
+                "performance"
+              ]
+            },
+            "performance": {
+              "type": "boolean",
+              "description": "false = a máquina não tem o perfil performance (padrão true)"
+            },
+            "degraded": {
+              "enum": [
+                "",
+                "lap-detected",
+                "high-operating-temperature"
+              ],
+              "description": "o motivo do ppd pra segurar o performance; \"\" = nenhum"
+            }
+          }
+        }
+      ]
+    },
     "monitors": {
       "type": "array",
       "description": "Spec 019: as telas, no lugar do compositor. Spec 018 (FR-062, data-model.md): os campos de `hyprctl monitors all -j` que a aba DISPLAYS usa; com este domínio, monitorSet é verdadeiro e nada é aplicado",

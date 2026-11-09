@@ -631,6 +631,7 @@ Singleton {
         "settings.sound.output", "settings.sound.volume", "settings.sound.mute", "settings.sound.mic",
         "settings.display.resolution", "settings.display.refresh", "settings.display.scale", "settings.display.brightness",
         "settings.keyboard.caps", "settings.keyboard.delay", "settings.keyboard.rate",
+        "settings.power.profile",
         "settings.appearance.ui-scale", "settings.appearance.bar-height"
     ]
     function forgetRetired(): void {

@@ -53,7 +53,7 @@ contam como reais por ela (FR-012, SC-008); em SYSTEM › Display ficam Brightne
 | Keyboard › Repeat rate | 1C | Muda a velocidade da repetição | `input:repeat_rate`; salvo na pasta de estado | Igual a Caps Lock |
 | Keyboard › Shortcuts | 1C | Abre a lista dos atalhos do produto, só leitura | Os binds do `yorha-shell.lua`, com o `YORHA_MOD` em uso | Compositor sem suporte: a linha some. Hyprland que não diz o modificador: a lista usa SUPER e avisa |
 | Power › Battery | 1B | Mostra a carga real, só leitura | `Battery.qml` (UPower) | Sem bateria: apagada, "No battery on this machine." Sem UPower: apagada, "UPower is not installed." |
-| Power › Profile | 3 | Troca o perfil de energia | power-profiles-daemon | A definir na conversa |
+| Power › Profile | 3 | Troca o perfil de energia; lista só os perfis que a máquina tem e segue a troca feita fora do shell | power-profiles-daemon, opcional em `system/deps` (o instalador pergunta antes); o ppd guarda o perfil, o shell não salva nada | Decidido pelo dono em 06.11 (opção A). Sem o serviço: apagada, "power-profiles-daemon is not installed." Desempenho limitado pelo ppd (colo, calor): a nota do card diz por quê. Escrita recusada: volta ao real e a nota diz |
 | Power › Screen off after | 3 | Desliga a tela depois do tempo parado | IdleMonitor (embutido) | A definir na conversa |
 | Power › Suspend after | 3 | Suspende depois do tempo parado | IdleMonitor e logind; liga com a tela de bloqueio (D-03, 017) | A definir na conversa |
 | Power › Lid closed | 3 | Age ao fechar a tampa | Inibidor do logind e bind `switch:` do Hyprland | Sem tampa: a definir na conversa |
@@ -524,7 +524,7 @@ na 018 (D6 de lá):** vale o arquivo, como na D2; "This menu wins" não existe.
 
 | Opções | Depende de | Tamanho |
 |---|---|---|
-| Power › Profile | power-profiles-daemon | S |
+| Power › Profile | power-profiles-daemon, opcional (decisão do dono de 06.11, opção A; feito, T054) | S |
 | Power › Screen off after, Suspend after | IdleMonitor (embutido) e logind; suspender sem trancar liga com a tela de bloqueio (D-03, 017) | S–M |
 | Display › Night light | hyprsunset, que ninguém tem instalado | M |
 | Power › Lid closed | Inibidor do logind e bind `switch:` do Hyprland; só notebook | M |
