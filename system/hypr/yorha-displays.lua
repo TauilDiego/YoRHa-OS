@@ -1372,11 +1372,14 @@ function Y.keep()
 end
 -- Where the pointer and the focus were when a screen came or went: Hyprland itself takes workspace 1
 -- (and the pointer) to a screen that comes back, by the rule this side set; the restore puts them back.
+-- The first event of a burst wins (a screen leaving can raise more than one); one older than 5 s is from another
+-- change whose restore didn't take it (junção: a reload's or the login's kept the pointer of minutes before, and
+-- the next screen that left put the pointer back there, US6.3).
 local function remember_pointer()
-  if Y.hp_pointer then return end
+  if Y.hp_pointer and now_ms() - (Y.hp_pointer.at or 0) < 5000 then return end
   local okp, pos = pcall(hl.get_cursor_pos)
   local oka, act = pcall(function() local m = hl.get_active_monitor(); return m and m.name end)
-  if okp and pos then Y.hp_pointer = { x = pos.x, y = pos.y, monitor = oka and act or nil } end
+  Y.hp_pointer = okp and pos and { x = pos.x, y = pos.y, monitor = oka and act or nil, at = now_ms() } or nil
 end
 hl.on("monitor.added", remember_pointer)
 hl.on("monitor.removed", remember_pointer)
@@ -1385,12 +1388,12 @@ function Y.restore(why)
   -- at login and on reload the main waits for the helper's facts (its base is compared first). A
   -- screen that comes in the first seconds of the session is still the login (a cable's link, the
   -- lab's headless): the pointer goes to the main then too, never later (FR-055).
+  local hp = Y.hp_pointer
+  Y.hp_pointer = nil            -- every restore takes it, so none outlives its change
   if why ~= "start" and why ~= "reload" then
     local port = saved_main_port()
     local early = Y.started_at and now_ms() - Y.started_at < 10000
     if port then Y.apply_main(port, early and "start" or why) end
-    local hp = Y.hp_pointer
-    Y.hp_pointer = nil
     local still = hp and hp.monitor and select(2, pcall(hl.get_monitor, hp.monitor))
     if hp and not early and still then
       local okp, pos = pcall(hl.get_cursor_pos)
