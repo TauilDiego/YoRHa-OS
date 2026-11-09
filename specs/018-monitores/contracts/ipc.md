@@ -30,10 +30,11 @@ Soma-se a `specs/007-menu-de-pausa/contracts/ipc.md` e a `specs/019-sistema-real
 
 | Comando | Faz |
 |---|---|
-| `yorha ipc displays open` | Abre o menu de pausa em DISPLAYS (o mesmo que `pause open displays`) |
+| `yorha ipc displays open` | Abre o menu de pausa em DISPLAYS (o mesmo que `pause tab displays`: o IPC do Quickshell não tem argumento opcional, então `pause open` continua sem argumento) |
 | `yorha ipc displays set <id> <campo> <valor>` | Muda o rascunho como uma tecla faria (os testes de colagem) |
 | `yorha ipc displays apply` / `keep` / `revert` / `discard` | O que Apply, Keep, Revert e Z fazem |
 | `yorha ipc displays identify` | O I |
+| `yorha ipc displays forget` | A linha Forget this arrangement (uma `try` com as regras da pessoa) |
 
 Cada um responde `ok` ou `error: …`, como o `pause` já faz.
 
@@ -41,6 +42,6 @@ Cada um responde `ok` ou `error: …`, como o `pause` já faz.
 
 | Comando | Faz |
 |---|---|
-| `yorha displays sync` | O ajudante do lado de lá (`contracts/lado-do-compositor.md`) |
+| `yorha displays sync [<token>]` | O ajudante do lado de lá (`contracts/lado-do-compositor.md`) |
 | `yorha displays forget` | Renomeia o estado pra `.bak` (FR-028) |
-| `yorha displays dump` | `hyprctl repl 'return YORHA_DISPLAYS.status()'`, convertido, pros testes com o shell parado |
+| `yorha displays dump` | `hyprctl repl 'return YORHA_DISPLAYS.status()'`: o JSON como vem, pros testes com o shell parado (`… \| jq`). Sem o lado de lá, sai com 1 e diz por quê |

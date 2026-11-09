@@ -8,8 +8,13 @@ Tudo que a aba pede ao compositor passa por aqui (019 FR-044); o único arquivo 
 
 | Capacidade | Hyprland | `none` | Usada por |
 |---|---|---|---|
-| `monitorSet` | sim, **se** o lado de lá responder (`YORHA_DISPLAYS.version` igual à do shell) | não | A aba DISPLAYS, o atalho Arrange displays… (`requires: monitorSet`) |
-| `monitorInfo` | fica (019) | não | nada no catálogo depois da FR-058; o plano tira se ninguém mais usar |
+| `monitorSet` | **sim** (o backend tem um lado de lá) | não | A aba DISPLAYS, o atalho Arrange displays… (`requires: monitorSet`) |
+| `monitorInfo` | fica até a junção (T039, Q4) | não | nada no catálogo depois da FR-058; sai na junção com a busca como evidência |
+
+**`monitorSet` é do backend, não do include.** Se dependesse de o lado de lá responder, a FR-027 (sem o include, a aba
+aparece com Apply apagado e o motivo) e a FR-061 (com `none`, a aba some) não valeriam juntas. Então: `monitorSet`
+diz se o backend sabe fazer (Hyprland sim, `NullBackend` não; esconde a aba e o atalho), e `displays.available` diz
+se o lado de lá respondeu na versão certa (`reason` diz por que não; apaga Apply). Decisão da frente 0, 09.11.
 
 Com o domínio de fixture `monitors` ou `displays`, `supports("monitorSet")` é verdadeiro e nada é aplicado (FR-062).
 No `NullBackend`, falso: a aba e o atalho somem (019 FR-045), e o `pause dump` lista `displays` em `hiddenTabs`.
@@ -33,11 +38,18 @@ terminar, porque `repl` zera o `configerrors` (a mesma regra do `setConfigValues
 
 ## `HyprlandBackend.qml`
 
-- `status()` por `hyprctl repl 'return YORHA_DISPLAYS.status()'`, convertido de Lua serializado pra objeto por um
-  leitor pequeno (só `{}`, `[k] = v`, strings `%q`, números, booleanos; é o formato do `ser` do lado de lá). Falha, ou
-  `nil`: `displays.available = false` com `reason`.
-- `displaysTry`: `hyprctl repl 'return YORHA_DISPLAYS.try({ ["eDP-1"] = { scale = 1.25, … } }, 15000)'`. Os nomes e
-  valores entram no literal validados (`^[A-Za-z0-9_.:-]+$`, `Number()`, `WxH@Hz`).
+- `status()` por `hyprctl repl 'return YORHA_DISPLAYS and YORHA_DISPLAYS.status and YORHA_DISPLAYS.status() or "null"'`,
+  que devolve **JSON** (`JSON.parse`; o plano previa Lua serializado e um leitor próprio, que não existe). `"null"`:
+  `available = false`, "include ausente"; `version` diferente: "outra versão". As telas vêm de `hyprctl monitors all -j`
+  (lido junto, não zera o `configerrors`), com `id`, `saved`, `fileRule` e `substitute` do `status()` por nome; os
+  `fields` de `fileRule` só com os campos do menu (nada de `vrr` no shell, FR-011).
+- Nenhum `repl` durante uma leitura de config que compara, nem até 1,5 s depois de um `configreloaded` (o ajudante e a
+  019 leem o `configerrors` nessa janela).
+- `displaysTry(arrangement, ms)`: `arrangement = { screens: { "<porta>": { mode: "WxH@Hz", scale, position: "XxY",
+  transform, disabled, mirror } }, main: "<porta>" }`, e vai como `hyprctl repl 'return YORHA_DISPLAYS.try({ screens =
+  { ["eDP-1"] = { scale = 1.25 } }, main = "eDP-1" }, 15000)'`. Os nomes e valores entram no literal validados
+  (`^[A-Za-z0-9_.:-]+$`, `Number()`, `WxH@Hz`); um inválido não manda nada e responde `displaysDone("try", false, …)`.
+  Um pedido por vez; os outros esperam na fila.
 - Eventos: `monitoradded`/`monitorremoved` do socket2 (já tratados) pedem `refreshDisplays()` 1,2 s depois (depois da
   restauração do lado de lá); `configreloaded` também.
 - Com `YORHA_COMPOSITOR=none`, nada disso existe.

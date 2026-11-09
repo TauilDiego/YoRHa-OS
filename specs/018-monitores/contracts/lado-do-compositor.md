@@ -22,16 +22,19 @@ estado de monitores dele, na pasta de estado do produto, e nunca a config da pes
 
 | Membro | Para | Garantia |
 |---|---|---|
-| `version` | O shell confere a versão do lado de lá (FR-027) | Igual à do pacote; diferente, Apply fica apagado |
+| `version` | O shell confere a versão do lado de lá (FR-027) | A versão **do contrato** (`"1"`), não a do pacote: sobe quando esta API ou a forma do `status()` muda. Diferente da do shell, Apply fica apagado |
 | `rules`, `ws_rules`, `late_rules` | A base (FR-033) | Só as chamadas feitas durante a leitura entram em `rules`; as de `hl.on` da pessoa ficam em `late_rules` e não contam (S1) |
 | `state`, `state_error` | O arquivo de estado lido | Ilegível: `.bak`, `state = nil`, `state_error` diz |
 | `set_key()`, `monitors()` | O conjunto | `monitors()` é o que o Lua vê; o conjunto confirmado vem do ajudante |
-| `try(arrangement, ms)` | Apply (FR-018) | Relógio **antes** da primeira regra; snapshot do estado de antes; recusa `all off` (FR-049). Responde `"ok N"` |
-| `keep()` | Keep (FR-021) | Cancela o relógio **primeiro**; grava (atômico, `.bak`); `"ok"` ou `"error: …"`. Depois da volta: `"error: no trial (reverted or none)"` |
+| `try(arrangement, ms)` | Apply (FR-018) | `arrangement = { screens = { ["<porta>"] = { mode, scale, position, transform, disabled, mirror } }, main = "<porta>" }` (um `{ ["<porta>"] = {…} }` sem `screens` também vale). Os campos são validados (`Y.clean`); porta desconhecida, campo desconhecido ou `all off` (FR-049) recusam sem mudar nada. Relógio **antes** da primeira regra; snapshot do estado de antes. Responde `"ok N"` (N regras emitidas) ou `"error: …"`. `ms` de 1 a 60 s |
+| `keep()` | Keep (FR-021) | Cancela o relógio **primeiro**; grava só no conjunto da tentativa (FR-045) os campos que a `try` levou, por cima do que já estava salvo pra tela (um campo ausente é "o menu não mexeu"); atômico, `.bak`; `"ok"` ou `"error: not saved: …"` (o arranjo fica na sessão). Depois da volta: `"error: no trial (reverted or none)"` |
 | `revert(why)` | Revert, Esc, o timer (FR-022) | Emite o snapshot; `"ok"` |
 | `forget_set()` | Forget this arrangement (FR-029) | Uma `try` com as regras da pessoa; o `keep` dela apaga `sets[conjunto]` |
-| `status()` | O adaptador | Um texto Lua serializado (`ser`) com o `DisplaysStatus` de `data-model.md` |
-| `sync(text)` | O ajudante entrega os fatos | Chamado **pelo próprio Lua**, lendo `displays-sync.lua`; nunca por `eval` |
+| `status()` | O adaptador, `yorha displays dump` | **Um texto JSON** (uma linha) com o `DisplaysStatus` de `data-model.md`, mais `stateError`, `sync`, `base`, `lateRules`, `lastRestore`, `lastRevert`, `lastTrialEnd`, `emitError`, `loadPhase`, `session`. JSON, e não Lua serializado como o plano dizia: o shell lê com `JSON.parse` e os testes com `jq`, sem um leitor próprio. O `ser` (Lua) fica só pro arquivo de estado |
+| `sync(text, token)` | O ajudante entrega os fatos | Chamado **pelo próprio Lua**, lendo `displays-sync.lua`; nunca por `eval`. `request_sync(why)` pede o ajudante com um token novo e espera o arquivo **com aquele token** (100 ms, até 2 s) |
+| `known()`, `set_key()` | O conjunto inteiro | `hl.get_monitors()` + os fatos do ajudante + o que o próprio lado de lá apagou ou espelhou (`hidden`); uma tela que os fatos dão como ligada e o Lua não vê saiu |
+| `person_rule_for(m)`, `rule_for(m, campos)` | A regra da pessoa e a emitida | Ver "Regras de emissão" |
+| `real_monitor`, `restore(why)`, `revert(why)` | Testes e o próprio lado de lá | `revert` sem tentativa: `"error: no trial (reverted or none)"` |
 
 Chamadas do shell: `hyprctl repl 'return YORHA_DISPLAYS.<fn>(…)'` (o `repl` imprime o valor; o `eval` imprime só `ok`:
 S4, rodada 1). Argumentos entram como literal Lua montado pelo backend, com nomes validados por `^[A-Za-z0-9_.:-]+$` e
@@ -46,8 +49,13 @@ números pelo `Number()`, como o `setConfigValues` da 019 já faz.
   do conjunto com valor salvo, encaminha a regra **fundida** (campos dela + os salvos por cima). Depois da reserva, e no
   `config.reloaded`, emite por **nome da porta** as telas salvas que nenhuma regra alcançou. Um reload sem edição não
   muda o estado de nenhuma tela (S3-E, F, G: 0 transições).
-- A regra emitida leva junto os campos da regra da pessoa que o menu não mexe (`vrr`, `bitdepth`, `cm`, `sdr*`, `icc`,
-  `reserved*`, `supports_*`, `*_luminance`, e o flip do `transform`): `rule_for(m, saved)` (FR-038, S1d).
+- A regra emitida por nome leva junto **todos** os campos da regra da pessoa que vale pra tela, com os salvos por cima:
+  `rule_for(m, saved)` (FR-038, S1d). **Correção do protótipo:** o spike levava só a lista da FR-038 (`vrr`, `bitdepth`,
+  `cm`, `sdr*`, `icc`, `reserved*`, …); como a última regra vale inteira, um campo do menu que não foi salvo (o `mode` da
+  pessoa, com só a escala salva) caía no padrão. A regra da pessoa é a que o Hyprland escolhe: a última específica que
+  casa (porta ou `desc:` por prefixo), fundida com as anteriores do mesmo seletor; sem ela, a reserva `""`.
+- Duas telas que a mesma regra `desc:` pega (telas iguais, FR-044): a regra da pessoa vai como está, e cada uma ganha a
+  sua regra por nome logo depois (aí a fusão não dá).
 - `mirror = "<nome>"` espelha; `mirror = "none"` desfaz (S5). `disabled = true` apaga; a tela some de `hl.get_monitors`
   e dispara `monitor.removed` (S5): o lado de lá marca as telas que ele mesmo apagou e não trata esse evento como saída.
 
@@ -64,15 +72,20 @@ números pelo `Number()`, como o `setConfigValues` da 019 já faz.
 
 ## O ajudante: `yorha displays sync`
 
-Um subcomando do `bin/yorha` (sem shell, sem compositor em Lua), pedido por `hl.exec_cmd` no `config.reloaded`, no
-`hyprland.start` e depois do 1 s sem evento de tela. Ele lê, **nesta ordem**, `hyprctl configerrors -j`,
+Um subcomando do `bin/yorha` (`lib/yorha/displays.sh`, sem shell, sem compositor em Lua), `yorha displays sync
+[<token>]`, pedido por `hl.exec_cmd` no `config.reloaded`, no `hyprland.start` e depois do 1 s sem evento de tela. O
+token (letras, dígitos, `-`, `_`) volta no arquivo, e o Lua só aceita o arquivo com o token que pediu. Ele lê, **nesta ordem**, `hyprctl configerrors -j`,
 `hyprctl monitors all -j`, `hyprctl workspacerules -j` e `hyprctl getoption -j cursor:default_monitor`, e escreve
 `$XDG_RUNTIME_DIR/yorha-shell/displays-sync.lua` (atômico):
 
 ```lua
-return { t = <epoch>, errors = { … }, monitors = { { name, id, description, make, model, serial, disabled, mirrorOf, … } },
-         workspace_rules = { … }, cursor_default_monitor = "…" }
+return { session = "<HYPRLAND_INSTANCE_SIGNATURE>", token = "<token>", t = <epoch>, errors = { … },
+         monitors = { { name, id, description, make, model, serial, disabled, mirrorOf, availableModes, … } },
+         workspace_rules = { … }, cursor_default_monitor = { option, str, set } }
 ```
+
+É o JSON das quatro respostas do `hyprctl` passado pra construtor de tabela Lua por um `awk` (sem `jq`, que não está
+em `system/deps`, FR-070); o Lua carrega com `load(…, "t", {})`. Um arquivo de outra sessão é ignorado.
 
 O Lua lê o arquivo num `hl.timer` (a cada 100 ms, até 2 s) e chama `sync`. **Nunca** o ajudante usa `hyprctl eval`:
 `eval`, `repl` e `dispatch` zeram o `configerrors` que o `FileWins` do shell lê logo depois do `configreloaded` (019). O
