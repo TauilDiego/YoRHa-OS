@@ -21,7 +21,7 @@ Soma-se a `specs/019-sistema-real/contracts/compositor-adapter.md` e a `specs/01
 | `lidState` | `{ closed, offByLid, personBind }` do `YORHA_DISPLAYS.status().lid` (018), ou `null` |
 
 O `WlSessionLock` em si não passa por `hyprctl`: é Wayland, e qualquer compositor com `ext-session-lock-v1` o atende; a
-capacidade `sessionLock` diz se o backend garante o que a 017 precisa (a opção de restaurar e o comando de destravar).
+capacidade `sessionLock` diz se o backend garante o que a 017 precisa (a opção de restaurar, lida em `lockRestore`).
 
 ## `NullBackend`
 

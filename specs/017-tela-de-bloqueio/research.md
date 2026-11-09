@@ -18,7 +18,7 @@ janela com `IdleInhibitor`), `lab/017/b4-matriz.guest` (dois bloqueadores) e `la
 |---|---|---|---|
 | B1 | O bloqueio cobre e confirma? E sem tela? | `secure` 26 ms depois do pedido; a superfície nasce em cada tela, inclusive numa tela criada com a sessão trancada e na embutida religada pela tampa. Sem nenhuma tela ligada, o Hyprland cria a `FALLBACK` e o bloqueio continua `secure` | **Dá** |
 | B2 | O shell reiniciado tranca de novo? | `misc:allow_session_lock_restore` vem **falso**. Falso: o Hyprland mostra a tela "the lockscreen app died" (nenhum quadro do desktop), e um shell novo que pede o bloqueio **leva um erro fatal do protocolo** (`invalid object 46`) e morre: laço de 4 subidas em 10 s. Verdadeiro: a tela de bloqueio volta 2,1 s depois do `kill -9` (o supervisor do lab espera 2 s; o do produto, 1 s); rajada a cada 250 ms: papel, tela morta, papel, nunca o desktop | **Dá, só com a opção ligada.** Muda a FR-019/FR-020 (ver Contradições) |
-| B2b | O caminho do TTY | `loginctl unlock-session` não faz nada com o cliente morto (o Hyprland não ouve o logind). `hyprctl --instance 0 eval 'hl.clear_crashed_lockscreen()'` destrava (é o que a própria tela do Hyprland manda) | **Muda a FR-021:** `yorha unlock` |
+| B2b | O caminho do TTY | `loginctl unlock-session` não faz nada com o cliente morto (o Hyprland não ouve o logind). A tela de queda do próprio Hyprland mostra um comando de escape dele, que destrava sem senha; é do Hyprland, não do produto | **Muda a FR-021:** o produto não tem comando que destrave sem a senha (Q2, rejeitada pelo dono); o caminho do TTY é `yorha shell restart` e a senha, ou encerrar a sessão |
 | B3 | O shell ouve o logind sem programa novo? | `gdbus monitor --system --dest org.freedesktop.login1` (glib2, já no sistema) entrega `Session.Lock`, `Session.Unlock`, `PrepareForSleep(true/false)`, `LidClosed` e `LockedHint`. O Hyprland **não** mexe no `LockedHint`; o usuário pode (`busctl call … Session SetLockedHint b true`, rc 0). `loginctl unlock-session` não zera o `LockedHint` sozinho | **Dá**; o shell mantém o `LockedHint` (FR-003) |
 | B3b | Saber, ao subir, que a máquina dormiu sem ele | `/sys/power/suspend_stats/success` é legível por todos e subiu de 0 pra 1 na suspensão da VM | **Dá:** a marca guarda o número |
 | B4 | O segundo bloqueador é recusado? | O hyprlock 0.9.7 aborta na VM (`compileShader() failed`, virtio-gpu), então o outro bloqueador foi uma segunda instância do Quickshell. Opção falsa: **o segundo, seja qual for, morre** com erro fatal do protocolo. Opção verdadeira: os dois ficam vivos e os dois se dão por trancados (`secure`); nenhum recebe recusa (`finished`). Não há função no Lua pra perguntar se a sessão está trancada | **Não há recusa.** Muda a FR-055 |
@@ -46,15 +46,20 @@ janela com `IdleInhibitor`), `lab/017/b4-matriz.guest` (dois bloqueadores) e `la
 - **Alternativas:** deixar a opção falsa e só o TTY (a queda viraria sempre um TTY); um processo de bloqueio separado do shell
   (programa novo, contra a FR-001 e a FR-067).
 - **O custo:** com a opção ligada, um segundo bloqueador toma o lugar do primeiro sem aviso do compositor (B4). O produto
-  confere antes de trancar (R6). Vai pro dono como Q1.
+  confere antes de trancar (R6). Q1: aceita pelo dono em 09.11.
 
-### R2. O caminho do TTY: `yorha unlock`
-- **Decisão:** um subcomando novo, `yorha unlock`, que roda `hyprctl --instance 0 eval 'hl.clear_crashed_lockscreen()'`,
-  chama `SetLockedHint false` e apaga a marca do bloqueio. Com o shell no ar, `loginctl unlock-session` continua destravando
-  (o shell ouve o `Unlock`). O README passa o passo a passo: Ctrl+Alt+F3, logar, `yorha shell restart` pra ter a tela de
-  volta, ou `yorha unlock` pra destravar sem ela.
-- **Por quê:** B2b. `loginctl unlock-session` sozinho não faz nada com o cliente morto.
-- **Alternativa:** só documentar o comando do Hyprland (longo, e muda por compositor). Q2.
+### R2. O caminho do TTY: sem comando que destrave
+- **Decisão (Q2, 09.11):** o produto não tem comando que destrave a sessão sem a senha. O dono rejeitou o `yorha unlock`
+  proposto ("talvez abra uma brecha... melhor não fazer"). Com o shell no ar, `loginctl unlock-session` continua destravando
+  (o shell ouve o `Unlock`). O README passa o caminho do TTY: (1) com a opção de restaurar ligada, o shell volta sozinho e a
+  tela de bloqueio aparece de novo em uns 2 s; (2) se não, Ctrl+Alt+F2, logar, `yorha shell restart`, voltar pro terminal
+  gráfico e digitar a senha na tela de bloqueio; (3) se o shell ainda não voltar, `loginctl terminate-session <id>` pelo TTY
+  (as janelas abertas se perdem). Nunca destravar sem a senha.
+- **O fato da sondagem:** B2b. `loginctl unlock-session` não faz nada com o cliente morto. A tela de queda do Hyprland mostra o
+  comando de escape do próprio Hyprland (`hl.clear_crashed_lockscreen()`); ele existe e é do Hyprland. O produto não o
+  embrulha, não o anuncia no README nem nas notas.
+- **Alternativa recusada:** `yorha unlock` (um comando do produto que roda o escape do Hyprland, zera o `LockedHint` e apaga a
+  marca). Recusado pelo dono.
 
 ### R3. Logind: `gdbus monitor`, `busctl` e `systemd-inhibit`
 - **Decisão:** `Logind.qml` roda um `gdbus monitor --system --dest org.freedesktop.login1` (um `Process` com `SplitParser`), e
@@ -79,7 +84,8 @@ janela com `IdleInhibitor`), `lab/017/b4-matriz.guest` (dois bloqueadores) e `la
   Os inibidores `idle` em modo `block` da lista do logind (o `Session.qml` já lê `ListInhibitors`) seguram as quatro coisas.
 - **Por quê:** B6.
 - **Limite:** os pedidos por `org.freedesktop.ScreenSaver` (navegadores sem o pedido do Wayland) não são vistos na 0.1.0; as
-  notas da release dizem (Q3). Atender esse nome é trabalho de outra spec.
+  notas da release dizem, e o vídeo no navegador vai pra lista do dono (Q3, aceita em 09.11). Atender esse nome é trabalho de
+  outra spec.
 
 ### R6. Outro bloqueador: o produto confere antes, porque o Hyprland não recusa
 - **Decisão:** antes de trancar, o shell confere (a) o próprio estado, (b) um bloqueador conhecido vivo (`pgrep -x hyprlock
@@ -101,7 +107,8 @@ janela com `IdleInhibitor`), `lab/017/b4-matriz.guest` (dois bloqueadores) e `la
   sem gravar no estado e sem contar como mudança de conjunto, e os workspaces vão pra outra tela. Abrir: `disabled = false`
   (B9: o seletor funde) e a restauração do conjunto, que devolve os workspaces. Sem outra tela: nada; o logind suspende.
 - **Por quê:** B8, B9; a garantia sem shell (FR-042) só cabe no compositor, e o arquivo de telas é da 018.
-- **Dependência:** a frente C só começa com a 018 na `main`. A API nova entra no contrato da 018 por emenda (Q4).
+- **Dependência:** a frente C só começa com a 018 na `main`. A API nova entra no contrato da 018 por emenda (Q4, aceita em
+  09.11).
 
 ### R9. Dormir de verdade
 - **Decisão:** o card de Lid closed lê `/sys/power/mem_sleep` e oferece, com `[s2idle] deep`, o comando

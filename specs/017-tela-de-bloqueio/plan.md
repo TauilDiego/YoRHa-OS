@@ -5,8 +5,8 @@
 **Input**: `specs/017-tela-de-bloqueio/spec.md` (rascunho 2, com as decisões do dono de 09.11) e as sondagens de 09.11
 ([research.md](research.md)).
 
-**Status**: esperando o OK do dono (princípio V), com as perguntas Q1 a Q4 abaixo. A branch já tem a `main` de 969e1c4
-(merge sem conflito, e1d684a).
+**Status**: o dono respondeu Q1 a Q4 em 09.11 (abaixo, e D14 na spec): Q1, Q3 e Q4 aceitas; Q2 (`yorha unlock`) rejeitada. A
+branch tem a `main` de 08da116 (Power › Profile de verdade; merge b9bcef0).
 
 ## Summary
 
@@ -20,8 +20,8 @@ O que as sondagens mudaram no desenho (detalhes em research.md):
 - **A queda (B2):** no Hyprland 0.57 a opção `misc:allow_session_lock_restore` vem falsa, e com ela falsa um shell que tranca de
   novo **morre** com erro do protocolo, em laço. O `yorha-shell.lua` liga a opção, e o shell só tranca de novo ao subir se o
   valor efetivo for verdadeiro. Com ela ligada, a tela de bloqueio volta em 2,1 s, sem quadro do desktop.
-- **O TTY (B2b):** `loginctl unlock-session` não destrava com o cliente morto; `hl.clear_crashed_lockscreen()` destrava. Entra
-  `yorha unlock`.
+- **O TTY (B2b):** `loginctl unlock-session` não destrava com o cliente morto. O dono não quer comando do produto que destrave
+  sem a senha (Q2): o caminho do TTY é `yorha shell restart` pra ter a tela de volta, ou encerrar a sessão.
 - **Outro bloqueador (B4):** o Hyprland não recusa o segundo: com a opção falsa ele o mata, com ela verdadeira os dois ficam.
   O produto confere antes de trancar.
 - **O `faillock` (B5):** alcança o shell sem root, e o tempo que falta sai de `faillock --user`. A conta própria cai.
@@ -48,7 +48,7 @@ Lua, nunca gravado)
 
 **Target Platform**: Arch, Hyprland 0.56.2 e 0.57 com config em Lua. Niri e Mango: `NullBackend`, as linhas somem
 
-**Project Type**: UI de desktop (shell Quickshell) + o include Lua do compositor + um subcomando do CLI
+**Project Type**: UI de desktop (shell Quickshell) + o include Lua do compositor
 
 **Performance Goals**: cobrir em menos de 1 s (medido: 26 ms até `secure`); a tela de volta depois de uma queda em até 10 s
 (medido 2,1 s); soltar o sono logo depois do bloqueio (medido 42 ms até `secure` e 15 ms até o kernel dormir); ações sem uso com
@@ -59,7 +59,7 @@ segura o sono com `block`; com fixture, nada tranca, chama o PAM, apaga a tela n
 máquina do dono
 
 **Scale/Scope**: 74 requisitos, 10 histórias, 6 linhas novas ou reescritas em Power + Lid closed só de leitura, 4 serviços
-novos, 1 subcomando, 1 check nova
+novos, 1 check nova
 
 ## Constitution Check
 
@@ -71,7 +71,7 @@ novos, 1 subcomando, 1 check nova
 | II. Sistema visual | Usa o PAM, o logind e o modo de sono que o sistema já tem, sem editar nada: o serviço `login` de `/etc/pam.d` (R4), o atraso e as propriedades do logind (R3), o modo de sono só lido (D6). O comando do `deep` é oferecido pra a pessoa copiar; o produto nunca roda |
 | III. Padrões e usuário | As linhas novas seguem a regra do arquivo da 019 (FR-065); o padrão de Suspend after é decidido uma vez, na primeira subida, e guardado (FR-066); a marca do bloqueio é volátil |
 | IV. Evidência | Cada tarefa nomeia a evidência. O que a VM não mostra (o primeiro quadro ao acordar, a tampa de verdade, o `deep` na NVIDIA) vai pra lista do dono por entrega, sem se dizer pronto |
-| V. Spec antes de código | Spec com as decisões de 09.11; este plano espera o OK, com Q1 a Q4 |
+| V. Spec antes de código | Spec com as decisões de 09.11; o dono respondeu Q1 a Q4 em 09.11 (D14) |
 | VI. Paralelo com contrato antes | Frente 0 congela o contrato (serviços, adaptador, textos, catálogo, fixtures, check); A e B em paralelo; C depois da 018 na `main`; junção no fim |
 | VII. Simplicidade | Quatro serviços pequenos (`Lock`, `Idle`, `Logind`, `Lid`), uma página de bloqueio. Nenhum processo novo próprio: os filhos são `gdbus`, `systemd-inhibit` e `busctl` |
 | Restrições (adaptador, marcas, licença) | Trancar, apagar a tela, a tela em foco e as opções do Hyprland passam pelo adaptador (FR-070); a tampa sem shell fica no include, como a 018 FR-061. Nenhum asset do jogo |
@@ -93,7 +93,7 @@ specs/017-tela-de-bloqueio/
 ```text
 system/hypr/yorha-shell.lua               # liga allow_session_lock_restore, key_press/mouse_move_enables_dpms; comentário do topo
 system/hypr/yorha-displays.lua            # (da 018) ganha a parte da tampa: YORHA_DISPLAYS.lid, binds switch:, exceção à FR-049
-bin/yorha, lib/yorha/displays.sh          # `yorha unlock`; o ajudante da 018 passa a ler LidClosed
+lib/yorha/displays.sh                     # o ajudante da 018 passa a ler LidClosed
 shell/services/Lock.qml                   # NOVO: o estado do bloqueio, quem tranca, a marca, LockedHint, o cartão, o PAM
 shell/services/Idle.qml                   # NOVO: os quatro limites, recriados; pedidos de não apagar; aviso; apagar; suspender
 shell/services/Logind.qml                 # NOVO: gdbus monitor, o atraso do sono, propriedades da tampa e do sono, suspend_stats
@@ -134,7 +134,7 @@ Ver `contracts/servicos.md` e as transições em `data-model.md`.
 | A marca | `$XDG_RUNTIME_DIR/yorha-shell/lock.state`, escrita **no pedido** (não na confirmação), apagada ao destravar. Guarda `source` e o `suspend_stats/success` da última conferência | B2, B3b |
 | Ao subir | Lê a marca e o `lockRestore` do adaptador. Marca e opção verdadeira: tranca com o corte. Marca e opção falsa: não tranca, `restoreBlocked: true` no dump, uma linha no log (o Hyprland segura a tela morta; o caminho é o TTY). O sono que passou sem ele (o número subiu) com Lock before suspend: tranca | B2, B3b |
 | `LockedHint` | `true` quando o compositor confirma, `false` ao destravar | B3 |
-| Destravar | Senha certa, `Unlock` do logind, ou `yorha unlock` (que apaga a marca). O fixture nunca destrava nada | B2b |
+| Destravar | Senha certa, ou `Unlock` do logind com o shell no ar; os dois apagam a marca. Nenhum comando do produto destrava sem a senha (Q2). O fixture nunca destrava nada | B2b |
 | A senha | Um `PamContext { config: "login" }`; a resposta é dada uma vez e a cópia zerada. Campo vazio não chama o PAM | B5 |
 | Travado | A mensagem "locked due to" do PAM liga o estado; o tempo vem de `faillock --user $USER` + `unlock_time` | B5 |
 | O cartão | Fica na tela em foco ao trancar (pergunta ao adaptador). As teclas chegam por qualquer superfície e vão pro estado do cartão, que é do serviço | B14 |
@@ -195,7 +195,7 @@ Lid closed, Lock clock, Lock information. As seis do produto são linhas comuns 
 | 6 | **Plano da 019, etapa 3** (a ordem) | As três linhas andam juntas aqui, antes de Night light. Profile fica na conversa da 019 |
 | 7 | **Princípio IV** (a VM não tem tampa nem sono de verdade) | A tampa falsa (B8) prova a lógica na VM; a VM dorme e acorda (B11) e prova a ordem e os tempos pelo log. Ficam com o dono só o primeiro quadro ao acordar, a tampa de verdade, o Dell e o `deep` na NVIDIA, por entrega (D11) |
 | 8 | **FR-055** (o compositor recusa o segundo) | Falso no Hyprland 0.57 (B4). O produto confere antes de trancar e nunca tranca por cima de outro (R6). Com a opção de restaurar ligada, um segundo bloqueador aberto depois do produto toma a tela sem matar ninguém; com ela falsa, morreria. A FR-055 passa a dizer isso; o limite do instante simultâneo vai pras notas |
-| 9 | **FR-021** (`loginctl unlock-session` destrava) | Vale com o shell no ar. Com o shell morto, `yorha unlock` (R2). O README passa os dois |
+| 9 | **FR-021** (`loginctl unlock-session` destrava) | Vale só com o shell no ar (B2b). Com o shell morto, nada destrava sem a senha (Q2, rejeitada): o README passa o caminho do TTY (a volta sozinha; `yorha shell restart` e a senha; em último caso, encerrar a sessão). A FR-021 já foi reescrita na spec |
 | 10 | **FR-019 e FR-020** (ligar a opção; trancar de novo ao subir) | O arquivo liga a opção, e o shell tranca de novo **só** se o valor efetivo for verdadeiro (lido pelo adaptador). Com o arquivo da pessoa pondo falso, o shell não tenta (morreria em laço, B2): a tela morta do Hyprland segura a sessão, e o caminho é o TTY |
 | 11 | **FR-031** (todo pedido de não apagar vale) | Valem os do Wayland (o monitor respeita) e os do logind (lidos da lista). Os do D-Bus (`org.freedesktop.ScreenSaver`) ficam de fora na 0.1.0, com nota na release (Q3) |
 | 12 | **FR-014** (conta própria se o `faillock` não alcançar) | Alcança (B5). A conta própria não existe; o tempo vem do `faillock` |
@@ -241,7 +241,7 @@ Toda frente roda em **Opus 5.5, esforço high** (o padrão da 018 e da 019).
 
 | Frente | Worktree / branch | Lab | VM | Só ela mexe em |
 |---|---|---|---|---|
-| **0** (sequencial) | esta / `017-tela-de-bloqueio` | `lab-017` | `t-bloqueio-0` (0.57), `t-bloqueio-56` (só a T003) | esqueletos de `Lock`, `Idle`, `Logind`, `Lid`; `LockScreen` (esqueleto); adaptador; `yorha-shell.lua`; `bin/yorha unlock`; `Strings`; `qmldir`; schemas; bloco `power` do catálogo; `Settings.keys`; `SettingsModel` (motivo "outra ferramenta"); `Session.qml`; `shell.qml`; `check-017` (esqueleto) |
+| **0** (sequencial) | esta / `017-tela-de-bloqueio` | `lab-017` | `t-bloqueio-0` (0.57), `t-bloqueio-56` (só a T003) | esqueletos de `Lock`, `Idle`, `Logind`, `Lid`; `LockScreen` (esqueleto); adaptador; `yorha-shell.lua`; `Strings`; `qmldir`; schemas; bloco `power` do catálogo; `Settings.keys`; `SettingsModel` (motivo "outra ferramenta"); `Session.qml`; `shell.qml`; `check-017` (esqueleto) |
 | **A** [P] bloqueio e senha | `YoRHa-OS-wt/017-a` / `017-a` | `lab-017-a` | `t-bloqueio-a` | `Lock.qml`, `shell/lock/*`, fixtures `lock-*.json`, `017/block-{bloqueio,senha,queda,telas,visual}.sh` |
 | **B** [P] sem uso e sono | `YoRHa-OS-wt/017-b` / `017-b` | `lab-017-b` | `t-bloqueio-b` | `Idle.qml`, `Logind.qml`, `shell/lock/IdleVeil.qml`, `017/block-{sem-uso,sono,convivencia}.sh` |
 | **C** tampa (depois da 018 na `main`) | `YoRHa-OS-wt/017-c` / `017-c` | `lab-017-c` | `t-bloqueio-c` | `Lid.qml`, a parte da tampa em `yorha-displays.lua` e `lib/yorha/displays.sh`, `SysPower` (chave `lid`), `017/block-{tampa,deep}.sh` |
@@ -258,21 +258,27 @@ pro GitHub.
 - **`yorha-displays.lua`**: é da 018. A frente C só começa com a 018 na `main` e com a emenda do contrato da 018 aceita (Q4).
 - **`check-017`**: a frente 0 entrega o esqueleto que faz `source` dos blocos; cada frente escreve só os dela.
 
-## Pro dono decidir
+## Pro dono decidir (respondidas em 09.11)
 
 **Q1. Ligar `allow_session_lock_restore` no arquivo do produto.** É o que traz a tela de bloqueio de volta depois de uma
 queda (2,1 s, sem mostrar o desktop). O preço: com ela ligada, um segundo bloqueador aberto depois do produto toma a tela sem o
-Hyprland avisar. O produto nunca tranca por cima de outro. **Recomendo:** ligar.
+Hyprland avisar. O produto nunca tranca por cima de outro. **Recomendo:** ligar. **Resposta (09.11): aceita.**
 
 **Q2. Um comando `yorha unlock` pro TTY.** Se o shell cai e não volta, `loginctl unlock-session` não destrava no Hyprland
-0.57; o comando certo é longo e do Hyprland. **Recomendo:** `yorha unlock`, e o README com o passo a passo.
+0.57; o comando certo é longo e do Hyprland. **Recomendo:** `yorha unlock`, e o README com o passo a passo. **Resposta
+(09.11): rejeitada.** "não acho uma boa ideia isso. yorha unlock.... talvez abra uma brecha... melhor não fazer". O produto não
+tem comando que destrave sem a senha. A T006 cai, e o README passa o caminho do TTY da FR-021: a volta sozinha em uns 2 s;
+senão, TTY (Ctrl+Alt+F2), `yorha shell restart` e a senha na tela de bloqueio; senão, `loginctl terminate-session <id>` (as
+janelas se perdem). A tela de queda do próprio Hyprland mostra o comando de escape dele; é do Hyprland, e o produto não o
+embrulha nem o anuncia.
 
 **Q3. Os pedidos de "não apagar" por D-Bus fora da 0.1.0.** Os navegadores que só pedem pelo `org.freedesktop.ScreenSaver`
 não seguram o tempo sem uso (ninguém atende esse nome sem o hypridle). O pedido do Wayland e o do logind valem. **Recomendo:**
-aceitar na 0.1.0, com uma linha nas notas da release, e o teste do vídeo no navegador na sua lista.
+aceitar na 0.1.0, com uma linha nas notas da release, e o teste do vídeo no navegador na sua lista. **Resposta (09.11):
+aceita**, com a linha nas notas e o vídeo na lista da entrega B.
 
 **Q4. A tampa espera a 018.** A tampa mora no arquivo de telas da 018 (apagar a embutida sem gravar, a exceção à FR-049).
-**Recomendo:** a frente C começa quando a 018 estiver na `main`; as frentes 0, A e B andam já.
+**Recomendo:** a frente C começa quando a 018 estiver na `main`; as frentes 0, A e B andam já. **Resposta (09.11): aceita.**
 
 ## Riscos
 

@@ -31,7 +31,7 @@ A senha de teste fica numa variável do roteiro e nunca vai pra log, dump ou nom
 | `contrato` | Esqueletos respondem; `lock dump`; capacidades com `none` | dump, log |
 | `bloqueio` | US1 (menu, `loginctl`, kitty sem teclas, volta das janelas) | `lab/burst`, `LockedHint`, `clients -j` |
 | `senha` | US2 (errada, travada com o tempo, Caps Lock, campo vazio) | dump, `faillock --user arch`, `journalctl` |
-| `queda` | US3 (`kill -9`, `kill -STOP`, o shell que não volta, `yorha unlock`, opção falsa no arquivo de teste) | `lab/burst`, tempos, `LockedHint`, `lab/key` no TTY |
+| `queda` | US3 (`kill -9`, `kill -STOP`, o shell que não volta e o `yorha shell restart` pelo TTY seguido da senha, opção falsa no arquivo de teste) | `lab/burst`, tempos, `LockedHint`, `lab/key` no TTY |
 | `telas` | US8 (headless, cartão fixo, teclas pela outra tela, tela saindo) | dump, screenshots |
 | `visual` | US10 e FR-008 a FR-013 (estados por fixture, duas rodadas iguais, reduce motion) | `lab/diffshot`, screenshots |
 | `sem-uso` | US4 (tempos encurtados, aviso, apagar, os pedidos de não apagar) | dump, `dpmsStatus`, tempos |

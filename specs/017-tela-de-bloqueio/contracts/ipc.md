@@ -15,11 +15,10 @@ lockoutLeft, message, restoreAllowed, restoreBlocked, other, lockedHint, holding
 warnLeft, screenOffByUs, toolRunning }, lid: { hasLid, closed, otherScreenOn, action, rule }, sleep: { modes, inUse, deepOffer,
 lastHwSleep, sleepCount } }` (FR-073).
 
-## `yorha unlock`
+## Nada destrava sem a senha
 
-Pro TTY, com o shell morto ou travado (FR-021, R2). Roda `hyprctl --instance 0 eval 'hl.clear_crashed_lockscreen()'` (no
-backend do Hyprland; noutro compositor, diz que não sabe), `busctl call … SetLockedHint b false` na sessão gráfica da pessoa e
-apaga `lock.state`. Sai com 0 se destravou, 1 se não havia sessão trancada, 2 se o compositor recusou.
+O CLI não ganha comando que destrave a sessão (Q2, rejeitada pelo dono em 09.11). O caminho do TTY é o da FR-021: `yorha shell
+restart` (que já existe) e a senha na tela de bloqueio, ou encerrar a sessão.
 
 ## `settings dump` (acréscimo)
 

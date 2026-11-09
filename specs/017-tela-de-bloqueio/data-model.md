@@ -40,7 +40,8 @@ subida: marca ∧ restoreAllowed → lock("restore")
 ## A marca (`$XDG_RUNTIME_DIR/yorha-shell/lock.state`)
 
 Linhas `chave=valor`, escrita por `mv` atômico: `locked=1`, `source=<src>`, `requestedAt=<epoch>`, `sleepCount=<n>`. Escrita no
-pedido (US3.3: o shell que morre antes de trancar tranca ao voltar). Some no logout (pasta de execução). `yorha unlock` apaga.
+pedido (US3.3: o shell que morre antes de trancar tranca ao voltar). Apagada por um desbloqueio de verdade (a senha certa, ou o
+`Unlock` do logind com o shell no ar) ou pelo logout (pasta de execução). Nenhum comando do produto a apaga (Q2).
 `sleepCount` é atualizado ao subir e a cada `PrepareForSleep(false)`.
 
 ## Contador sem uso (`Idle.qml`)

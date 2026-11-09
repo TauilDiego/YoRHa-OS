@@ -4,9 +4,9 @@
 
 **Created**: 2026-11-02 · **Revisada**: 2026-11-06
 
-**Status**: Rascunho 2, com as decisões do dono de 09.11 (D11 a D13). Plano, pesquisa e tarefas de 09.11 esperam o OK do dono
-(`plan.md`, perguntas Q1 a Q4). As sondagens de 09.11 mudaram FR-014, FR-019 a FR-021, FR-031 e FR-055: a nova redação está em
-`plan.md`, "As contradições, resolvidas", e entra aqui na junção (T043).
+**Status**: Rascunho 2, com as decisões do dono de 09.11 (D11 a D14). O dono respondeu as perguntas Q1 a Q4 do `plan.md` em
+09.11 (D14). As sondagens de 09.11 mudaram FR-014, FR-019 a FR-021, FR-031 e FR-055: a FR-021 já está reescrita aqui (Q2); a
+nova redação das outras está em `plan.md`, "As contradições, resolvidas", e entra aqui na junção (T043).
 
 **Input**: A fase U5 do `PLAN.md` (a tela de bloqueio) e a etapa 3 da 019 (Power › Screen off after, Suspend after e Lid closed),
 juntas numa spec só, porque as três coisas se tocam: bloquear antes de suspender, a tampa que suspende, o tempo sem uso que
@@ -52,7 +52,8 @@ Cada um está num requisito. Diga se algum estiver errado.
 - **Quem pede o bloqueio primeiro fica com ele.** Com outro bloqueador na mesma sessão, o segundo é recusado pelo compositor, e o
   produto não briga (FR-055).
 - **A volta depois de uma queda:** o arquivo do produto liga `misc:allow_session_lock_restore` do Hyprland, e o shell bloqueia de
-  novo ao subir. `loginctl unlock-session`, num TTY, destrava (FR-018 a FR-021).
+  novo ao subir. Se ele não voltar, o caminho do TTY traz a tela de volta (`yorha shell restart`) ou encerra a sessão; nada
+  destrava sem a senha (FR-018 a FR-021).
 - **Tentativas travadas:** vale o `faillock` do sistema. Se a sondagem B5 mostrar que ele não pega um bloqueio sem root, o shell
   conta com os mesmos números do `faillock.conf` (FR-014).
 - **O cartão não volta sozinho.** Ele vai pra outra tela quando a dele sai e fica lá quando ela volta (FR-062).
@@ -187,11 +188,12 @@ entra por um TTY.
    travadas. **Evidência:** dump, `faillock`.
 3. **Given** o pedido de bloquear e o shell morrendo antes de a sessão trancar, **When** ele volta, **Then** ele tranca. **Evidência:**
    dump, `LockedHint`.
-4. **Given** o shell que não volta (um erro de QML de teste), **When** a pessoa vai pro TTY, loga e roda `loginctl unlock-session`,
-   **Then** a sessão destrava. **When** roda `yorha shell restart`, depois de corrigir, **Then** a tela de bloqueio volta pedindo a
-   senha. **Evidência:** `lab/key` no TTY, `LockedHint`, screenshot.
+4. **Given** o shell que não volta sozinho, **When** a pessoa vai pro TTY, loga, roda `yorha shell restart` e volta pro terminal
+   gráfico, **Then** a tela de bloqueio está lá pedindo a senha, e a senha destrava. Nenhum quadro mostra o desktop em momento
+   nenhum. **Evidência:** `lab/key` no TTY, `lab/burst`, `LockedHint`, screenshot.
 5. **Given** o arquivo de teste da pessoa pondo `allow_session_lock_restore` em falso, **When** o shell morre, **Then** a sessão
-   continua trancada e o caminho do TTY do README funciona. **Evidência:** idem.
+   continua trancada (a tela do Hyprland), o shell não tenta trancar de novo, e o último passo do caminho do TTY (encerrar a
+   sessão) funciona. Nada destrava sem a senha. **Evidência:** idem, `loginctl list-sessions`.
 
 ---
 
@@ -450,8 +452,14 @@ screenshots saem iguais a cada vez.
   arquivo da pessoa disser o contrário, vale o dela (D2), e só o caminho do TTY resolve.
 - **FR-020**: Ao subir, o shell MUST trancar de novo, com o corte, se a sessão estava trancada por ele ou se havia um pedido de trancar que
   ele não completou. A marca fica na pasta de execução do produto, que some no logout. O campo volta vazio.
-- **FR-021**: `loginctl unlock-session` MUST destravar. É o caminho do TTY quando a tela não volta. O README MUST dizer o passo a passo:
-  trocar de TTY, logar, `yorha shell restart` pra ter a tela de volta, ou `loginctl unlock-session` pra destravar sem ela.
+- **FR-021**: O produto MUST NOT ter comando que destrave a sessão sem a senha (D14). Com o shell no ar, `loginctl unlock-session`
+  destrava (o shell ouve o `Unlock` do logind); com o shell morto, não faz nada (B2b), e o produto não promete o contrário. O
+  README MUST dizer o caminho do TTY:
+  1. Com a opção de restaurar ligada, o shell volta sozinho, e a tela de bloqueio aparece de novo em uns 2 s.
+  2. Se não voltar: ir pra um TTY (Ctrl+Alt+F2), logar, rodar `yorha shell restart`, voltar pro terminal gráfico e digitar a
+     senha na tela de bloqueio.
+  3. Se o shell ainda não voltar: encerrar a sessão pelo TTY (`loginctl terminate-session <id>`; as janelas abertas se perdem).
+     Nunca destravar sem a senha.
 
 **Tempo sem uso**
 
@@ -686,3 +694,8 @@ Na VM, no Hyprland 0.56.2 e no 0.57, sem o shell quando der, como a `prova-base`
 - **D13 (09.11).** O Serpantinum saiu da máquina do dono. Hoje SUPER+L e a tecla de energia rodam `hyprlock` (sem
   `hyprlock.conf`), não há hypridle, nada tranca sozinho, e o `hyprpolkitagent` sobe pela config dele. O produto não edita essa
   config: o plano dá ao dono as linhas pra ele trocar.
+- **D14 (09.11, as perguntas do plano).** Q1: o arquivo do produto liga `allow_session_lock_restore` (aceita). Q2: **nenhum
+  `yorha unlock`** (rejeitada): "não acho uma boa ideia isso. yorha unlock.... talvez abra uma brecha... melhor não fazer". O
+  produto não tem comando que destrave sem a senha; o caminho do TTY é a FR-021. Q3: os pedidos de não apagar por D-Bus ficam
+  fora da 0.1.0, com uma linha nas notas da release e o vídeo no navegador na lista do dono (aceita). Q4: a frente C espera a
+  018 na `main` (aceita).
