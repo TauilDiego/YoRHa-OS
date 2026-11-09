@@ -696,6 +696,203 @@ function Y.status()
   })
 end
 
+-- --- the main screen (front C, T031: FR-053 to FR-056) ---------------------------------------------
+-- A set's main screen is where workspace 1 lives and where the pointer starts. Applying it (a try with
+-- `main`, and the restore of a set with one saved) does three things: a workspace rule, so workspace 1
+-- is born there later; hl.dsp.workspace.move, which takes it there now with its windows (S8x: the rule
+-- alone doesn't move it); and cursor.default_monitor by hl.config, which Hyprland reads only when the
+-- session starts (FR-055), so the pointer never jumps when a screen comes or goes. At login the main is
+-- also focused once, which puts the pointer on it. The trial keeps how the three were, and its revert
+-- puts them back. Its base (FR-056) is what the file says for them: the person's hl.workspace_rule calls
+-- for workspace 1 (the wrapper's) and cursor:default_monitor read by the helper right after a reload or
+-- the login, before this side sets anything. When that base changes, the file stands: every set forgets
+-- its main. With config errors nothing is compared (FR-035). This section wraps try, revert, keep and
+-- restore from the outside, so the trial and the sets above stay as they are.
+local function ws1_monitor()
+  local ok, n = pcall(function() local w = hl.get_workspace(1); return w and w.monitor and w.monitor.name end)
+  return ok and type(n) == "string" and n or nil
+end
+Y.ws1_monitor = ws1_monitor
+local function cursor_default()
+  local ok, v = pcall(hl.get_config, "cursor.default_monitor")
+  return ok and type(v) == "string" and v or ""
+end
+-- The person's rule for workspace 1 (the last one read), or nil.
+local function person_ws1_rule()
+  local pick
+  for _, r in ipairs(Y.ws_rules) do if tostring(r.workspace) == "1" then pick = r end end
+  return pick
+end
+-- What the file says for the main screen, as one text: compared, never applied.
+function Y.main_file_base()
+  local parts = {}
+  for _, r in ipairs(Y.ws_rules) do
+    if tostring(r.workspace) == "1" then
+      local keys = {}
+      for k in pairs(r) do keys[#keys + 1] = tostring(k) end
+      table.sort(keys)
+      local kv = {}
+      for _, k in ipairs(keys) do kv[#kv + 1] = k .. "=" .. tostring(r[k]) end
+      parts[#parts + 1] = "{" .. table.concat(kv, ",") .. "}"
+    end
+  end
+  local cd = Y.facts and Y.facts.cursor_default_monitor
+  local c = type(cd) == "table" and tostring(cd.str or "") or ""
+  return table.concat(parts, ";") .. "|cursor=" .. c
+end
+local function emit_ws_rule(rule)
+  local ok, err = pcall(Y.real_ws_rule, rule)
+  if not ok then Y.emit_error = { at = os.time(), output = "workspace 1", error = tostring(err) } end
+end
+-- Workspace 1 and the pointer's start on `name`. `why` = "try", "restore", "start" or "reload".
+function Y.apply_main(name, why)
+  if type(name) ~= "string" or name == "" then return false end
+  emit_ws_rule({ workspace = "1", monitor = name })
+  pcall(hl.config, { cursor = { default_monitor = name } })
+  local w = ws1_monitor()
+  if w and w ~= name then
+    -- moving the workspace takes the focus and the pointer with it: outside the login, both go back
+    -- to where they were (FR-055: the pointer doesn't jump when a screen comes or goes)
+    local okp, pos = pcall(hl.get_cursor_pos)
+    local oka, act = pcall(function() local m = hl.get_active_monitor(); return m and m.name end)
+    pcall(hl.dispatch, hl.dsp.workspace.move({ workspace = 1, monitor = name }))
+    if why ~= "start" then
+      if oka and type(act) == "string" and act ~= name then pcall(hl.dispatch, hl.dsp.focus({ monitor = act })) end
+      if okp and pos then pcall(function() hl.dispatch(hl.dsp.cursor.move({ x = pos.x, y = pos.y })) end) end
+    end
+  end
+  if why == "start" then pcall(hl.dispatch, hl.dsp.focus({ monitor = name })) end
+  Y.last_main = { name = name, why = why, at = os.time(), from = w or "" }
+  return true
+end
+-- The port of the set's saved main screen, when it is on and not mirroring; else nil.
+local function saved_main_port()
+  local mons = Y.known()
+  local set = saved_set((Y.set_key(mons)))
+  local id = set and type(set.main) == "string" and set.main or nil
+  if not id then return nil end
+  for _, m in ipairs(mons) do
+    if m.id == id and m.enabled and m.mirror == "" then return m.name end
+  end
+  return nil
+end
+Y.saved_main_port = saved_main_port
+
+local base_try, base_revert, base_keep, base_restore = Y.try, Y.revert, Y.keep, Y.restore
+function Y.try(arrangement, ms)
+  local main = type(arrangement) == "table" and type(arrangement.screens) == "table" and arrangement.main or nil
+  if type(main) == "string" then
+    local f = arrangement.screens[main]
+    if type(f) == "table" and (f.disabled == true or (type(f.mirror) == "string" and f.mirror ~= "none")) then
+      return "error: the main screen can't be off or a mirror"
+    end
+  end
+  if Y.trial then Y.revert("new trial") end
+  local before = { ws1 = ws1_monitor(), cursor = cursor_default() }
+  local res = base_try(arrangement, ms)
+  if type(main) == "string" and Y.trial and tostring(res):match("^ok") then
+    Y.trial.main_before = before
+    Y.apply_main(main, "try")
+  end
+  return res
+end
+function Y.revert(why)
+  local tr = Y.trial
+  local res = base_revert(why)
+  local b = tr and tr.main_before
+  if b and res == "ok" then
+    local pr = person_ws1_rule()
+    if pr then emit_ws_rule(pr) elseif b.ws1 then emit_ws_rule({ workspace = "1", monitor = b.ws1 }) end
+    pcall(hl.config, { cursor = { default_monitor = b.cursor or "" } })
+    if b.ws1 and ws1_monitor() and ws1_monitor() ~= b.ws1 then
+      pcall(hl.dispatch, hl.dsp.workspace.move({ workspace = 1, monitor = b.ws1 }))
+    end
+    Y.last_main = { name = b.ws1 or "", why = "revert", at = os.time() }
+  end
+  return res
+end
+function Y.keep()
+  local tr = Y.trial
+  if tr and tr.main and not tr.forget then
+    -- the base of the main goes in with it, in the same write
+    Y.state = Y.state or { version = STATE_VERSION, sets = {} }
+    Y.state.sets = type(Y.state.sets) == "table" and Y.state.sets or {}
+    local set = type(Y.state.sets[tr.set]) == "table" and Y.state.sets[tr.set] or {}
+    set.main_base = Y.main_file or Y.main_file_base()
+    Y.state.sets[tr.set] = set
+  end
+  return base_keep()
+end
+-- Where the pointer and the focus were when a screen came or went: Hyprland itself takes workspace 1
+-- (and the pointer) to a screen that comes back, by the rule this side set; the restore puts them back.
+local function remember_pointer()
+  if Y.hp_pointer then return end
+  local okp, pos = pcall(hl.get_cursor_pos)
+  local oka, act = pcall(function() local m = hl.get_active_monitor(); return m and m.name end)
+  if okp and pos then Y.hp_pointer = { x = pos.x, y = pos.y, monitor = oka and act or nil } end
+end
+hl.on("monitor.added", remember_pointer)
+hl.on("monitor.removed", remember_pointer)
+function Y.restore(why)
+  local n = base_restore(why)
+  -- at login and on reload the main waits for the helper's facts (its base is compared first). A
+  -- screen that comes in the first seconds of the session is still the login (a cable's link, the
+  -- lab's headless): the pointer goes to the main then too, never later (FR-055).
+  if why ~= "start" and why ~= "reload" then
+    local port = saved_main_port()
+    local early = Y.started_at and now_ms() - Y.started_at < 10000
+    if port then Y.apply_main(port, early and "start" or why) end
+    local hp = Y.hp_pointer
+    Y.hp_pointer = nil
+    local still = hp and hp.monitor and select(2, pcall(hl.get_monitor, hp.monitor))
+    if hp and not early and still then
+      local okp, pos = pcall(hl.get_cursor_pos)
+      if okp and pos and (pos.x ~= hp.x or pos.y ~= hp.y) then
+        if hp.monitor then pcall(hl.dispatch, hl.dsp.focus({ monitor = hp.monitor })) end
+        pcall(function() hl.dispatch(hl.dsp.cursor.move({ x = hp.x, y = hp.y })) end)
+      end
+    end
+  end
+  return n
+end
+-- After a reload or the login, once the helper answered (or gave up): compare the main's base, then
+-- apply the set's main. Polls the sync this file asked for (100 ms, up to 3 s).
+local function after_read(why)
+  local st = Y.state
+  local errs = Y.facts and Y.facts.config_errors
+  local clean = Y.facts ~= nil and not (type(errs) == "table" and #errs > 0)
+  if clean then
+    Y.main_file = Y.main_file_base()
+    if st and type(st.sets) == "table" then
+      local changed = false
+      for _, set in pairs(st.sets) do
+        if type(set) == "table" and set.main ~= nil then
+          if set.main_base == nil then set.main_base = Y.main_file; changed = true
+          elseif set.main_base ~= Y.main_file then
+            set.main, set.main_base = nil, nil; changed = true; Y.main_forgot = { at = os.time(), why = why }
+          end
+        end
+      end
+      if changed then Y.write_state(st) end
+    end
+  end
+  -- the file stands: workspace 1 goes where the person's rule puts it (a rule alone doesn't move it, S8)
+  local pr = person_ws1_rule()
+  if Y.main_forgot and Y.main_forgot.why == why and Y.main_forgot.at >= os.time() - 5 and pr and type(pr.monitor) == "string" then
+    local w = ws1_monitor()
+    if w and w ~= pr.monitor then pcall(hl.dispatch, hl.dsp.workspace.move({ workspace = 1, monitor = pr.monitor })) end
+  end
+  local port = saved_main_port()
+  if port then Y.apply_main(port, why) end
+end
+local function after_read_later(why, n)
+  hl.timer(function()
+    if Y.sync_wait and n < 30 then after_read_later(why, n + 1) else after_read(why) end
+  end, { timeout = 100, type = "oneshot" })
+end
+hl.on("config.reloaded", function() after_read_later("reload", 0) end)
+hl.on("hyprland.start", function() Y.started_at = now_ms(); after_read_later("start", 0) end)
+
 -- --- events -----------------------------------------------------------------------------------------
 -- Registered here, before the person's handlers (the include is at the top), so the read ends first.
 hl.on("config.reloaded", function()

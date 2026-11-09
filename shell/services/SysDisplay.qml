@@ -5,46 +5,15 @@ import Quickshell
 import Quickshell.Io
 import "../strings"
 
-// spec 019 (contracts/system-provider.md): the Display rows.
-// resolution, refresh, scale: read-only text of the monitor in focus (D5, FR-023), through the adapter;
-// its name goes on the card. What raises no event is read again while Display is on screen (R5).
+// spec 019 (contracts/system-provider.md): the Display rows. Since spec 018 (FR-058) Display keeps only
+// the light of the screen here (Night light is its own row; Arrange displays… is an action that opens
+// the DISPLAYS tab): resolution, refresh and scale moved to that tab, with the re-read (Displays.qml).
 // brightness: the % that Osd.qml reads, written with brightnessctl to the same device (R7, FR-020 to
 // FR-022). The "brightness" fixture comes first: null = no backlight, { percent, device, tool };
 // tool false = no brightnessctl. Under it a write stays in memory, and under any fixture nothing is
 // written to the system (FR-009). Nothing is saved (FR-017).
 Singleton {
     id: root
-
-    // --- the monitor in focus ---------------------------------------------------------------------
-    readonly property var monitor: Compositor.focusedMonitorInfo
-    // "Hz" and "×" are units, not words, so they stay here.
-    function monitorText(key: string): string {
-        const m = monitor;
-        if (!m)
-            return Strings.settings.sys.empty;
-        switch (key) {
-        case "resolution":
-            return Strings.pause.sizeValue.arg(m.width).arg(m.height);
-        case "refresh":
-            return `${Number(m.refreshRate.toFixed(2))} Hz`;      // 74.998 → 75 Hz; 59.951 → 59.95 Hz
-        case "scale":
-            return `${m.scale.toFixed(2)}×`;
-        }
-        return "";
-    }
-    function isMonitorKey(key: string): bool {
-        return key === "resolution" || key === "refresh" || key === "scale";
-    }
-
-    // No event for some changes (a mode set by `hyprctl eval`), so with Display on screen they are read
-    // again, in time to show within 1 s (SC-003).
-    Timer {
-        interval: 800
-        repeat: true
-        triggeredOnStart: true
-        running: SettingsModel.watching === "display" && !Fixtures.has("monitors") && Compositor.supports("monitorInfo")
-        onTriggered: Compositor.refreshFocusedMonitor()
-    }
 
     // --- the backlight ----------------------------------------------------------------------------
     readonly property bool fixed: Fixtures.has("brightness")
@@ -118,8 +87,6 @@ Singleton {
         return [];
     }
     function levelOf(key: string): var {
-        if (isMonitorKey(key))
-            return monitorText(key);
         if (key !== "brightness" || !hasBacklight)
             return null;
         return asked >= 0 ? asked : realPercent >= 0 ? realPercent : null;
@@ -144,7 +111,7 @@ Singleton {
             write(percent);
     }
     function available(key: string): bool {
-        return isMonitorKey(key) || (key === "brightness" && hasBacklight && hasTool);
+        return key === "brightness" && hasBacklight && hasTool;
     }
     function reason(key: string): string {
         if (available(key))
@@ -160,6 +127,6 @@ Singleton {
         return key === "brightness" ? failNote : "";
     }
     function metaOf(key: string): var {
-        return isMonitorKey(key) && monitor ? [{ label: Strings.wallpaper.monitor.toUpperCase(), value: monitor.name }] : [];
+        return [];
     }
 }
