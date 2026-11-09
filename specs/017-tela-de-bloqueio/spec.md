@@ -4,7 +4,9 @@
 
 **Created**: 2026-11-02 · **Revisada**: 2026-11-06
 
-**Status**: Rascunho 2, esperando a aprovação do dono. Só a spec: sem plano, sem tarefas, sem código.
+**Status**: Rascunho 2, com as decisões do dono de 09.11 (D11 a D13). Plano, pesquisa e tarefas de 09.11 esperam o OK do dono
+(`plan.md`, perguntas Q1 a Q4). As sondagens de 09.11 mudaram FR-014, FR-019 a FR-021, FR-031 e FR-055: a nova redação está em
+`plan.md`, "As contradições, resolvidas", e entra aqui na junção (T043).
 
 **Input**: A fase U5 do `PLAN.md` (a tela de bloqueio) e a etapa 3 da 019 (Power › Screen off after, Suspend after e Lid closed),
 juntas numa spec só, porque as três coisas se tocam: bloquear antes de suspender, a tampa que suspende, o tempo sem uso que
@@ -19,12 +21,12 @@ máquina que dorme de verdade.
 
 ## Pro dono decidir
 
-**P1. A lista de hardware entra na mesma rodada da 018?** Muito do que importa aqui só se prova no notebook: a tampa, dormir de
+**P1. A lista de hardware entra na mesma rodada da 018?** *(Superada em 09.11: ver D11.)* Muito do que importa aqui só se prova no notebook: a tampa, dormir de
 verdade, a bateria, a NVIDIA acordando, o Dell (tabela em "Como cada coisa se prova"). **Recomendo:** a mesma resposta da
 018 P1. Antes de publicar, você instala um candidato a release do lado do Serpantinum (o caminho seguro, por decisão sua,
 princípio I) e roda as duas listas. A 0.1.0 só sai com elas marcadas.
 
-**P2. Quais alternativas do protótipo viram opção no SYSTEM?** A regra é "alternativas viram opções trocadas na hora". Só que a
+**P2. Quais alternativas do protótipo viram opção no SYSTEM?** *(Respondida em 09.11: sim, D12.)* A regra é "alternativas viram opções trocadas na hora". Só que a
 0.1.0 espera tudo, e cada opção é trabalho e teste. **Recomendo:** na 0.1.0, só Lock clock (grande, pequeno, nenhum, como no
 login) e Lock information (recomendado, mínimo, nenhuma). As outras (direções B e C, entrada, saída, senha errada, aviso)
 ficam fixas nas suas escolhas e voltam depois, se você quiser. O véu ao digitar não entra nem como opção.
@@ -676,3 +678,11 @@ Na VM, no Hyprland 0.56.2 e no 0.57, sem o shell quando der, como a `prova-base`
 - **D8.** O produto tem o próprio bloqueio e não edita a config de ninguém (a pergunta da FR-002 do rascunho).
 - **D9.** "Vale pra todas" (019 D2) e "o produto só muda alguma coisa da primeira vez que ela é nova".
 - **D10.** Os textos "LOCKED -Session" e "SESSION LOCKED", em inglês: padrão do coordenador, que o dono vê na revisão.
+- **D11 (09.11, P1 superada).** O dono usa o YoRHa-Shell todo dia no notebook dele (NVIDIA; eDP-1 2560x1600@240 em 1,25 + Dell
+  DP-2 1920x1080@100; systemd-boot com UKI; `[s2idle] deep`; logind no padrão, `HandleLidSwitch=suspend`,
+  `HandleLidSwitchDocked=ignore`) e recebe cada merge pelo `yorha update` de um canal local. As provas de hardware (tampa, sono,
+  `deep`, bateria, duas telas) são dele, a cada entrega, com uma lista curta. Não há rodada separada antes da release pra 017.
+- **D12 (09.11, P2).** Só Lock clock e Lock information viram opções no SYSTEM, como recomendado.
+- **D13 (09.11).** O Serpantinum saiu da máquina do dono. Hoje SUPER+L e a tecla de energia rodam `hyprlock` (sem
+  `hyprlock.conf`), não há hypridle, nada tranca sozinho, e o `hyprpolkitagent` sobe pela config dele. O produto não edita essa
+  config: o plano dá ao dono as linhas pra ele trocar.
