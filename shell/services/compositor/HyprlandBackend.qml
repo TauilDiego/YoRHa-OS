@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQml.Models
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
@@ -24,10 +25,16 @@ Item {
         actsOnAnyWindow: true,
         hasGeometry: "rect",
         fullscreenKnown: true,
-        keyboardLayouts: true       // spec 013 (front C)
+        keyboardLayouts: true,      // spec 013 (front C)
+        // spec 019 (contracts/compositor-adapter.md)
+        keyboardOptions: true,
+        monitorInfo: true,
+        shortcutsList: true,
+        configFile: true
     })
 
-    // [Monitor] { name, x, y, w, h (logical), scale, focused }; replaced on every successful read.
+    // [Monitor] { name, x, y, w, h (logical), width, height (physical px), refreshRate (Hz), scale,
+    // focused }; replaced only when a read says something new, because a change re-reads the windows.
     property var monitors: []
     // [Workspace] { key, index, label, monitor, focused, exists, windows: [id] }. The list and the
     // focus come from Quickshell's Hyprland.workspaces (live, what the bar has always read); the
@@ -51,13 +58,75 @@ Item {
     property var workspaceMonitors: ({})
     // { monitor id: name }, from `hyprctl monitors -j` (a client names its monitor by id).
     property var monitorNames: ({})
-    readonly property string activeTitle: Hyprland.activeToplevel?.title ?? startupTitle
+    // Quickshell keeps the last active toplevel after its window closes or the focus moves to an
+    // empty workspace, so the title would stay on the bar (audit D-08). Nothing in focus (the
+    // activewindowv2 event with no address) or a focused workspace with no windows = no title.
+    readonly property string activeTitle: nothingFocused || focusedWorkspaceEmpty ? "" : (Hyprland.activeToplevel?.title ?? startupTitle)
+    property bool nothingFocused: false
+    property bool windowsRead: false            // the first `clients -j` read came back
+    readonly property bool focusedWorkspaceEmpty: {
+        const ws = workspaces.find(w => w.focused);
+        return windowsRead && ws !== undefined && ws.windows.length === 0;
+    }
     // spec 008 (R11): is the window in focus full screen? From `hyprctl activewindow -j` (field
     // `fullscreen`, a mode: 0 none, 1 maximized, 2 full screen, 3 both; only the full-screen bit
     // counts), re-read on the fullscreen, active window and workspace events.
     property bool fullscreen: false
 
     signal changed()
+    // U13 (audit D-04/D-05): a key bound to `global, yorha:<name>` (hyprland_global_shortcuts_v1)
+    // reaches the shell over Wayland, without starting a process; the facade passes it on.
+    signal shortcut(string name)
+
+    GlobalShortcut {
+        appid: "yorha"
+        name: "pause"
+        description: "Open or close the pause menu"
+        onPressed: root.shortcut("pause")
+    }
+    GlobalShortcut {
+        appid: "yorha"
+        name: "settings"
+        description: "Open or close the settings (SYSTEM)"
+        onPressed: root.shortcut("settings")
+    }
+
+    // U13 (audit D-04): the keys typed while the menu opens. The menu key also puts Hyprland in the
+    // submap "yorha-menu" (yorha-shell.lua), where these keys are bound to `global, yorha:key-<k>` and
+    // every other key is swallowed, so nothing reaches the window under the menu before the menu has
+    // the keyboard. The shell hands them to the menu and ends the submap once it has the keyboard
+    // (endKeyCapture); the submap also ends by itself after 1.5 s.
+    readonly property var menuKeys: {
+        const out = [];
+        for (const c of "abcdefghijklmnopqrstuvwxyz") {
+            out.push(c);
+            out.push("shift-" + c);
+        }
+        for (const c of "0123456789")
+            out.push(c);
+        return out.concat(["space", "minus", "period", "Return", "KP_Enter", "BackSpace", "Tab", "Escape", "Up", "Down"]);
+    }
+    signal menuKey(string name)
+    Instantiator {
+        model: root.menuKeys
+        delegate: GlobalShortcut {
+            required property string modelData
+            appid: "yorha"
+            name: "key-" + modelData
+            description: "A key typed while the menu opens"
+            onPressed: root.menuKey(modelData)
+        }
+    }
+    property string submap: ""                  // the submap Hyprland is in (the "submap" event)
+    function endKeyCapture(): void {
+        if (submap !== "yorha-menu")
+            return;
+        submap = "";
+        if (Hyprland.usingLua)
+            Hyprland.dispatch(`hl.dsp.submap("reset")`);
+        else
+            Hyprland.dispatch("submap reset");
+    }
 
     // The index of the workspace shown on `monitorName` (0 = none known). Hyprland.monitors is
     // empty with a Lua config, so this is usually the focused workspace.
@@ -68,7 +137,7 @@ Item {
 
     function refresh(what: string): void {
         if (what === "monitors" || what === "all")
-            monitorQuery.running = true;
+            readMonitors();
         if (what === "windows" || what === "all")
             windowsTimer.restart();
         if (what === "fullscreen" || what === "all")
@@ -144,6 +213,9 @@ Item {
         return /^0x[0-9a-f]+$/.test(id);
     }
 
+    function readMonitors(): void {
+        monitorQuery.running = true;
+    }
     Process {
         id: monitorQuery
         command: ["hyprctl", "monitors", "-j"]
@@ -154,16 +226,22 @@ Item {
                     const names = {};
                     for (const m of list)
                         names[String(m.id)] = String(m.name);
-                    root.monitorNames = names;
-                    root.monitors = list.map(m => ({
+                    const next = list.map(m => ({
                         name: String(m.name),
                         x: Number(m.x) || 0,
                         y: Number(m.y) || 0,
                         w: Math.round(m.width / (m.scale || 1)),
                         h: Math.round(m.height / (m.scale || 1)),
+                        width: Number(m.width) || 0,
+                        height: Number(m.height) || 0,
+                        refreshRate: Number(m.refreshRate) || 0,
                         scale: m.scale,
                         focused: m.focused === true
                     }));
+                    if (JSON.stringify(next) !== JSON.stringify(root.monitors)) {
+                        root.monitorNames = names;
+                        root.monitors = next;
+                    }
                 } catch (e) {
                     // keep the last known monitors
                 }
@@ -185,6 +263,7 @@ Item {
                 } catch (e) {
                     root.startupTitle = "";
                 }
+                root.nothingFocused = root.startupTitle === "" && Hyprland.activeToplevel === null;
             }
         }
     }
@@ -217,75 +296,231 @@ Item {
     }
     // --- end spec 008 --------------------------------------------------------------------------------
 
-    // --- spec 013, front C: the keyboard layouts (research R6) ---------------------------------------
-    // `keyboardLayouts` is what the compositor has now (`input:kb_layout`, split at commas). A Lua config
-    // (0.56) takes `hyprctl eval 'hl.config({ input = { kb_layout = "us,br" } })'`, live for every
-    // keyboard; `hyprctl keyword` refuses ("Use eval"), so it is only the way for an old (hyprlang)
-    // config. A `hyprctl reload` puts the file's layout back, so the backend reads it again after a
-    // reload and sets the wanted ones back. The layout is also in the managed config, with the shortcut that
-    // switches (`hyprctl switchxkblayout all next`); writing it there is the installer's job.
-    property var keyboardLayouts: []
-    property string wantedLayouts: ""
-    property bool setAgain: false
-
+    // --- spec 013, front C: the keyboard layouts (research R6; spec 019, FR-040) -----------------------
+    // A write like any other keyboard value's (setConfigValues). What the compositor has now comes from
+    // the config's reads. After a reload, whether they come back is FileWins' decision, never this file's.
     // Only XKB layout names go into the command (a-z, 2–8 letters), whoever calls.
     function setKeyboardLayouts(list: var): string {
         if (!Array.isArray(list) || list.length === 0 || !list.every(x => /^[a-z]{2,8}$/.test(String(x))))
             return "error: not a list of layout names";
-        wantedLayouts = list.join(",");
-        if (layoutSet.running) {
-            setAgain = true;
-            return "ok";
-        }
-        layoutSet.command = Hyprland.usingLua
-            ? ["hyprctl", "eval", `hl.config({ input = { kb_layout = "${wantedLayouts}" } })`]
-            : ["hyprctl", "keyword", "input:kb_layout", wantedLayouts];
-        layoutSet.running = true;
-        return "ok";
-    }
-    function refreshKeyboardLayouts(): void {
-        if (!layoutQuery.running)
-            layoutQuery.running = true;
-    }
-
-    Process {
-        id: layoutSet
-        stdout: StdioCollector {
-            id: setOut
-        }
-        onExited: code => {
-            if (code !== 0 || !setOut.text.startsWith("ok"))
-                console.warn(`compositor: setting the keyboard layouts to "${root.wantedLayouts}" failed (${code}): ${setOut.text.trim()}`);
-            if (root.setAgain) {
-                root.setAgain = false;
-                root.setKeyboardLayouts(root.wantedLayouts.split(","));
-            } else {
-                root.refreshKeyboardLayouts();
-            }
-        }
-    }
-    Process {
-        id: layoutQuery
-        command: ["hyprctl", "getoption", "-j", "input:kb_layout"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const str = String(JSON.parse(text).str ?? "");
-                    root.keyboardLayouts = str === "" || str === "[[EMPTY]]" ? [] : str.split(",");
-                    // A reload went back to the file's layout: the wanted ones come back.
-                    if (root.wantedLayouts !== "" && str !== root.wantedLayouts && !layoutSet.running)
-                        root.setKeyboardLayouts(root.wantedLayouts.split(","));
-                } catch (e) {
-                    // keep the last known layouts
-                }
-            }
-        }
+        return setConfigValues({ kbLayout: list.join(",") });
     }
     // --- end front C ---------------------------------------------------------------------------------
 
+    // --- spec 019: the config file's values (contracts/compositor-adapter.md, research R1) ------------
+    // The session's id: the same while the compositor lives, new on a new login (proved, T003 P7).
+    readonly property string sessionId: String(Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") ?? "")
+    // The last read: { repeatDelay, repeatRate, kbOptions, kbLayout }, null before the first one.
+    property var configValues: null
+    // The keys of system/hypr/yorha-shell.lua, only to show (FR-030, research R2): the shell doesn't
+    // interpret the Lua, and lab/check-019 compares this list with that file's binds.
+    readonly property var shortcuts: [
+        { id: "pause", keys: "Esc", usesMod: true },
+        { id: "settings", keys: "I", usesMod: true },
+        { id: "wallpaper", keys: "T", usesMod: true },
+        { id: "log", keys: "N", usesMod: true },
+        { id: "dnd", keys: "CTRL+N", usesMod: true },
+        { id: "volumeUp", keys: "XF86AudioRaiseVolume", usesMod: false },
+        { id: "volumeDown", keys: "XF86AudioLowerVolume", usesMod: false },
+        { id: "mute", keys: "XF86AudioMute", usesMod: false },
+        { id: "micMute", keys: "XF86AudioMicMute", usesMod: false },
+        { id: "brightnessUp", keys: "XF86MonBrightnessUp", usesMod: false },
+        { id: "brightnessDown", keys: "XF86MonBrightnessDown", usesMod: false }
+    ]
+    // The modifier in use, read again after each reload, as the file runs again: nil is the default of
+    // yorha-shell.lua, SUPER. "" if the answer is no such thing.
+    property string shortcutModifier: ""
+    function modifierOf(reply: string): string {
+        const s = reply.trim();
+        if (s === "nil")
+            return "SUPER";
+        return /^[A-Z0-9_ +]+$/.test(s) ? s.replace(/ *\+ */g, "+") : "";
+    }
+    Process {
+        id: modifierQuery
+        command: ["hyprctl", "repl", "return YORHA_MOD"]
+        stdout: StdioCollector {
+            onStreamFinished: root.shortcutModifier = root.modifierOf(text)
+        }
+    }
+    // `repl`, `eval` and `dispatch` empty Hyprland's `configerrors` (the overlay stays; lab, 03.11), and
+    // the read that compares needs them (FR-042). So this runs only after a read of a config without
+    // errors, with no other read on its way: a config with errors keeps the person's `configerrors`.
+    property bool modifierDue: false
+    function readModifier(): void {
+        if (modifierDue && !configQuery.running && !(readRank[readNext] > 0)) {
+            modifierDue = false;
+            modifierQuery.running = true;
+        }
+    }
+    signal configRead(var values, string trigger, var errors)
+    signal configWriteDone(bool ok, string error)
+
+    // One batch request is one read, with no reload in the middle. Asked during a read, a read runs
+    // after it, keeping the strongest trigger: a reload's comparison is never lost to a poll.
+    readonly property var readRank: ({ poll: 0, start: 1, reload: 2 })
+    property string readTrigger: ""
+    property string readNext: ""
+    function readConfig(trigger: string): void {
+        // A write on its way when a reload arrives may land after it: then the value read is the
+        // write's, and not the file's, and the config's errors are gone (see modifierQuery). That read
+        // can't compare (see where it ends).
+        if (trigger === "reload" && (configSet.running || modifierQuery.running))
+            writeCrossedReload = true;
+        if (configQuery.running) {
+            if (readNext === "" || readRank[trigger] > readRank[readNext])
+                readNext = trigger;
+            return;
+        }
+        readTrigger = trigger;
+        readSerial = writeSerial;
+        configQuery.running = true;
+    }
+    property bool writeCrossedReload: false
+    // "[[EMPTY]]" is how getoption says an empty string (T003 P9).
+    function optionText(reply: var): string {
+        const s = String(reply?.str ?? "");
+        return s === "[[EMPTY]]" ? "" : s;
+    }
+    // The replies come one after the other: each one is a JSON value, and they are split where one
+    // ends. null if any of the five didn't come back whole: a read half done is no read at all.
+    function parseConfigReplies(text: string): var {
+        const parts = [];
+        let rest = text.trim();
+        while (rest !== "" && parts.length < 5) {
+            const cut = rest.indexOf("\n\n");
+            parts.push(cut < 0 ? rest : rest.slice(0, cut));
+            rest = cut < 0 ? "" : rest.slice(cut + 2).trim();
+        }
+        if (parts.length !== 5)
+            return null;
+        try {
+            const r = parts.map(p => JSON.parse(p));
+            if (!Number.isInteger(r[0].int) || !Number.isInteger(r[1].int) || typeof r[2].str !== "string"
+                    || typeof r[3].str !== "string" || !Array.isArray(r[4]))
+                return null;
+            return {
+                values: { repeatDelay: r[0].int, repeatRate: r[1].int, kbOptions: optionText(r[2]), kbLayout: optionText(r[3]) },
+                errors: r[4].map(x => String(x)).filter(x => x.trim() !== "")
+            };
+        } catch (e) {
+            return null;
+        }
+    }
+    Process {
+        id: configQuery
+        command: ["hyprctl", "--batch", "j/getoption input:repeat_delay ; j/getoption input:repeat_rate ; j/getoption input:kb_options ; j/getoption input:kb_layout ; j/configerrors"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const asked = root.readTrigger;
+                const read = root.parseConfigReplies(text);
+                if (!read) {
+                    console.info(`compositor: the config read (${asked}) didn't come back whole, nothing compared`);
+                    return;
+                }
+                // A poll that started before a write says nothing about it: that write's own read comes.
+                if (asked === "poll" && root.readSerial !== root.writeSerial)
+                    return;
+                if (JSON.stringify(read.values) !== JSON.stringify(root.configValues))
+                    root.configValues = read.values;
+                if (asked === "poll") {
+                    root.configRead(read.values, asked, read.errors);
+                    return;
+                }
+                // What is still waiting to be written came from what is saved, and comes back from it
+                // now if it is still saved: FileWins reapplies over this read.
+                root.writeAsked = {};
+                // "start" compares nothing and reapplies what is saved: the base stays, and the next
+                // reload looks again (FR-039).
+                const trigger = asked === "reload" && root.writeCrossedReload ? "start" : asked;
+                root.writeCrossedReload = false;
+                root.configRead(read.values, trigger, read.errors);
+                root.modifierDue = read.errors.length === 0;
+            }
+        }
+        onExited: {
+            root.flushWrite();
+            root.readModifier();
+            if (root.readNext === "")
+                return;
+            const next = root.readNext;
+            root.readNext = "";
+            root.readConfig(next);
+        }
+    }
+
+    // Only the keys of `map`, in one eval. Numbers are checked; texts only with ^[a-z0-9_:,]*$, because
+    // they go into the command (as setKeyboardLayouts). The last wanted one wins (research R3).
+    readonly property var configKeys: ({ repeatDelay: "repeat_delay", repeatRate: "repeat_rate", kbOptions: "kb_options", kbLayout: "kb_layout" })
+    property string writeCode: ""
+    property var writeAsked: ({})                // key → value, not sent yet
+    property int writeSerial: 0
+    property int readSerial: 0
+    function configLine(k: string, v: var): string {
+        return k === "repeatDelay" || k === "repeatRate" ? `${configKeys[k]} = ${v}` : `${configKeys[k]} = "${v}"`;
+    }
+    function problemIn(map: var): string {
+        for (const k of Object.keys(map)) {
+            const v = map[k];
+            if (!configKeys[k])
+                return `unknown value ${k}`;
+            if (k === "repeatDelay" || k === "repeatRate") {
+                if (!Number.isInteger(v) || v < 0 || v > 100000)
+                    return `${k} is not a whole number`;
+            } else if (typeof v !== "string" || !/^[a-z0-9_:,]*$/.test(v)) {
+                return `${k} has characters that can't go in the command`;
+            }
+        }
+        return "";
+    }
+    // From here on configValues already has what was asked: a write ends with a read, and a refused one
+    // goes back to the real value there. So the next change compares with what is on its way.
+    function setConfigValues(map: var): string {
+        const given = map ?? {};
+        const problem = problemIn(given);
+        if (problem !== "") {
+            configWriteDone(false, problem);
+            return `error: ${problem}`;
+        }
+        if (Object.keys(given).length === 0)
+            return "ok";
+        writeSerial++;
+        writeAsked = Object.assign({}, writeAsked, given);
+        if (configValues)
+            configValues = Object.assign({}, configValues, given);
+        flushWrite();
+        return "ok";
+    }
+    // Never during a read that compares, or with one waiting: what it finds has to be the file's value.
+    function flushWrite(): void {
+        const keys = Object.keys(writeAsked);
+        if (keys.length === 0 || configSet.running || (configQuery.running && readTrigger !== "poll")
+                || readRank[readNext] > 0)
+            return;
+        writeCode = `hl.config({ input = { ${keys.map(k => configLine(k, writeAsked[k])).join(", ")} } })`;
+        writeAsked = {};
+        configSet.command = ["hyprctl", "eval", writeCode];
+        configSet.running = true;
+    }
+    Process {
+        id: configSet
+        stdout: StdioCollector {
+            id: configSetOut
+        }
+        onExited: code => {
+            const good = code === 0 && configSetOut.text.startsWith("ok");
+            if (!good)
+                console.info(`compositor: "${root.writeCode}" failed (${code}): ${configSetOut.text.trim()}`);
+            root.configWriteDone(good, good ? "" : configSetOut.text.trim());
+            root.readConfig("poll");
+            root.flushWrite();
+        }
+    }
+    // --- end spec 019 ---------------------------------------------------------------------------------
+
     Component.onCompleted: {
         refresh("all");
-        refreshKeyboardLayouts();
+        readConfig("start");
     }
 
     // A scale change alone (`hyprctl eval 'hl.monitor(…)'`, as `lab/profile` does) raises no event
@@ -303,7 +538,7 @@ Item {
     Timer {
         id: scaleQuery
         interval: 100
-        onTriggered: monitorQuery.running = true
+        onTriggered: root.readMonitors()
     }
 
     // Quickshell updates its objects while handling the event, so signal after it.
@@ -311,10 +546,17 @@ Item {
         target: Hyprland
         function onRawEvent(event) {
             Qt.callLater(root.changed);
-            if (event.name.startsWith("monitor") || event.name.startsWith("focusedmon") || event.name === "configreloaded")
-                monitorQuery.running = true;
-            if (event.name === "configreloaded")
-                root.refreshKeyboardLayouts();         // and sets the wanted layouts again if they were lost
+            if (event.name === "submap")
+                root.submap = String(event.data ?? "");
+            if (event.name === "activewindowv2")       // "<address>", or nothing with no window in focus
+                root.nothingFocused = String(event.data ?? "").replace(/,/g, "").trim() === "";
+            if (event.name.startsWith("monitor") || event.name.startsWith("focusedmon"))
+                root.readMonitors();
+            if (event.name === "configreloaded") {
+                root.readConfig("reload");             // spec 019 (R1): the file's values, before any reapply
+                root.readMonitors();
+                windowsTimer.restart();
+            }
             if (root.windowEvents.includes(event.name))
                 windowsTimer.restart();
             // spec 008: full screen (R10, R11)
@@ -332,9 +574,8 @@ Item {
         "changefloatingmode", "workspace", "workspacev2", "createworkspace", "createworkspacev2",
         "destroyworkspace", "destroyworkspacev2", "moveworkspace", "moveworkspacev2",
         "renameworkspace", "activewindowv2", "fullscreen", "activespecial", "activespecialv2",
-        "monitoradded", "monitoraddedv2", "monitorremoved", "monitorremovedv2", "configreloaded"
+        "monitoradded", "monitoraddedv2", "monitorremoved", "monitorremovedv2"
     ]
-
     Timer {
         id: windowsTimer
         interval: 50
@@ -392,6 +633,7 @@ Item {
                 }
                 const next = list.filter(c => c && c.mapped !== false && root.validId(String(c.address ?? "")))
                     .map(c => root.windowOf(c));
+                root.windowsRead = true;
                 if (JSON.stringify(next) !== JSON.stringify(root.windows)) {
                     root.windows = next;
                     root.changed();

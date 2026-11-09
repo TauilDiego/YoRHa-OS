@@ -3,27 +3,53 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../strings"
 
 // User settings: managed defaults (config/defaults.json) overridden key by key by the user's
-// $XDG_CONFIG_HOME/yorha-os/shell.json. Updates never touch the user file (constitution III).
+// $XDG_CONFIG_HOME/<name>/shell.json. Updates never touch the user file (constitution III).
 Singleton {
     id: root
 
-    readonly property real uiScale: valid(merged.uiScale, 0.5, 3.0, "uiScale") ? merged.uiScale : defaults.uiScale
-    readonly property int barHeight: Math.round(Math.max(28, Math.min(96, Number(merged.barHeight) || defaults.barHeight)))
-    readonly property bool vignette: typeof merged.vignette === "boolean" ? merged.vignette : defaults.vignette
-    readonly property bool wallpaperMotion: typeof merged.wallpaperMotion === "boolean" ? merged.wallpaperMotion : defaults.wallpaperMotion
-    // Reduced motion: fades, the selector blink and wallpaper transitions become instant.
-    readonly property bool reduceMotion: typeof merged.reduceMotion === "boolean" ? merged.reduceMotion : defaults.reduceMotion
+    // spec 019 (FR-032, FR-033): SYSTEM › Appearance changes these two live and saves them, which wins
+    // over the config (keys below). A value of shell.json in range and off the menu's list still counts.
+    readonly property real uiScale: valueOf("shell.uiScale")
+    readonly property int barHeight: valueOf("shell.barHeight")
+    // The vignette, the background's motion and Reduce motion (spec 013 FR-016: every effect goes
+    // straight to its final state). From shell.json / defaults.json; SYSTEM › Appearance changes
+    // them live and saves them (keys below, "shell.<key>"), which wins over the config.
+    readonly property bool vignette: valueOf("shell.vignette")
+    readonly property bool wallpaperMotion: valueOf("shell.wallpaperMotion")
+    readonly property bool reduceMotion: valueOf("shell.reduceMotion")
 
     readonly property var defaults: parse(defaultsFile.text(), "defaults.json") ?? ({ uiScale: 1.0, barHeight: 68, vignette: true, wallpaperMotion: true, reduceMotion: false, barContrast: "normal", terminal: ["kitty"] })
-    readonly property var user: userFile.loaded ? (parse(userFile.text(), userFile.path) ?? ({})) : ({})
+    // spec 019 (FR-041): the user's file as it is, before the merge. FileWins compares only this.
+    // Set when a read ends, with userFileRead: "ok", "missing" (FileNotFound: no keys, which counts
+    // as an edit) or "unreadable" (no permission, invalid JSON, JSON that isn't an object: nothing
+    // is compared, FR-042). `user` is {} when there's nothing usable, as before.
+    property var user: ({})
+    signal userFileRead(string state)
+    property bool userFileMissing: false
+    function readUser(): void {
+        const text = userFile.text();
+        const d = parse(text, userFile.path);
+        const usable = d !== null && typeof d === "object" && !Array.isArray(d);
+        if (d !== null && !usable)
+            console.warn(`settings: ${userFile.path} is not a JSON object, ignoring it`);
+        user = usable ? d : {};
+        userFileMissing = false;
+        userFileRead(usable ? "ok" : "unreadable");
+    }
+    function rereadUser(): void {
+        userFile.reload();
+    }
+    function userReadFailed(error: int): void {
+        user = {};
+        userFileMissing = error === FileViewError.FileNotFound;
+        userFileRead(userFileMissing ? "missing" : "unreadable");
+    }
     readonly property var merged: Object.assign({}, defaults, user)
 
-    readonly property string userPath: {
-        const xdg = Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config");
-        return xdg + "/yorha-os/shell.json";
-    }
+    readonly property string userPath: Product.configPath("shell.json")
 
     function parse(text, name) {
         if (!text)
@@ -34,16 +60,6 @@ Singleton {
             console.warn(`settings: ${name} is not valid JSON, ignoring it (${e})`);
             return null;
         }
-    }
-
-    function valid(v, lo, hi, key) {
-        if (v === undefined)
-            return false;
-        if (typeof v !== "number" || v < lo || v > hi) {
-            console.warn(`settings: ${key} must be a number between ${lo} and ${hi}, using the default`);
-            return false;
-        }
-        return true;
     }
 
     // --- spec 004: wallpaper (research R12) ---------------------------------------------------
@@ -117,7 +133,25 @@ Singleton {
             return keys[k].values;
         if (k && keys[k].type === "bool")
             return [true, false];
+        if (k && keys[k].type === "levels")
+            return levelsWithCurrent(k);
         return [];
+    }
+    // spec 019 (FR-033): a "levels" key takes any number in its range, and a value off the menu's
+    // list (shell.json's 1.2) joins the list, in order, while it is the one in use.
+    function levelsWithCurrent(key: string): var {
+        const t = keys[key];
+        const v = valueOf(key);
+        return t.levels.includes(v) ? t.levels : t.levels.concat([v]).sort((a, b) => a - b);
+    }
+    // The texts of a "levels" key's levels, in the same order ("110%", "68 px").
+    function labelsOf(key: string): var {
+        const k = keyOf(key);
+        return k && keys[k].type === "levels" ? levelsOf(k).map(v => levelLabel(k, v)) : [];
+    }
+    function levelLabel(key: string, v: var): string {
+        const S = Strings.settings.sys;
+        return keys[key].unit === "%" ? S.scaleUnit.arg(Math.round(v * 100)) : S.pxUnit.arg(v);
     }
     function levelOf(key: string): var {
         if (key === "barContrast")
@@ -145,11 +179,22 @@ Singleton {
     //   input.kbLayouts: [] = the compositor's layout as it is (the Keyboard › Layouts option fills it).
     readonly property var keys: ({
         "shell.menuPresentation": { type: "choice", values: ["floating", "fullscreen"], fallback: "floating", config: ["menuPresentation"] },
+        // U13 (audit D-02): Appearance's toggles, bound to what the shell already does with them
+        "shell.vignette": { type: "bool", fallback: true, config: ["vignette"] },
+        "shell.wallpaperMotion": { type: "bool", fallback: true, config: ["wallpaperMotion"] },
+        "shell.reduceMotion": { type: "bool", fallback: false, config: ["reduceMotion"] },
+        // spec 019 (FR-032, FR-033): a number in a range, with the menu's levels; a value of shell.json
+        // off the list still counts and shows (levelsOf). `uiScale` and `barHeight`, above, read these.
+        "shell.uiScale": { type: "levels", levels: [0.9, 1, 1.1, 1.25], min: 0.5, max: 3, unit: "%", fallback: 1, config: ["uiScale"] },
+        "shell.barHeight": { type: "levels", levels: [40, 50, 68, 80], min: 28, max: 96, integer: true, unit: "px", fallback: 68, config: ["barHeight"] },
         "sound.ui": { type: "bool", fallback: true, config: ["sound", "ui"] },
         "sound.volume": { type: "int", min: 0, max: 100, fallback: 40, config: ["sound", "volume"] },
         "sound.folder": { type: "string", fallback: "", config: ["sound", "folder"] },
         "sound.bootLogin": { type: "bool", fallback: true, config: ["sound", "bootLogin"] },
-        "input.kbLayouts": { type: "layouts", fallback: [], config: ["kbLayouts"] }
+        "input.kbLayouts": { type: "layouts", fallback: [], config: ["kbLayouts"] },
+        // spec 015 (contracts/sinal.md): how a newer version stays on screen, and the automatic check
+        "updates.sign": { type: "choice", values: ["bar", "menu", "both", "login", "off"], fallback: "both", config: ["updates", "sign"] },
+        "updates.autoCheck": { type: "bool", fallback: true, config: ["updates", "autoCheck"] }
     })
     // The key of the table for `key` or "shell." + `key`, or "".
     function keyOf(key: string): string {
@@ -169,6 +214,8 @@ Singleton {
             return typeof v === "string";
         case "layouts":
             return Array.isArray(v) && v.length > 0 && v.every(x => typeof x === "string" && /^[a-z]{2,8}$/.test(x));
+        case "levels":
+            return typeof v === "number" && v >= t.min && v <= t.max && (!t.integer || Number.isInteger(v));
         }
         return false;
     }
@@ -210,6 +257,8 @@ Singleton {
     readonly property string soundFolder: valueOf("sound.folder")
     readonly property bool soundBootLogin: valueOf("sound.bootLogin")
     readonly property var kbLayouts: valueOf("input.kbLayouts")
+    readonly property string updateSign: valueOf("updates.sign")              // spec 015
+    readonly property bool updateAutoCheck: valueOf("updates.autoCheck")
     // --- end spec 013 --------------------------------------------------------------------------------
 
     // --- spec 007: the terminal that runs terminal apps (APPS, research R4) -----------------------
@@ -286,6 +335,25 @@ Singleton {
         path: root.userPath
         printErrors: false          // a missing user file is the normal case
         watchChanges: true
-        onFileChanged: reload()
+        // A reload asked while a read is in flight is dropped by FileView, and nothing reads again:
+        // read once the writing has stopped (truncate + write comes as two changes).
+        onFileChanged: userFileQuiet.restart()
+        onLoaded: root.readUser()
+        onLoadFailed: error => root.userReadFailed(error)
+    }
+    // A FileView only watches a folder that exists when it reads. While shell.json is missing, this one
+    // watches its folder, from the folder above: the folder showing up, or changing, reads the file again
+    // (spec 019), and that read also makes userFile watch the new folder.
+    FileView {
+        path: root.userFileMissing ? Product.configDir : ""
+        preload: false
+        printErrors: false
+        watchChanges: true
+        onFileChanged: userFileQuiet.restart()
+    }
+    Timer {
+        id: userFileQuiet
+        interval: 100
+        onTriggered: userFile.reload()
     }
 }

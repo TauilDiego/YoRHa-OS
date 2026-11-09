@@ -88,6 +88,8 @@ fica coberto pelo menu, e recriar a superfície dele traz ele pra frente. O plan
 
 ## R6. Keyboard › Layouts no Hyprland 0.56 (configuração em Lua)
 
+**Revista pela 019:** os layouts salvos voltam só enquanto o `kb_layout` do arquivo e o `kbLayouts` do `shell.json` não mudarem (FR-040 da 019).
+
 **Decisão:** a lista vira `input.kb_layout` (separado por vírgula), aplicada sem reiniciar por
 `hyprctl eval 'hl.config({ input = { kb_layout = "us,br" } })'` e gravada também na configuração
 gerenciada (o `hyprctl reload` volta ao arquivo). A troca é por um atalho de "próximo layout"
@@ -137,6 +139,10 @@ simples.
     latência menor. O shell escolhe ele com `//@ pragma Env QT_MEDIA_BACKEND=gstreamer`. O greeter fica
     no FFmpeg (`GreeterEnvironment`): ele não abre processos, e o GStreamer atrasava a tela de login em
     ~0,1 s (ver sondagem.md, "Na junção").
+    **Correção (06.11.2026, fix-laco-log):** "o GStreamer não tem o problema" está errado, e a causa
+    também. O laço é uma corrida do Qt Multimedia 6.12.0 quando a voz de um `SoundEffect` termina
+    sozinha, e acontece com FFmpeg, GStreamer e Pulse, com ou sem processo aberto. Quem segura é o guarda
+    do log em `bin/yorha`. O shell continua no GStreamer pela latência.
   - **Alternativa (fallback):** `Process` com `pw-play` (`pipewire-audio`).
   - O `Quickshell.Services.Pipewire` só lê e controla os nós (serve pra ler o volume), não toca som.
   - **Sondagem (T006):** tecla → som em até ~30 ms na VM (quantum de 21 ms), e `play()` repetido toca

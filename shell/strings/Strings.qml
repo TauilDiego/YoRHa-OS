@@ -2,11 +2,12 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import "../services"
 
 // Every fixed UI text, in English like the game (FR-018). Kept in one place for future i18n.
 Singleton {
     readonly property string cpu: "CPU"
-    readonly property string mem: "MEM"
+    readonly property string mem: "RAM"
     readonly property string vol: "VOL"
     readonly property string bat: "BAT"
     readonly property string system: "SYSTEM"
@@ -149,7 +150,7 @@ Singleton {
         readonly property string nowLabel: "NOW"
         readonly property string on: "ON"
         readonly property string off: "OFF"
-        readonly property string version: "YoRHa-OS %1 · Hyprland"    // %1 = Updater.versionLabel (spec 014)
+        readonly property string version: Product.pretty + " %1 · Hyprland"    // %1 = Updater.versionLabel (spec 014)
         readonly property string error: "Settings data unavailable."
         // key hints: the key, then what it does
         readonly property string keyUpDown: "↑↓"
@@ -167,6 +168,51 @@ Singleton {
         readonly property string mark: "Mark"
         readonly property string cancel: "Cancel"
         readonly property string done: "Done"
+        // spec 019: the texts of the SYSTEM rows the system answers (Sys* providers, FileWins)
+        readonly property SysStrings sys: SysStrings {}
+    }
+    component SysStrings: QtObject {
+        // why a row is dimmed (FR-004): what this machine lacks
+        readonly property string noOutput: "No sound output found."
+        readonly property string noMic: "No microphone found."
+        readonly property string noBacklight: "No backlight on this screen."
+        readonly property string noBrightnessctl: "brightnessctl is not installed, so this can't change here."
+        readonly property string noBattery: "No battery on this machine."
+        readonly property string noUpower: "UPower is not installed."
+        // a write the system refused: the row goes back to the real value and the card says so (FR-002)
+        readonly property string writeFailed: "That didn't work. This is the value in use."
+        readonly property string soundWriteFailed: "The sound system didn't accept that. This is the value in use."
+        readonly property string brightnessWriteFailed: "brightnessctl couldn't change the backlight. This is the value in use."
+        readonly property string compositorWriteFailed: "The compositor didn't accept that. This is the value in use."
+        // state notes
+        readonly property string micMuted: "The microphone is muted."
+        readonly property string custom: "Custom"                      // a Caps Lock rule of the person's
+        readonly property string charging: "charging"                  // "87% · charging"
+        readonly property string scaleUnit: "%1%"                      // Interface scale: "110%"
+        readonly property string pxUnit: "%1 px"                       // Top bar height: "68 px"
+        readonly property string msUnit: "%1 ms"                       // Repeat delay: "300 ms"
+        readonly property string empty: "—"                            // a list with nothing in it
+        // Caps Lock's values
+        readonly property string capsLock: "Caps Lock"
+        readonly property string capsEscape: "Escape"
+        readonly property string capsControl: "Control"
+        // Keyboard › Shortcuts (FR-030): what each key of yorha-shell.lua does, by the backend's id
+        readonly property string modifierUnknown: "The compositor didn't say which key is the modifier, so this list shows SUPER."
+        readonly property var shortcutNames: ({
+            pause: "Pause menu",
+            settings: "System settings",
+            wallpaper: "Wallpaper picker",
+            log: "Text log",
+            dnd: "Do not disturb",
+            volumeUp: "Volume up",
+            volumeDown: "Volume down",
+            mute: "Mute",
+            micMute: "Microphone mute",
+            brightnessUp: "Brightness up",
+            brightnessDown: "Brightness down"
+        })
+        // the catalog of proof (shell/fixtures/settings-proof.json)
+        readonly property string proofWriteFailed: "The proof provider refused that write."
     }
 
     // --- spec 004: wallpaper (picker, catalog, transitions) --------------------------------------
@@ -183,6 +229,9 @@ Singleton {
         readonly property string enterCloses: "Enter closes this window."
         readonly property string noTerminalTitle: "No terminal to update in"
         readonly property string noTerminalBody: "Run in a terminal: %1 update"
+        // spec 015 (contracts/sinal.md): the sign of a newer version
+        readonly property string barTag: "UPDATE"             // the top bar's ■ UPDATE <version>
+        readonly property var signLabels: ["Bar", "Menu", "Bar and menu", "Each login", "Off"]   // Settings "updates.sign", in order
     }
     readonly property WallpaperStrings wallpaper: WallpaperStrings {}
     component WallpaperStrings: QtObject {
@@ -236,7 +285,7 @@ Singleton {
         readonly property string mark: "●"
         readonly property string separator: " · "
         readonly property string listSeparator: ", "
-        readonly property string footer: "YoRHa-OS %1 · %2"         // %1 = the version, %2 = how many monitors
+        readonly property string footer: Product.pretty + " %1 · %2"         // %1 = the version, %2 = how many monitors
         readonly property string oneMonitor: "1 monitor"
         readonly property string manyMonitors: "%1 monitors"
     }
@@ -279,6 +328,8 @@ Singleton {
         readonly property string opened: "Opened: %1 times"
         readonly property string openedOnce: "Opened: once"
         readonly property string neverOpened: "Not opened yet"
+        readonly property string runningWindow: "Running: 1 window"
+        readonly property string runningWindows: "Running: %1 windows"
         readonly property string appOptions: "Options"
         readonly property string workspace: "Workspace"
         readonly property string current: "Current"
@@ -367,7 +418,7 @@ Singleton {
         // the text log
         readonly property string title: "LOG"
         readonly property string subtitle: "-Transmissions"
-        readonly property string footer: "YoRHa-OS %1 · notification server"   // %1 = the version
+        readonly property string footer: Product.pretty + " %1 · notification server"   // %1 = the version
         readonly property string now: "NOW"
         readonly property string earlier: "EARLIER"
         readonly property string newTag: "NEW"
@@ -435,7 +486,7 @@ Singleton {
         readonly property string counterLog: "LOG"
         readonly property string counterDnd: "DND"
         // the system's voice (FR-003)
-        readonly property var voices: ({ relay: "Relay 01", yorhaos: "YoRHa-OS", system: "System" })
+        readonly property var voices: ({ relay: "Relay 01", yorhaos: Product.pretty, system: "System" })
         readonly property string serverMissing: "Notification server unavailable"
         readonly property string serverMissingText: "Another program owns the notification name (%1). Transmissions stay off until it quits."
         // the Notifications category of the settings (FR-039, FR-042)
@@ -448,7 +499,7 @@ Singleton {
         readonly property var prefValues: ({
             position: ["Corner", "Top band", "Subtitle"],
             osdPosition: ["Bottom", "Top"],
-            voice: ["Relay 01", "YoRHa-OS", "System"],
+            voice: ["Relay 01", Product.pretty, "System"],
             log: ["Session only", "Saved"],
             logSize: ["100", "50", "200"],
             monitor: ["Focused"],
@@ -460,11 +511,11 @@ Singleton {
             dnd: "Keeps transmissions off the screen. Critical ones still show, and everything waits in the text log. The top bar shows DND and the unread count. Default: Off.",
             position: "Where transmissions appear. Corner: under the top bar, on the right. Top band: full-width bands under the bar. Subtitle: centered at the bottom, like the Pod's lines. Default: Corner.",
             osdPosition: "Where the volume, microphone and brightness display appears: centered at the bottom, or under the top bar. Default: Bottom.",
-            voice: "The name YoRHa-OS speaks with in its own messages. Apps keep their own names. Default: Relay 01.",
+            voice: "The name " + Product.pretty + " speaks with in its own messages. Apps keep their own names. Default: Relay 01.",
             log: "Session only keeps the text log in memory until you log out. Saved also writes the last messages to disk, readable only by you; going back to Session only deletes that file. Default: Session only.",
             logSize: "How many transmissions the text log keeps. The oldest go first. Default: 100.",
             monitor: "Where transmissions appear: the focused monitor when they arrive, or always the same one. Default: Focused.",
-            onScreen: "How many transmissions show at once. When one more arrives, the oldest moves to the text log. Default: 3.",
+            onScreen: "How many transmissions show at once, at most, in Corner and Subtitle; Top band shows one at a time. When one more arrives, or the stack no longer fits the screen, the oldest moves to the text log. Default: 3.",
             duration: "How long transmissions stay on screen, unless the app asks for a time. Short is two thirds; Long is half again. Default: Normal.",
             typing: "Types the text in, as the Pod speaks. Off shows it whole at once. Default: On.",
             fullscreen: "With a full-screen window in focus, Hold keeps transmissions in the text log, as do not disturb does; Show lets them through. Default: Hold."

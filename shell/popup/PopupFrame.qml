@@ -15,8 +15,8 @@ import "../services"
 // it, a plain rule over the footer, a text on the footer's left, the key hints on its right and
 // the vignette on top. A click on the ink emits dismissed(); clicks on the panel stay there.
 // The body (default property) fills the panel; it is laid out in px of a 1612×908 game-px frame
-// times `s` = min(panel height / 908, panel width / 1612) × uiScale. On screens taller than 16:9
-// the extra height goes above the footer, which stays at the panel's bottom.
+// times `s` = min(panel height / 908, panel width / 1612), the panel growing with uiScale. On screens
+// taller than 16:9 the extra height goes above the footer, which stays at the panel's bottom.
 // PopupWindow puts it in a window; the gallery shows it as a miniature.
 // spec 007: with `tabs` (the pause menu), the panel draws the game's tab bar at y 26 (the tab `tab`
 // selected and reaching the dotted rule, the others normal or hovered, no kite), the title at y 127
@@ -55,7 +55,7 @@ Item {
     property var keys: []
     default property alias content: body.data
     // spec 007
-    property var tabs: []                        // [{ label }]
+    property var tabs: []                        // [{ label, tag }] (tag: spec 015, optional)
     property int tab: 0
     property bool clock: false
     property int hoveredTab: -1                  // the gallery: a tab drawn hovered without the pointer
@@ -122,11 +122,19 @@ Item {
     // The third tick: the first frames are out and shown (making them can take a while: the shader,
     // the texture, the compositor mapping the surface), so no part of the grid is spent before it
     // shows. In the lab VM the grid still shows for 60–150 ms (its first frames come irregularly).
+    // U13: a pop-up kept made while hidden (the pause menu) may get a tick at once, in the same event
+    // as the open, from a frame drawn before it showed; only ticks after that count.
     FrameAnimation {
         id: firstFrame
         property int ticks: 0
-        onRunningChanged: if (running) ticks = 0
+        property real startedAt: 0
+        onRunningChanged: if (running) {
+            ticks = 0;
+            startedAt = Date.now();
+        }
         onTriggered: {
+            if (Date.now() - startedAt < 2)
+                return;
             if (++ticks < 3)
                 return;
             stop();
@@ -362,15 +370,18 @@ Item {
         }
     }
 
-    readonly property real s: Math.min(shareH / Tokens.space.popupH, shareW / Tokens.space.popupW) * Settings.uiScale
+    // spec 019 (FR-034): Interface scale zooms the floating panel with what is in it, so every layout
+    // keeps its 1612×908 game-px frame and fits at any scale. The panel stops growing at the whole area.
+    readonly property real zoom: Math.min(Settings.uiScale, 1 / Tokens.space.popupShare)
+    readonly property real s: Math.min(shareH / Tokens.space.popupH, shareW / Tokens.space.popupW)
     readonly property Item panel: panelItem
 
     // Edges on the monitor's physical pixels, as the other surfaces do.
     readonly property var window: QsWindow.window
     readonly property real dpr: Tokens.scaleOf(window?.screen?.name ?? "")
     // The floating panel's size (it sets `s` in both presentations), and the panel's.
-    readonly property real shareW: Tokens.snap(width * Tokens.space.popupShare, dpr)
-    readonly property real shareH: Tokens.snap(height * Tokens.space.popupShare, dpr)
+    readonly property real shareW: Tokens.snap(width * Tokens.space.popupShare * zoom, dpr)
+    readonly property real shareH: Tokens.snap(height * Tokens.space.popupShare * zoom, dpr)
     // spec 013, front B (FR-013): the panel grows from the floating size to the whole area by `morph`
     // (0 floating, 1 full screen), which follows `presentation` over Tokens.motion.popupFade (at once
     // with Tokens.instant). Switching with the menu open is just this number moving.
@@ -400,7 +411,7 @@ Item {
     function tabGeometry(i: int): var {
         const g = tabBar.tabGeometry(i);
         const p = tabBar.mapToItem(null, 0, 0);
-        return { x: g.x, y: Math.round(p.y), w: g.w, h: tabBar.bandH };
+        return { x: g.x, y: Math.round(p.y), w: g.w, h: tabBar.bandH, tag: g.tag, tagBox: g.tagBox ?? null };    // tag: spec 015
     }
 
     Rectangle {
@@ -492,7 +503,10 @@ Item {
         TabBar {
             id: tabBar
             x: root.inset + root.u(48)
-            y: root.u(Tokens.space.pauseTabsY)
+            // On the physical grid (spec 015): at a half physical px the selected tab's clipped
+            // plate and a resting tab's band round their top edge apart (1 px at 1.5), and the NEW
+            // badge above SYSTEM would seem to move when the tab is selected.
+            y: Tokens.snap(root.u(Tokens.space.pauseTabsY), root.dpr)
             width: parent.width - 2 * x
             visible: root.tabbed
             s: root.s
@@ -501,6 +515,7 @@ Item {
             buildT: root.buildT
             model: root.tabs.map((t, i) => ({
                 label: t.label,
+                tag: t.tag ?? "",
                 state: i === root.tab ? "selected" : i === tabBar.hoveredIndex || i === root.hoveredTab ? "hovered" : "normal"
             }))
             onActivated: index => root.tabClicked(index)

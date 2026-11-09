@@ -1,57 +1,95 @@
 #!/usr/bin/env bash
-# yorha: install, update and run the YoRHa-OS shell (spec 014, contracts/cli.md). Method D of spec
+# yorha: install, update and run the YoRHa-Shell shell (spec 014, contracts/cli.md). Method D of spec
 # 005: each version lives in $YORHA_HOME/versions/<v>; "current" is a symlink switched atomically.
 # Runs as the person; root only through sudo, after a yes.
 set -euo pipefail
 YORHA_ROOT=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
+# shellcheck source=lib/yorha/name.sh
 source "$YORHA_ROOT/lib/yorha/name.sh"
+# shellcheck source=lib/yorha/common.sh
 source "$YORHA_ROOT/lib/yorha/common.sh"
+# shellcheck source=lib/yorha/deps.sh
 source "$YORHA_ROOT/lib/yorha/deps.sh"
+# shellcheck source=lib/yorha/channel.sh
+source "$YORHA_ROOT/lib/yorha/channel.sh"
+# shellcheck source=lib/yorha/rename.sh
+source "$YORHA_ROOT/lib/yorha/rename.sh"
 [[ $EUID -ne 0 ]] || yorha_fail "run as your user, not root"
 
 usage() {
     cat >&2 <<USAGE
-usage: $YORHA_CMD version | status | update [--check [--json]] | rollback | migrate
+usage: $YORHA_CMD version | status | channel [stable|testing] | update [--check [--json]] | rollback | migrate
        $YORHA_CMD shell start|restart | ipc <args…> | boot-login install|uninstall|status | uninstall
 USAGE
     exit 2
 }
 
 cmd_status() {
-    local cur prev channel running
+    local cur prev channel origins running
     cur=$(yorha_current)
     prev=$(cat "$YORHA_HOME/previous" 2>/dev/null || true)
-    channel=$(cat "$YORHA_HOME/channel" 2>/dev/null || true)
+    channel=$(yorha_channel)
+    [[ -n ${YORHA_CHANNEL:-} ]] && channel+=" (YORHA_CHANNEL)"
+    origins=$(yorha_origins | paste -sd' ' | sed 's/ /, /g')
+    [[ -n ${YORHA_ORIGIN:-} ]] && origins+=" (YORHA_ORIGIN)"
     [[ -s $(run_dir)/shell.pid ]] && running="yes (pid $(cat "$(run_dir)/shell.pid"))" || running=no
     printf '%s %s\n' "$YORHA_PRETTY" "${cur:-not installed}"
     printf '  previous:  %s\n' "${prev:-none}"
-    printf '  channel:   %s\n' "${channel:-none}"
+    printf '  channel:   %s\n' "$channel"
+    printf '  origins:   %s\n' "${origins:-none}"
     printf '  folder:    %s\n' "$YORHA_HOME"
     printf '  shell:     %s\n' "$running"
+    # spec 015 T022 (front C): after a change of name, the new hyprland.lua line.
+    if has_include_line; then yorha_rename_status 0; else yorha_rename_status 1; fi
 }
 
-# --- versions (US2, research R2) ----------------------------------------------------------------------
-channel() { cat "$YORHA_HOME/channel" 2>/dev/null || true; }
+# --- versions (US2, research R2; spec 015: the channel core in lib/yorha/channel.sh) --------------
+# The update is three steps, each its own function (spec 015, T009): update_check asks the channel,
+# update_fetch brings a version into versions/<v>, update_finish puts it in use.
 # Test hook (the lab's check-014, SC-004): YORHA_TEST_STOP_AT=download|unpacked|switched kills the
 # update right there, as a crash or a power cut would.
 test_stop() { [[ ${YORHA_TEST_STOP_AT:-} == "$1" ]] && { yorha_say "test stop at $1"; kill -9 $$; }; return 0; }
 is_newer() { [[ $1 != "$2" && $(printf '%s\n' "$1" "$2" | sort -V | tail -1) == "$1" ]]; }
 
-# Download, check and prepare version $1 into versions/$1 (nothing in use is touched).
-fetch() {
-    local v=$1 ch dl f tmp
+# An update error: a line on stderr, or a JSON object with --json. $1 message, $2 exit code. Uses the
+# caller's json and cur.
+update_err() {
+    if ((${json:-0})); then
+        printf '{"current":"%s","channel":"%s","error":"%s"}\n' "${cur:-}" "$(yorha_channel)" "$1"
+        exit "$2"
+    fi
+    yorha_fail "$1" "$2"
+}
+
+# The newest version of the channel: sets the caller's latest and origin (the origin that answered).
+update_check() {
+    local out
+    out=$(yorha_latest) || update_err "no origin answered ($(yorha_origins | tr '\n' ' ' | sed 's/ $//')); nothing changed" 1
+    latest=${out%% *}
+    origin=${out#* }
+}
+
+# Download, check and prepare version $1 into versions/$1 (nothing in use is touched). The download
+# starts at the caller's origin (the one that answered update_check), then the other origins.
+update_fetch() {
+    local v=$1 dl tmp got pkg rc=0
     [[ -d $YORHA_HOME/versions/$v ]] && return 0
-    ch=$(channel); dl="$YORHA_HOME/downloads/$v"   # a leftover of an interrupted update is redone
+    dl="$YORHA_HOME/downloads/$v"      # a leftover of an interrupted update is redone
     rm -rf "$dl" && mkdir -p "$dl"
     yorha_say "downloading $v"
-    for f in "$YORHA_NAME-$v.tar.gz" "$YORHA_NAME-$v.tar.gz.sha256"; do
-        curl -fsS -o "$dl/$f" "$ch/$f" || { rm -rf "$dl"; yorha_fail "download of $f failed; nothing changed"; }
-    done
-    (cd "$dl" && sha256sum --quiet -c "$YORHA_NAME-$v.tar.gz.sha256") || { rm -rf "$dl"; yorha_fail "checksum mismatch for $v; refusing, nothing changed" 4; }
+    got=$(yorha_fetch_release "$v" "$dl" "" "${origin:-}") || rc=$?
+    case $rc in
+        0) ;;
+        4) rm -rf "$dl"; yorha_fail "checksum mismatch for $v; refusing, nothing changed" 4 ;;
+        *) rm -rf "$dl"; yorha_fail "download of $v failed; nothing changed" ;;
+    esac
     test_stop download
     tmp="$YORHA_HOME/versions/.$v.part"
     rm -rf "$tmp" && mkdir -p "$tmp"
-    tar -xzf "$dl/$YORHA_NAME-$v.tar.gz" -C "$tmp" --strip-components=1
+    # The package the release's manifest names: it may carry another product name (then the
+    # version's own lib/yorha/name.sh, and the third field of $got, say which).
+    pkg=$(cut -d' ' -f2 <<<"$got")
+    tar -xzf "$dl/$pkg" -C "$tmp" --strip-components=1
     yorha_deps_ensure "$tmp/system/deps" >/dev/null || yorha_say "a dependency of $v is missing (see: $YORHA_CMD status)"
     yorha_prepare "$tmp"
     test_stop unpacked
@@ -59,26 +97,89 @@ fetch() {
     rm -rf "$dl"
 }
 
+# Put the fetched version $2 in use over $1: copy the state, switch, migrate, prune, restart the shell.
+# Spec 015: only for a fetched version from before 015, which has no _finish-update (see update_handover).
+update_finish() {
+    local cur=$1 v=$2 new="$YORHA_HOME/versions/$2"
+    yorha_backup_state "$cur" >/dev/null
+    yorha_switch "$v"
+    test_stop switched
+    "$new/bin/$YORHA_CMD" migrate --from "$cur" || yorha_fail "the update to $v stopped at a migration; $YORHA_CMD rollback goes back to $cur" 5
+    yorha_prune
+    "$new/bin/$YORHA_CMD" shell restart >/dev/null || true
+    yorha_say "updated to $v (previous: $cur; $YORHA_CMD rollback goes back)"
+}
+
+# Spec 015 (research R6): the fetched version $2 finishes the update itself (_finish-update), since
+# only it knows its own name; the command is the one its own name.sh says.
+update_handover() {
+    local cur=$1 v=$2 new="$YORHA_HOME/versions/$2" cmd
+    cmd=$(yorha_name_of "$new" | sed -n 2p)
+    if [[ -n $cmd && -x $new/bin/$cmd ]] && grep -q '_finish-update' "$new/bin/$cmd"; then
+        exec "$new/bin/$cmd" _finish-update --from "$cur" --from-home "$YORHA_HOME"
+    fi
+    update_finish "$cur" "$v"
+}
+
+# Stop the qs whose pid is in run folder $1 (default: this name's); the supervisor brings up the
+# version in use, or follows a change of name.
+stop_shell() {
+    local pid
+    pid=$(cat "${1:-$(run_dir)}/shell.pid" 2>/dev/null || true)
+    [[ -n $pid ]] && kill "$pid" 2>/dev/null
+}
+
+# In the new version, called by the update of the version in use ($cur, installed in --from-home):
+# change the name if this version has another one (lib/yorha/rename.sh), copy the state, switch,
+# migrate, prune, restart the shell.
+cmd__finish_update() {
+    local cur="" from_home="" v rd renamed=0 o
+    while (($#)); do
+        case $1 in
+            --from) cur=${2:?--from <version>}; shift ;;
+            --from-home) from_home=${2:?--from-home <folder>}; shift ;;
+            *) usage ;;
+        esac
+        shift
+    done
+    [[ -n $cur && -n $from_home ]] || usage
+    v=$(yorha_version_of "$YORHA_ROOT")
+    rd=$(run_dir)
+    if [[ $from_home != "$YORHA_HOME" ]]; then
+        mapfile -t o < <(yorha_name_of "$from_home/versions/$cur") || true
+        ((${#o[@]} == 6)) || yorha_fail "cannot read the name of $from_home/versions/$cur; nothing changed" 1
+        YORHA_STATE=${o[4]} yorha_backup_state "$cur" >/dev/null     # the state as it was, under the old name
+        rd="${XDG_RUNTIME_DIR:-/tmp}/${o[0]}"                        # where the running shell is
+        yorha_rename_forward "$from_home/versions/$cur"
+        YORHA_ROOT="$YORHA_HOME/versions/$v"
+        renamed=1
+    else
+        yorha_backup_state "$cur" >/dev/null
+    fi
+    yorha_switch "$v"
+    test_stop switched
+    yorha_migrate "$YORHA_ROOT" "$cur" || yorha_fail "the update to $v stopped at a migration; $YORHA_CMD rollback goes back to $cur" 5
+    yorha_prune
+    stop_shell "$rd" || true
+    yorha_say "updated to $v (previous: $cur; $YORHA_CMD rollback goes back)"
+    if ((renamed)); then if has_include_line; then yorha_rename_notes 0; else yorha_rename_notes 1; fi; fi
+    return 0
+}
+
 cmd_update() {
-    local check=0 json=0 ch latest cur new
+    local check=0 json=0 latest="" origin="" cur a
     while (($#)); do
         case $1 in --check) check=1 ;; --json) json=1 ;; *) usage ;; esac
         shift
     done
     cur=$(yorha_current)
-    ch=$(channel)
-    err() {   # $1 message, $2 exit code
-        if ((json)); then printf '{"current":"%s","error":"%s"}\n' "$cur" "$1"; exit "$2"; fi
-        yorha_fail "$1" "$2"
-    }
-    [[ -n $cur ]] || err "not installed" 1
-    [[ -n $ch ]] || err "no channel set in $YORHA_HOME/channel" 1
-    latest=$(curl -fsS --max-time 20 "$ch/latest" | tr -d '[:space:]') || err "could not reach $ch; nothing changed" 1
-    [[ $latest =~ ^[0-9]+(\.[0-9]+)+$ ]] || err "bad version '$latest' from $ch" 1
+    [[ -n $cur ]] || update_err "not installed" 1
+    update_check
     if ((check)); then
         if ((json)); then
             is_newer "$latest" "$cur" && a=true || a=false
-            printf '{"current":"%s","latest":"%s","available":%s}\n' "$cur" "$latest" "$a"
+            printf '{"current":"%s","latest":"%s","available":%s,"channel":"%s","origin":"%s"}\n' \
+                "$cur" "$latest" "$a" "$(yorha_channel)" "$origin"
         else
             is_newer "$latest" "$cur" && echo "available $latest" || echo "up-to-date"
         fi
@@ -97,23 +198,43 @@ cmd_update() {
         yorha_say "up to date ($cur)"
         return 0
     fi
-    fetch "$latest"
-    new="$YORHA_HOME/versions/$latest"
-    yorha_backup_state "$cur" >/dev/null
-    yorha_switch "$latest"
-    test_stop switched
-    "$new/bin/$YORHA_CMD" migrate --from "$cur" || yorha_fail "the update to $latest stopped at a migration; $YORHA_CMD rollback goes back to $cur" 5
-    yorha_prune
-    "$new/bin/$YORHA_CMD" shell restart >/dev/null || true
-    yorha_say "updated to $latest (previous: $cur; $YORHA_CMD rollback goes back)"
+    update_fetch "$latest"
+    update_handover "$cur" "$latest"
+}
+
+# The channel (contracts/cli.md): without an argument, print it; with stable or testing, keep it in
+# $YORHA_HOME/channel, where the next check (the shell's or `update`) reads it.
+cmd_channel() {
+    local c=${1:-}
+    if [[ -z $c ]]; then
+        yorha_channel
+        return 0
+    fi
+    (($# == 1)) && [[ $c == stable || $c == testing ]] || yorha_fail "the channel is stable or testing, not '$*'" 2
+    [[ -n $(yorha_current) ]] || yorha_fail "not installed"
+    echo "$c" > "$YORHA_HOME/channel.tmp" && mv -f "$YORHA_HOME/channel.tmp" "$YORHA_HOME/channel"
+    yorha_say "channel $c; the next check uses it ($YORHA_CMD update --check)"
+    [[ -z ${YORHA_CHANNEL:-} ]] || yorha_say "YORHA_CHANNEL=$YORHA_CHANNEL is set and wins while it is"
 }
 
 # Back to the version before the last update, with the state as it was before that update.
+# Spec 015: when the previous version has another name, the name changes back first: the same move
+# as an update's (lib/yorha/rename.sh), in the other direction, and the rest runs under that name.
 cmd_rollback() {
-    local cur prev state
+    local cur prev state o rd from="" here
     cur=$(yorha_current)
     prev=$(cat "$YORHA_HOME/previous" 2>/dev/null || true)
     [[ -n $prev && -d $YORHA_HOME/versions/$prev ]] || yorha_fail "no previous version to go back to" 3
+    rd=$(run_dir)
+    mapfile -t o < <(yorha_name_of "$YORHA_HOME/versions/$prev") || true
+    if ((${#o[@]} == 6)) && [[ ${o[0]} != "$YORHA_NAME" ]]; then
+        here="$YORHA_HOME/versions/$cur"
+        # From here on, the previous version's name.
+        # shellcheck source=/dev/null
+        source "$YORHA_HOME/versions/$prev/lib/yorha/name.sh"
+        yorha_rename_forward "$here"
+        from=$(cat "$YORHA_STATE/renamed-from")
+    fi
     yorha_switch "$prev"
     rm -f "$YORHA_HOME/previous"
     if [[ -d $YORHA_STATE/backups/$prev ]]; then
@@ -123,8 +244,12 @@ cmd_rollback() {
     else
         state="no copy of the state from $prev; state left as is"
     fi
-    "$YORHA_HOME/current/bin/$YORHA_CMD" shell restart >/dev/null || true
+    # The restored state is from before the change of name: say again where the name came from.
+    [[ -n $from ]] && printf '%s\n' "$from" > "$YORHA_STATE/renamed-from"
+    stop_shell "$rd" || true
     yorha_say "rolled back from $cur to $prev ($state)"
+    if [[ -n $from ]]; then if has_include_line; then yorha_rename_notes 0; else yorha_rename_notes 1; fi; fi
+    return 0
 }
 
 cmd_migrate() {
@@ -138,16 +263,86 @@ cmd_migrate() {
 run_dir() { printf '%s/%s' "${XDG_RUNTIME_DIR:-/tmp}" "$YORHA_NAME"; }
 shell_root() { readlink -f "$YORHA_HOME/current"; }
 
+# --- the log guard --------------------------------------------------------------------------------------
+# A qs stuck in a log loop (the QSocketNotifier one writes ~190k lines/s) must not take the session down.
+# It writes in two places nothing else limits: stdout/stderr, redirected to shell.log on the disk, and
+# Quickshell's own log.log + log.qslog in $XDG_RUNTIME_DIR/quickshell/by-id/<id>/, a tmpfs shared with the
+# rest of the session (it filled up and Xwayland aborted). Quickshell has no switch for those two, so the guard
+# looks from outside. It is a poll, not a pipe: programs started from the shell inherit its stderr and would
+# die with SIGPIPE if a pipe's reader went away.
+#   growth over SHELL_LOG_FLOOD in one poll: a loop, not a chatty shell. Kill qs; the supervisor restarts it.
+#   shell.log over SHELL_LOG_CAP: keep the last part, in place (qs appends, so its offset follows).
+#   Quickshell's two files over SHELL_RUN_CAP: only a restart empties them. Kill qs.
+# The supervisor waits longer after each kill in a row (up to 60 s), unless the qs that flooded had been up
+# for SHELL_FLOOD_FORGET: then it is an isolated flood, not the same loop coming back, and the count restarts.
+SHELL_LOG_POLL=${YORHA_LOG_POLL:-2}                   # seconds
+SHELL_LOG_FLOOD=${YORHA_LOG_FLOOD:-$((8 * 1048576))}  # bytes per poll, in all three files
+SHELL_LOG_CAP=${YORHA_LOG_CAP:-$((20 * 1048576))}     # bytes
+SHELL_LOG_KEEP=$((1048576))                           # bytes kept when shell.log is cut
+SHELL_RUN_CAP=${YORHA_RUN_CAP:-$((128 * 1048576))}    # bytes
+SHELL_FLOOD_FORGET=${YORHA_FLOOD_FORGET:-300}         # seconds
+
+# The folder of a running qs (by-pid is a link Quickshell makes when it starts).
+qs_run_dir() { readlink -f "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/quickshell/by-pid/$1" 2>/dev/null || true; }
+file_bytes() { stat -c %s -- "$1" 2>/dev/null || echo 0; }
+
+shell_log_guard() {
+    local qspid=$1 log=$2 flag=$3 dir now total last=-1 tmp
+    while kill -0 "$qspid" 2>/dev/null; do
+        sleep "$SHELL_LOG_POLL"
+        dir=$(qs_run_dir "$qspid")
+        now=$(file_bytes "$log")
+        total=$((now + $(file_bytes "$dir/log.log") + $(file_bytes "$dir/log.qslog")))
+        if ((last >= 0 && total - last > SHELL_LOG_FLOOD)); then
+            echo "flood $((total - last)) bytes in ${SHELL_LOG_POLL}s" >"$flag"
+            kill -9 "$qspid" 2>/dev/null || true
+            return 0
+        fi
+        if ((total - now > SHELL_RUN_CAP)); then
+            echo "run dir over $SHELL_RUN_CAP bytes" >"$flag"
+            kill -9 "$qspid" 2>/dev/null || true
+            return 0
+        fi
+        if ((now > SHELL_LOG_CAP)); then
+            tmp="$log.cut"
+            tail -c "$SHELL_LOG_KEEP" -- "$log" >"$tmp" && cat -- "$tmp" >"$log"
+            rm -f -- "$tmp"
+            now=$(file_bytes "$log")
+            total=$((now + $(file_bytes "$dir/log.log") + $(file_bytes "$dir/log.qslog")))
+        fi
+        last=$total
+    done
+}
+
+# After the guard killed a qs: shell.log cut to what a bug report needs, with the reason at the end, and the
+# dead instance's run folder gone (a flood's is what filled the tmpfs; it holds the same lines).
+shell_log_after_flood() {
+    local log=$1 flag=$2 dir=$3 why tmp
+    why=$(cat -- "$flag"); rm -f -- "$flag"
+    tmp="$log.cut"
+    { head -c 65536 -- "$log"; printf '\n[%s log guard: qs killed at %s: %s; log cut]\n' "$YORHA_CMD" "$(date -Is)" "$why"; } >"$tmp" 2>/dev/null \
+        && mv -f -- "$tmp" "$log"
+    [[ -n $dir && $dir == */quickshell/by-id/* ]] && rm -rf -- "$dir"
+    return 0
+}
+
 # Supervise qs on the version in use: one instance (a lock), restarted when it exits, so that
 # `shell restart` (and an update) bring up whatever "current" points at. Stops when uninstalled.
 # --relaunch: the same supervisor, re-executed from a newer version (it keeps the lock on fd 9).
 cmd_shell_start() {
-    local rd root qspid log
+    local rd root qspid log to guardpid flag rundir started floods=0
     rd=$(run_dir); mkdir -p "$rd" "$YORHA_STATE"
     # Quickshell only watches the applications folder if it exists when it starts; without it, an app
     # installed later stays out of the APPS tab until a restart (spec 007, T041; PLAN, S3).
     mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/applications"
-    if [[ ${1:-} != --relaunch ]]; then
+    if [[ ${1:-} == --relaunch ]]; then
+        # Followed a change of name (spec 015): hold the lock of this name's run folder instead. A
+        # child that inherited the old lock may still hold this one; the relaunch goes on anyway.
+        if [[ $(readlink "/proc/$$/fd/9" 2>/dev/null) != "$rd/shell.lock" ]]; then
+            exec 9>"$rd/shell.lock"
+            flock -n 9 || true
+        fi
+    else
         exec 9>"$rd/shell.lock"
         flock -n 9 || { yorha_say "the shell is already running"; exit 0; }
         # Qt registers with the portal at start; wait for it (at most 30 s), as the lab's runner does.
@@ -157,20 +352,59 @@ cmd_shell_start() {
     # Two known Qt 6.12 warnings that are not ours (see lab/guest/nier-ui-run).
     export QT_LOGGING_RULES="qt.qpa.wayland.textinput.warning=false;qt.qpa.services.warning=false"
     log="$YORHA_STATE/shell.log"
-    while [[ -L $YORHA_HOME/current ]]; do
+    while :; do
+        if [[ ! -L $YORHA_HOME/current ]]; then
+            # A change of name (spec 015, research R6) moves this folder away and leaves renamed-to:
+            # follow it to the new command instead of stopping, so the shell does not drop.
+            for _ in $(seq 10); do [[ -L $YORHA_HOME/current || -s $YORHA_HOME/renamed-to ]] && break; sleep 0.5; done
+            if [[ ! -L $YORHA_HOME/current ]]; then
+                to=$(yorha_kv "$YORHA_HOME/renamed-to" bin || true)
+                [[ -n $to && -x $to ]] && exec "$to" shell start --relaunch
+                break
+            fi
+        fi
         root=$(shell_root)
         # A newer version took over: run its own supervisor (its code may differ from this one's).
         if [[ $root != "$YORHA_ROOT" && -x $root/bin/$YORHA_CMD ]]; then
             exec "$root/bin/$YORHA_CMD" shell start --relaunch
         fi
         [[ -s $log ]] && mv -f "$log" "$log.1"     # the previous run, kept once
-        YORHA_OS_ROOT="$root" qs -p "$root/shell" >>"$log" 2>&1 &
+        started=$SECONDS
+        YORHA_ROOT="$root" YORHA_NAME="$YORHA_NAME" YORHA_CMD="$YORHA_CMD" YORHA_PRETTY="$YORHA_PRETTY" \
+            qs -p "$root/shell" >>"$log" 2>&1 &
         qspid=$!
         echo "$qspid" > "$rd/shell.pid"
         echo "$root" > "$rd/shell.root"
+        flag="$rd/shell.flood"; rm -f "$flag"
+        shell_log_guard "$qspid" "$log" "$flag" 9>&- &
+        guardpid=$!
+        # Quickshell makes its folder when it starts; the link to it is only good while qs lives.
+        rundir=""
+        while kill -0 "$qspid" 2>/dev/null && [[ ! -e $flag ]]; do
+            rundir=$(qs_run_dir "$qspid"); [[ -n $rundir && -d $rundir ]] && break
+            sleep 0.5
+        done
         wait "$qspid" || true
+        kill "$guardpid" 2>/dev/null || true
+        wait "$guardpid" 2>/dev/null || true
         rm -f "$rd/shell.pid" "$rd/shell.root"
-        sleep 1
+        # Quickshell never removes a dead instance's folder. A small one stays for `qs log`; a big one is
+        # tmpfs the session needs back, whatever ended it.
+        if [[ -n $rundir && $rundir == */quickshell/by-id/* ]] \
+            && (($(file_bytes "$rundir/log.log") + $(file_bytes "$rundir/log.qslog") > SHELL_LOG_KEEP)); then
+            rm -rf -- "$rundir"
+        fi
+        if [[ -s $flag ]]; then
+            shell_log_after_flood "$log" "$flag" "$rundir"
+            # A loop that comes back at once must not turn into a restart storm with the screen flickering.
+            # One after a long run is news: it must not inherit the wait of floods from days ago.
+            if ((SECONDS - started >= SHELL_FLOOD_FORGET)); then floods=0; fi
+            floods=$((floods + 1))
+            sleep "$((floods >= 6 ? 60 : 1 << floods))"
+        else
+            floods=0
+            sleep 1
+        fi
     done
     yorha_say "not installed anymore; the shell stays off"
 }
@@ -197,7 +431,7 @@ cmd_ipc() {
 BOOT_LOGIN() { printf '%s/system/boot-login/%s-boot-login' "$(shell_root)" "$YORHA_NAME"; }
 
 cmd_boot_login() {
-    local sub=${1:-} mod
+    local sub=${1:-} mod rc
     mod=$(BOOT_LOGIN)
     [[ -x $mod ]] || yorha_fail "the boot and login module is not in this version"
     case $sub in
@@ -205,12 +439,27 @@ cmd_boot_login() {
         install)
             yorha_say "the boot (Plymouth) and login (SDDM) themes change system files, with a backup of each;"
             yorha_say "this is what would change:"
-            sudo "$mod" install --dry-run --src "$(shell_root)" || true
+            # A failed precondition (exit 1: no Plymouth, no SDDM, no mkinitcpio...) stops here, so
+            # nobody is asked to install something that cannot be installed; exit 3 (a bootloader
+            # without automatic cmdline) still goes on, with its manual step.
+            rc=0; sudo "$mod" install --dry-run --src "$(shell_root)" || rc=$?
+            if ((rc == 1)); then
+                yorha_say "nothing changed: fix what the error above asks, then run $YORHA_CMD boot-login install again"
+                exit 1
+            fi
             yorha_ask "install them (sudo)?" || { yorha_say "nothing changed"; exit 1; }
+            # The module's own packages (the boot sound's aplay), offered like the shell's; a no
+            # installs the rest anyway, and the module keeps its warning.
+            [[ -f $(dirname "$mod")/deps ]] && yorha_deps_ensure "$(dirname "$mod")/deps"
             exec sudo "$mod" install --src "$(shell_root)" ;;
         uninstall)
             yorha_say "this is what would go back as it was:"
-            sudo "$mod" uninstall --dry-run || true
+            # Exit 1 (not root, unexpected) or 4 without a manifest: nothing to undo, nothing to ask
+            rc=0; sudo "$mod" uninstall --dry-run || rc=$?
+            if ((rc == 1)) || { ((rc == 4)) && ! sudo test -f "/var/lib/$YORHA_NAME/boot-login.json"; }; then
+                yorha_say "nothing changed"
+                exit 1
+            fi
             yorha_ask "undo the boot and login themes (sudo)?" || { yorha_say "nothing changed"; exit 1; }
             exec sudo "$mod" uninstall ;;
         *) usage ;;
@@ -218,18 +467,46 @@ cmd_boot_login() {
 }
 
 # --- uninstall (US6, research R11) -------------------------------------------------------------------
+# The boot-login module's manifest is there from its install until an uninstall of it finishes (a
+# partial one keeps it too): exactly while the module is still needed to put the system back. It is
+# world-readable (/var/lib/<name> 755, the file 644), so finding the themes needs no sudo.
+boot_login_manifest() { printf '/var/lib/%s/boot-login.json' "${1:-$YORHA_NAME}"; }
+
+# The themes change system files, and the module that puts them back goes away with the versions:
+# undo them first (the sudo asks for the password if it needs one), or stop with nothing removed.
+# Until 08.11 this was `sudo -n true && sudo <module> status | grep -q 'installed.*yes'`, false every
+# time: grep -q stops reading at line 2, the module dies of SIGPIPE on its next line (141) and
+# pipefail fails the pipeline; and `sudo -n` left out anyone whose sudo asks for a password.
+uninstall_boot_login() {
+    local mod rc=0
+    [[ -e $(boot_login_manifest) ]] || return 0
+    mod=$(BOOT_LOGIN)
+    yorha_say "the boot (Plymouth) and login (SDDM) themes are installed: system files that only the module of this version puts back"
+    [[ -x $mod ]] || yorha_fail "nothing removed: this version has no boot and login module to undo them ($mod)"
+    if ! yorha_ask "undo them first (sudo)?"; then
+        yorha_say "nothing removed: the themes need $YORHA_PRETTY to be undone; run $YORHA_CMD boot-login uninstall, then $YORHA_CMD uninstall again"
+        exit 1
+    fi
+    # sudo asks on the terminal (/dev/tty), not on stdin; without one it can only fail. `sudo -n`
+    # here only tells that case apart, after the yes: it never decides whether the person is asked.
+    if ! { : </dev/tty; } 2>/dev/null && ! sudo -n true 2>/dev/null; then
+        yorha_say "nothing removed: sudo needs your password to undo them, and there is no terminal to ask for it; run $YORHA_CMD uninstall in a terminal"
+        exit 1
+    fi
+    sudo "$mod" uninstall || rc=$?
+    if ((rc != 0)) || [[ -e $(boot_login_manifest) ]]; then
+        yorha_say "nothing else removed: the undo of the themes did not finish (exit $rc; see: $YORHA_CMD boot-login status)."
+        yorha_say "fix what the module says above, then run $YORHA_CMD uninstall again"
+        exit 1
+    fi
+}
+
 cmd_uninstall() {
-    local mod rd pid
+    local rd pid oname kept=()
     [[ -n $(yorha_current) ]] || yorha_fail "not installed"
     yorha_ask "remove $YORHA_PRETTY from $YORHA_HOME (the versions and the $YORHA_CMD command)?" \
         || { yorha_say "nothing removed"; exit 1; }
-    mod=$(BOOT_LOGIN)
-    if [[ -x $mod ]] && sudo -n true 2>/dev/null && sudo "$mod" status 2>/dev/null | grep -q 'installed.*yes'; then
-        yorha_say "the boot and login themes are installed"
-        if yorha_ask "undo them first (sudo)?"; then sudo "$mod" uninstall || yorha_say "the themes were not fully undone (see: sudo $mod status)"; fi
-    elif [[ -x $mod ]]; then
-        yorha_say "if you installed the boot and login themes, undo them first: $YORHA_CMD boot-login uninstall"
-    fi
+    uninstall_boot_login
     rd=$(run_dir)
     pkill -f "[$(printf '%s' "${YORHA_CMD:0:1}")]${YORHA_CMD:1} shell start" 2>/dev/null || true
     pid=$(cat "$rd/shell.pid" 2>/dev/null || true)
@@ -237,10 +514,24 @@ cmd_uninstall() {
     rm -rf "$rd"
     rm -f "$YORHA_BIN/$YORHA_CMD"
     cd / && rm -rf "$YORHA_HOME"
+    # spec 015 (R6): themes installed under an older name are not moved by the change of name, and
+    # no version of this name can undo them; say so instead of leaving them silently.
+    oname=$(yorha_kv "$YORHA_STATE/renamed-from" name || true)
+    if [[ -n $oname && $oname != "$YORHA_NAME" && -e $(boot_login_manifest "$oname") ]]; then
+        yorha_say "the boot and login themes installed as $oname stay in the system (manifest: $(boot_login_manifest "$oname"))"
+    fi
+    yorha_rename_forget             # spec 015: the alias, the links and the old name's folder
     if yorha_ask "also remove the saved state ($YORHA_STATE: what the menus saved, the update copies)?"; then
         rm -rf "$YORHA_STATE"
     fi
     yorha_say "$YORHA_PRETTY removed. Kept: $YORHA_CONFIG and the system packages it installed."
+    # Spec 011 (contracts/install-cli.md): after the themes are undone, their backups and the login
+    # options stay on purpose; name them, with the command that removes them.
+    [[ -d /var/lib/$YORHA_NAME ]] && kept+=("/var/lib/$YORHA_NAME")
+    [[ -d /etc/$YORHA_NAME ]] && kept+=("/etc/$YORHA_NAME")
+    if ((${#kept[@]})); then
+        yorha_say "also kept, in the system: ${kept[*]} (the boot and login themes' backups and your login options); to remove them: sudo rm -r ${kept[*]}"
+    fi
     yorha_say "remove its line from ~/.config/hypr/hyprland.lua (it does nothing now, but it is yours to clean)"
 }
 
@@ -257,7 +548,9 @@ include_line() {
 # Whether the person's hyprland.lua already has the include line (not commented out).
 has_include_line() {
     local cfg=${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprland.lua
-    [[ -f $cfg ]] && grep -v '^[[:space:]]*--' "$cfg" | grep -qF "/current/system/hypr/$YORHA_NAME.lua"
+    # grep without -q: one that stops at the first match can kill the grep -v before it with SIGPIPE
+    # (a long hyprland.lua), and under pipefail the line would read as missing.
+    [[ -f $cfg ]] && grep -v '^[[:space:]]*--' "$cfg" | grep -F "/current/system/hypr/$YORHA_NAME.lua" >/dev/null
 }
 
 # Called by install.sh from the freshly unpacked version: make it the one in use.
@@ -299,7 +592,9 @@ main() {
     case ${1:-} in
         version) echo "$YORHA_NAME $(yorha_version_of "$YORHA_ROOT")" ;;
         status) cmd_status ;;
+        channel) shift; cmd_channel "$@" ;;
         _install) cmd__install ;;
+        _finish-update) shift; cmd__finish_update "$@" ;;
         shell)
             case ${2:-} in
                 start) shift 2; cmd_shell_start "$@" ;;

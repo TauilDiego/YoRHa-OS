@@ -296,6 +296,13 @@ Singleton {
         return Math.max(1, Math.round(v * dpr)) / dpr;
     }
 
+    // A vector hairline: `v` logical px drawn as ceil(v × dpr) whole physical pixels, in logical px
+    // (1 → 1 px at scale 1, 2 px at 1.25–2). Thinner than that, a fractional scale either drops it
+    // to 1 physical px (gone once the screen is downscaled) or blurs it. Snap its position too.
+    function vline(v: real, dpr: real): real {
+        return Math.max(1, Math.ceil(v * dpr - 1e-6)) / dpr;
+    }
+
     // --- helpers ----------------------------------------------------------------------------
     // Hairlines: whole pixels, never thinner than 1 (FR-002, SC-008).
     function line(v: real, s: real): int {
@@ -338,8 +345,8 @@ Singleton {
     // --- spec 008 ---------------------------------------------------------------------------------
     // The band (transmissions, the critical band, the OSD): translucent ink with a halftone of dark
     // dots, light text, like the game's tutorial band (design-system §6, §10). Sizes in game px from
-    // the approved mockup (YoRHa-OS-private/lab/mockups/transmissoes); times in ms. Estimates,
-    // calibrated in the VM.
+    // the approved mockup of the transmissions (spec 008); times in ms. Estimates, calibrated in the
+    // VM.
     readonly property Notifies notify: Notifies {}
     component Notifies: QtObject {
         readonly property color band: Qt.rgba(0x1E / 255, 0x1D / 255, 0x19 / 255, 0.84)
@@ -403,13 +410,18 @@ Singleton {
         readonly property real progressNumW: 54
         readonly property real replyH: 36
         // the OSD
-        readonly property real osdW: 600
+        // 600 in spec 008; U13 (audit D-06, spec 010 item E): the number gets its own column after the
+        // 300 meter (osdNumGap, then osdNumW, then the right margin), so the band grows to fit it:
+        // 38 + 14 + 18 + 168 + 18 + 300 + 16 + 70 + 30 = 672.
+        readonly property real osdW: 672
         readonly property real osdH: 72
         readonly property real osdBottom: 110
         readonly property real osdTop: 12                  // below the bar (or the critical band)
         readonly property real osdLabelW: 168
         readonly property real osdMeterW: 300
-        readonly property real osdNumW: 70
+        readonly property real osdNumW: 70                 // the number's column: fits "100" and "MUTE"
+        readonly property real osdNumGap: 16               // between the meter's end and that column
+        readonly property real osdRight: 30                // the column's right edge to the band's
         // the top bar's counter (LOG 3 / DND 3)
         readonly property real counterSquare: 9
         // the typing and the times (FR-006, FR-007, FR-029)
@@ -437,6 +449,8 @@ Singleton {
     //   ink: main text, time, a normal tab's ink, readings' labels · ink2: title, date, values, a
     //   dimmed tab's ink · rest: tab plate, vertical strips · sel / selInk: the selected (and
     //   hovered) tab's plate and ink · track / fill: meter · rule: the dotted rule · alert: critical
+    //   barTrack: the bar's meter track, translucent ink, so it stays darker than any paper under it
+    //   (an opaque lightGray track vanished over the vignette at the bar's right end)
     component HudTone: QtObject {
         property color ink
         property color ink2
@@ -444,6 +458,7 @@ Singleton {
         property color sel
         property color selInk
         property color track
+        property color barTrack
         property color fill
         property color rule
         property color alert
@@ -455,6 +470,7 @@ Singleton {
         sel: root.color.darkGray
         selInk: root.color.lightYellow
         track: root.color.lightGray
+        barTrack: Qt.rgba(78 / 255, 75 / 255, 66 / 255, 0.19)    // darkGray over paper ≈ lightGray
         fill: root.color.darkGray
         rule: root.color.darkGray
         alert: root.color.alert
@@ -467,6 +483,7 @@ Singleton {
         sel: Qt.rgba(215 / 255, 209 / 255, 179 / 255, 1)
         selInk: Qt.rgba(78 / 255, 75 / 255, 66 / 255, 1)
         track: Qt.rgba(215 / 255, 209 / 255, 179 / 255, 0.22)
+        barTrack: Qt.rgba(215 / 255, 209 / 255, 179 / 255, 0.22)
         fill: Qt.rgba(215 / 255, 209 / 255, 179 / 255, 1)
         rule: Qt.rgba(150 / 255, 148 / 255, 140 / 255, 0.75)
         alert: "#C0574A"
@@ -483,6 +500,7 @@ Singleton {
         sel: root.hudHighInk
         selInk: root.color.lightYellow
         track: root.color.lightGray
+        barTrack: Qt.rgba(78 / 255, 75 / 255, 66 / 255, 0.19)
         fill: root.color.darkGray
         rule: root.color.darkGray
         alert: root.color.alert

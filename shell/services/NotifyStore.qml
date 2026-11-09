@@ -12,9 +12,11 @@ import "../strings"
 // data-model.md). The shell owns org.freedesktop.Notifications (research R1); every notification
 // becomes an Entry in the log (newest first, at most NotifyPrefs.logSize, transient ones excepted)
 // and, unless held (do not disturb, a held full-screen window, the log open), a transmission on
-// screen: on the stack (at most NotifyPrefs.onScreen per monitor, the newest first) or, if
-// critical, on the critical band. Leaving the screen never closes a notification for its app
-// (FR-008): only the user (dismiss, Clear all) or the app do.
+// screen: on the stack (at most NotifyPrefs.onScreen per monitor, one in Top band, and only what fits
+// the monitor's free height, the newest first; the oldest go to the log) or, if critical, on the
+// critical band.
+// Leaving the screen never closes a notification for its app (FR-008): only the user (dismiss, Clear
+// all) or the app do.
 //   Arrivals are queued and applied once per frame (R18): `entries` and `stack` are reassigned once
 // per batch. Times are planned, not ticked: a transmission's typing ends at `typedAt` (the same
 // duration its TypedText animates), then it stays NotifyText.duration() ms, paused while the
@@ -23,7 +25,7 @@ import "../strings"
 // stack and the critical band come from the file, frozen: nothing types, nothing expires, nothing is
 // written. Notifications that still arrive over D-Bus show whole, without a time.
 //   The session's log survives a reload of the shell (PersistentProperties, R15); with Text log:
-// Saved it is also written to $XDG_STATE_HOME/yorha-os/text-log.json, mode 600 (R14).
+// Saved it is also written to $XDG_STATE_HOME/<name>/text-log.json, mode 600 (R14).
 Singleton {
     id: root
 
@@ -51,10 +53,7 @@ Singleton {
     }
     property int revision: 0                   // bumped on every change (views that cache)
 
-    readonly property string statePath: {
-        const xdg = Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state");
-        return xdg + "/yorha-os/text-log.json";
-    }
+    readonly property string statePath: Product.statePath("text-log.json")
     readonly property bool saving: NotifyPrefs.log === "saved" && !fixed
 
     // --- lookups -------------------------------------------------------------------------------------
@@ -233,7 +232,7 @@ Singleton {
         commit(true);
     }
 
-    // A YoRHa-OS message, spoken with the system's voice (R17): no app to tell. `onOpen` (spec 014),
+    // A YoRHa-Shell message, spoken with the system's voice (R17): no app to tell. `onOpen` (spec 014),
     // when given, is what a click does: the entry has a default action while this session lasts.
     property var systemActions: ({})
     function system(title: string, body: string, urgency: string, quiet: bool, onOpen: var): int {
@@ -326,14 +325,29 @@ Singleton {
         settle(now);
     }
 
-    // The stack over its limit: the oldest (per monitor) go to the log, unread when not typed out (FR-018).
+    // How many a monitor's stack holds: the On screen option; in Top band, one (the owner's decision
+    // of 09.11: a stack of bands is not what that position is for; a new one replaces the one showing).
+    // A function, not a bound property: the prefs' change handlers below run before a binding on
+    // the same signal would be re-evaluated.
+    function limitOf(): int {
+        return NotifyPrefs.position === "top" ? 1 : NotifyPrefs.onScreen;
+    }
+
+    // The stack over its limit: the oldest (per monitor) go to the log, unread when not typed out
+    // (FR-018). One with its reply field open stays (and takes no place): never replaced under the
+    // user's typing.
     function enforceLimit(): void {
         const keep = [];
         const perMon = {};
+        const limit = limitOf();
         let out = 0;
         for (const t of stack) {
+            if (t.replying) {
+                keep.push(t);
+                continue;
+            }
             perMon[t.monitor] = (perMon[t.monitor] ?? 0) + 1;
-            if (perMon[t.monitor] <= NotifyPrefs.onScreen) {
+            if (perMon[t.monitor] <= limit) {
                 keep.push(t);
                 continue;
             }
@@ -348,6 +362,40 @@ Singleton {
             stack = keep;
             overflow += out;
         }
+    }
+    // "Fits or goes to the log" (the owner's decision of 08.11; FR-018 by height too): a monitor's
+    // stack view says which rows do not fit its free height (TransmissionStack.overflowed, after its
+    // layout); they leave like the ones over the count limit, unread when not typed out, counted in
+    // "+N in log". One with its reply field open stays. Applied right after the layout that asked
+    // (never inside it), the requests of a frame together; the view then lays out what remains.
+    property var unfit: []
+    function trimToFit(ids: var): void {
+        unfit = unfit.concat(ids);
+        Qt.callLater(root.applyUnfit);
+    }
+    function applyUnfit(): void {
+        const ids = unfit;
+        unfit = [];
+        const keep = [];
+        let out = 0;
+        for (const t of stack) {
+            if (!ids.includes(t.id) || t.replying) {
+                keep.push(t);
+                continue;
+            }
+            if (!t.typed) {
+                t.entry.read = false;
+                out++;
+            } else {
+                t.entry.read = true;
+            }
+        }
+        if (keep.length === stack.length)
+            return;
+        stack = keep;
+        overflow += out;
+        schedule(Date.now());
+        commit(false);
     }
 
     // --- time (FR-007): typed → read, then the transmission's time; one Timer at the next deadline -----
@@ -754,6 +802,10 @@ Singleton {
             root.enforceLimit();
             root.commit(false);
         }
+        function onPositionChanged(): void {     // Top band: one at a time
+            root.enforceLimit();
+            root.commit(false);
+        }
         function onMonitorChanged(): void {
             const m = root.monitorFor();
             for (const t of root.stack)
@@ -830,6 +882,7 @@ Singleton {
         const crit = (Array.isArray(f.critical) ? f.critical : []).filter(id => list.some(e => e.id === id));
         critical = crit.length > 0 ? { ids: crit, page: 0, monitor: monitorFor() } : null;
         overflow = Number.isInteger(f.overflow) ? f.overflow : 0;
+        enforceLimit();                          // in Top band a fixture shows only its newest
         trimLog();
         clock.stop();
         commit(false);

@@ -1,4 +1,4 @@
-// YoRHa-OS shell: YoRHa design system + HUD (spec 001).
+// YoRHa-Shell shell: YoRHa design system + HUD (spec 001).
 // Launch it with QT_LOGGING_RULES=qt.qpa.wayland.textinput.warning=false. That silences one Qt
 // 6.12.0 warning and nothing else: every newly focused pop-up logs "qt.qpa.wayland.textinput: …
 // disableSurface … but 0x0 is focused" (QWaylandInputContext disables text input on a surface
@@ -6,11 +6,12 @@
 // a Qt with the fix. It has to be in the environment qs starts with: `//@ pragma Env` sets it too
 // late for Quickshell 0.3.2's logger (tried in the lab VM, 2026-10-27).
 //
-// Spec 013: the interface sounds (SoundEffect) play through Qt Multimedia's GStreamer backend. With
-// the FFmpeg one (Qt 6.12.0), starting any process while a sound plays now and then leaves a socket
-// notifier on a closed fd: qs then loops on "QSocketNotifier: Invalid socket … disabling" at full
-// CPU and fills the log (the lab, 2026-11-01: 13.6 M lines in 60 rounds; 0 with GStreamer, whose
-// latency is also lower). Qt Multimedia reads the variable when it first loads, after this.
+// Spec 013: the interface sounds (SoundEffect) play through Qt Multimedia's GStreamer backend, for its
+// lower latency (the lab, 2026-11-01: play() to sound about 7 ms ahead of FFmpeg's on the same marker;
+// specs/013-menus-do-jogo/sondagem.md). It does not avoid the "QSocketNotifier: Invalid socket …
+// disabling" loop, as this comment once said: that is a race in Qt Multimedia 6.12.0, under FFmpeg and
+// GStreamer alike. The log guard in bin/yorha kills a qs caught in it. Qt Multimedia reads the variable
+// when it first loads, after this.
 //@ pragma Env QT_MEDIA_BACKEND=gstreamer
 pragma ComponentBehavior: Bound
 
@@ -27,6 +28,9 @@ import "notify"
 
 ShellRoot {
     id: shell
+
+    // spec 019: the singleton has to exist before the two files' first reads end (FileWins).
+    readonly property bool fileRuleActive: FileWins.active
 
     // Fixtures freeze animations so two screenshots are pixel-identical (SC-002).
     Binding {
@@ -49,6 +53,7 @@ ShellRoot {
     }
 
     property bool galleryOpen: false
+    readonly property bool nameChangeOn: NameChange.installed     // spec 015 (front C): the notice after a change of name
 
     // spec 013, front D: the entry sound, once per login (Sounds.sessionStart, research S5). A moment
     // after the start so the desktop is up; not with fixtures (frozen screenshots).
@@ -150,6 +155,11 @@ ShellRoot {
     readonly property var pauseMenu: pauseOpen ? pauseLoader.item : null
 
     // Open the menu in tab `tab`, or switch an open one to it.
+    // U13 (audit D-04/D-05): the menu is made once, hidden, soon after the start (pauseLoaded) and
+    // only shown and hidden after that, so it maps with the keyboard in the frame after the key. With
+    // the focused monitor already known (the backend follows the focus events) it shows at once; the
+    // monitors are re-read anyway, and the old wait (the re-read, or 250 ms) is only for when the
+    // focused monitor is still unknown.
     function openPause(tab: string): void {
         if (pauseOpen) {
             pauseLoader.item?.setTab(tab);
@@ -160,8 +170,13 @@ ShellRoot {
             return;
         closePicker();
         pauseOpening = true;
-        Compositor.refreshFocusedMonitor();
-        pauseFallback.restart();
+        if (Compositor.focusedMonitor !== "") {
+            showPause();
+            Compositor.refreshFocusedMonitor();      // after: starting the process takes a while
+        } else {
+            Compositor.refreshFocusedMonitor();
+            pauseFallback.restart();
+        }
     }
     // Called when the monitor query is back (or after the fallback, if it never comes).
     function showPause(): void {
@@ -170,11 +185,81 @@ ShellRoot {
         pauseOpening = false;
         pauseFallback.stop();
         pauseMonitor = Compositor.focusedMonitor;
+        pauseLoaded = true;
+        const menu = pauseLoader.item;
+        if (menu) {
+            menu.prepareTab(pauseTab);               // the tab it opens on, without a tab change
+            menu.systemCategory = settingsCategory;  // where SYSTEM opens (restart() reads it)
+            menu.mapNow = true;                      // the surface first (PopupWindow.mapNow)
+        }
         pauseOpen = true;
+        if (menu)
+            menu.mapNow = false;
+    }
+    // SUPER+I (spec 003's toggle, now the SYSTEM tab): closed → opens on SYSTEM; open on another tab
+    // → switches to SYSTEM; on SYSTEM → closes.
+    function toggleSettings(): void {
+        if ((pauseOpen || pauseOpening) && pauseTab === "system")
+            closePause();
+        else
+            openPause("system");
+    }
+    // U13: the compositor's global shortcuts (yorha-shell.lua binds SUPER+Escape and SUPER+I to them).
+    Connections {
+        target: Compositor
+        function onShortcut(name: string): void {
+            if (name === "pause")
+                shell.togglePause();
+            else if (name === "settings")
+                shell.toggleSettings();
+            if (!shell.pauseOpen && !shell.pauseOpening)
+                shell.endKeyCapture();
+        }
+        // U13 (audit D-04): keys typed while the menu opens, caught by the compositor; kept until the
+        // menu has the keyboard, then given to it in order.
+        function onMenuKey(name: string): void {
+            if (!shell.pauseOpen && !shell.pauseOpening) {
+                shell.endKeyCapture();
+                return;
+            }
+            shell.pendingKeys = shell.pendingKeys.concat([name]);
+            if (pauseLoader.item?.ready)
+                shell.flushKeys();
+        }
+    }
+    property var pendingKeys: []
+    function flushKeys(): void {
+        const menu = pauseLoader.item;
+        const keys = pendingKeys;
+        pendingKeys = [];
+        if (menu && pauseOpen)
+            for (const k of keys)
+                menu.deliverKey(k);
+    }
+    function endKeyCapture(): void {
+        pendingKeys = [];
+        Compositor.endKeyCapture();
+    }
+    Connections {
+        target: pauseLoader.item
+        ignoreUnknownSignals: true
+        function onReadyChanged(): void {
+            if (!pauseLoader.item.ready)
+                return;
+            Compositor.endKeyCapture();              // the menu has the keyboard: the submap ends
+            shell.flushKeys();
+        }
+    }
+    // Made a moment after the start, hidden (U13, audit D-05): the first open only shows it.
+    Timer {
+        running: true
+        interval: 1500
+        onTriggered: shell.pauseLoaded = true
     }
     function closePause(): void {
         pauseOpening = false;
         pauseOpen = false;
+        endKeyCapture();
     }
     function togglePause(): void {
         if (pauseOpen || pauseOpening)
@@ -196,9 +281,16 @@ ShellRoot {
 
     onPauseOpenChanged: {
         if (pauseOpen) {
-            pauseUnload.stop();
             pauseLoaded = true;
             pauseLoader.item?.setTab(pauseTab);
+            // `pause search` before the menu was up: after the menu's own restart (same event).
+            if (pausePendingQuery !== "")
+                Qt.callLater(() => {
+                    if (shell.pauseMenu && shell.pausePendingQuery !== "") {
+                        shell.pauseMenu.search(shell.pausePendingQuery);
+                        shell.pausePendingQuery = "";
+                    }
+                });
         } else {
             const menu = pauseLoader.item;
             if (menu) {
@@ -209,13 +301,7 @@ ShellRoot {
                 settingsLast = menu.systemDump();
             }
             pausePendingQuery = "";
-            pauseUnload.restart();
         }
-    }
-    Timer {
-        id: pauseUnload
-        interval: 150 + Tokens.motion.popupClose     // spec 013, front A: the closing triangles first
-        onTriggered: if (!shell.pauseOpen) shell.pauseLoaded = false
     }
     LazyLoader {
         id: pauseLoader
@@ -613,9 +699,10 @@ ShellRoot {
             Apps.resetFixture();
             Compositor.resetWindowsFixture();
             Session.resetFixture();
-            if (shell.pauseMenu) {
-                shell.pauseMenu.systemCategory = 0;
-                shell.pauseMenu.restart();
+            // The menu is kept made while closed (U13): reset it too, open or not.
+            if (pauseLoader.item) {
+                pauseLoader.item.systemCategory = 0;
+                pauseLoader.item.restart();
             }
         }
         // spec 013 (research R7), tests only: `start` clears and starts counting the menu's frames
@@ -686,12 +773,7 @@ ShellRoot {
                 shell.closePause();
         }
         // Closed → opens on SYSTEM; open on another tab → switches to SYSTEM; on SYSTEM → closes.
-        function toggle(): void {
-            if ((shell.pauseOpen || shell.pauseOpening) && shell.pauseTab === "system")
-                shell.closePause();
-            else
-                shell.openPause("system");
-        }
+        function toggle(): void { shell.toggleSettings(); }
         function isOpen(): string { return shell.pauseOpen && shell.pauseTab === "system" ? "true" : "false"; }
         // Values back to the catalog and SYSTEM back to its first category, so a test always
         // starts from the same place.
@@ -699,9 +781,9 @@ ShellRoot {
             SettingsModel.reset();
             shell.settingsCategory = 0;
             shell.settingsLast = {};
-            if (shell.pauseMenu) {
-                shell.pauseMenu.systemCategory = 0;
-                shell.pauseMenu.restartSystem(0);
+            if (pauseLoader.item) {
+                pauseLoader.item.systemCategory = 0;
+                pauseLoader.item.restartSystem(0);
             }
         }
         // spec 013 (contracts/ipc.md): a shell setting by key (Settings.keys, e.g.
@@ -735,7 +817,7 @@ ShellRoot {
                 open: open,
                 monitor: shell.pauseMonitor,
                 focus: page.focus ?? "categories",
-                category: page.category ?? (SettingsModel.categories[shell.settingsCategory]?.id ?? ""),
+                category: page.category ?? (SettingsModel.visibleCategories[shell.settingsCategory]?.id ?? ""),
                 option: page.option ?? null,
                 busy: SettingsModel.busy,
                 error: SettingsModel.error,
@@ -745,6 +827,12 @@ ShellRoot {
                 // spec 013: the shell settings by key (Settings.keys), as `settings set` takes them
                 shellValues: Object.keys(Settings.keys).reduce((o, k) => (o[k] = Settings.valueOf(k), o), {}),
                 dimmed: SettingsModel.dimmedIds(),
+                // spec 019 (contracts/ipc.md)
+                reasons: SettingsModel.reasons(),
+                hidden: SettingsModel.hiddenIds(),
+                backend: Compositor.backendName,
+                fileBase: FileWins.dump(),
+                watching: SettingsModel.watching,
                 geometry: open ? page.geometry : null
             });
         }
@@ -756,7 +844,19 @@ ShellRoot {
         function check(): string { return Updater.check(); }
         function now(): string { return Updater.updateNow(); }
         function open(): void { shell.openUpdates(); }
-        function dump(): string { return Updater.dump(); }
+        // spec 015: signVisible.bar is what the bars really show (any monitor's UpdateTag).
+        function dump(): string {
+            const d = JSON.parse(Updater.dump());
+            let bar = false;
+            for (const hud of huds.instances)
+                bar = bar || hud.dumpEntry().update.visible === true;
+            d.signVisible.bar = bar;
+            // and, with the pause menu loaded, the tag its SYSTEM tab really carries
+            const pm = shell.pauseMenu;
+            if (pm)
+                d.signVisible.menuTab = String(pm.tabs[pm.tabIds.indexOf("system")]?.tag ?? "") !== "";
+            return JSON.stringify(d);
+        }
     }
     Connections {
         target: Updater
@@ -764,7 +864,7 @@ ShellRoot {
     }
     // SYSTEM › Updates (the transmission's click, `updates open`).
     function openUpdates(): void {
-        const i = SettingsModel.categories.findIndex(c => c.id === "updates");
+        const i = SettingsModel.visibleCategories.findIndex(c => c.id === "updates");
         if (i >= 0)
             settingsCategory = i;
         openPause("system");
@@ -846,6 +946,9 @@ ShellRoot {
                 d.critical.controls = boxes[d.critical.monitor]?.controls ?? null;
             }
             d.more = Object.values(boxes).map(b => b.stack.find(x => x.id === "more")).find(x => x) ?? null;
+            d.fit = {};                              // per monitor: the stack's free height, { top, bottom }
+            for (const name of Object.keys(boxes))
+                d.fit[name] = boxes[name].limits;
             d.osd = Osd.dump();
             const osdWin = shell.osdLoaded ? shell.osdItem : null;
             if (d.osd && osdWin)

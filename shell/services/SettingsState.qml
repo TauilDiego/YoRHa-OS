@@ -6,7 +6,7 @@ import Quickshell.Io
 
 // Saved settings ("salvar sempre", the owner's decision of 2026-10-27): one keyed store for every
 // value a menu lets the user change: System Settings now, the pause menu (spec 007) and the
-// notifications (spec 008) later. It lives in $XDG_STATE_HOME/yorha-os/settings.json, never in
+// notifications (spec 008) later. It lives in $XDG_STATE_HOME/<name>/settings.json, never in
 // ~/.config (constitution III): read once at start, written 250 ms after the last change, in one
 // atomic write. It sits on top of the base (config/defaults.json overridden by shell.json).
 //   Keys are "<owner>.<id>": "settings.<category>.<option>" for the settings pop-up's catalog,
@@ -19,10 +19,7 @@ Singleton {
     id: root
 
     readonly property bool persisted: !Fixtures.active
-    readonly property string path: {
-        const xdg = Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state");
-        return xdg + "/yorha-os/settings.json";
-    }
+    readonly property string path: Product.statePath("settings.json")
 
     property var values: ({})                  // key → value
 
@@ -64,6 +61,27 @@ Singleton {
         changed();
     }
 
+    // spec 019 (contracts/file-rule.md): several changes at once, one `values` change and one write.
+    // `sets`: key → value; `removes`: keys.
+    function patch(sets: var, removes: var): void {
+        const next = Object.assign({}, values);
+        let any = false;
+        for (const k of removes)
+            if (Object.prototype.hasOwnProperty.call(next, k)) {
+                delete next[k];
+                any = true;
+            }
+        for (const k of Object.keys(sets))
+            if (JSON.stringify(next[k]) !== JSON.stringify(sets[k])) {
+                next[k] = sets[k];
+                any = true;
+            }
+        if (!any)
+            return;
+        values = next;
+        changed();
+    }
+
     // --- file ----------------------------------------------------------------------------------
     property string badState: ""
     function load(): void {
@@ -80,7 +98,7 @@ Singleton {
         try {
             const d = JSON.parse(text);
             if (d && typeof d.values === "object" && d.values !== null && !Array.isArray(d.values)) {
-                values = d.values;
+                values = withMovedKeys(d.values);
                 return;
             }
         } catch (e) {
@@ -90,6 +108,31 @@ Singleton {
             console.info(`settings: ${path} is not a valid state file, starting from the defaults`);
         }
         values = {};
+    }
+
+    // Appearance's toggles were saved under their catalog ids before they became live (U13): the
+    // person's choice moves to the live key once, and the old key goes. A value equal to the toggle's
+    // default is only dropped, so it doesn't start overriding shell.json.
+    readonly property var movedKeys: ({
+        "settings.appearance.vignette": { to: "shell.vignette", fallback: true },
+        "settings.appearance.bg-motion": { to: "shell.wallpaperMotion", fallback: true },
+        "settings.appearance.reduce-motion": { to: "shell.reduceMotion", fallback: false }
+    })
+    function withMovedKeys(saved: var): var {
+        const out = Object.assign({}, saved);
+        let moved = false;
+        for (const from of Object.keys(movedKeys)) {
+            if (!Object.prototype.hasOwnProperty.call(out, from))
+                continue;
+            const m = movedKeys[from];
+            if (typeof out[from] === "boolean" && out[from] !== m.fallback && !Object.prototype.hasOwnProperty.call(out, m.to))
+                out[m.to] = out[from];
+            delete out[from];
+            moved = true;
+        }
+        if (moved)
+            saveSoon.restart();
+        return out;
     }
 
     function changed(): void {

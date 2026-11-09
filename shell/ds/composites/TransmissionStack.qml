@@ -9,8 +9,9 @@ import "../../strings"
 // the three positions of the Position option:
 //   corner    under the bar (topInset), against the right edge, Tokens.notify.stackW wide, the newest
 //             on top; the "+N in log" line under it, on the right;
-//   top       bands as wide as the monitor right under the bar, the text in a centered column,
-//             2 px apart, the newest on top;
+//   top       a band as wide as the monitor right under the bar, the text in a centered column; one
+//             at a time (the store keeps one: a new one replaces it), so the 2 px stacking only
+//             shows while one leaves;
 //   subtitle  centered at the bottom, Tokens.notify.subtitleW wide, its bottom bottomInset above the
 //             monitor's bottom (above the OSD's area), the newest at the bottom.
 // A new transmission sweeps in from its edge (Tokens.notify.sweep); one that leaves fades out
@@ -18,8 +19,12 @@ import "../../strings"
 // `instant` (fixtures, reduced motion): nothing animates. Delegates are kept by key (a ListModel
 // synced with `items`), so a change of one item never rebuilds the others.
 //   items: [{ key, id, entry, speaker, count, typeFrom, typeMs, typeKey, lifeFrac, lifeMs, paused,
-//            replying }], newest first.
+//            replying, typed }], newest first.
 // The parent sets the size (the whole monitor).
+//   "Fits or goes to the log" (the owner's decision of 08.11; FR-018 measured in height too): after
+// every layout, the rows that do not fit between topInset and height - bottomInset are reported
+// through `overflowed` (the oldest first), for the store to send them to the log. The newest row and
+// a row with its reply field open always stay; the "+N in log" line is counted when it will show.
 Item {
     id: root
 
@@ -43,6 +48,7 @@ Item {
     signal replyCancelled(int id)
     signal typedOut(int id)
     signal overflowClicked()
+    signal overflowed(var ids)                   // the rows that do not fit the free height, oldest first
 
     readonly property var nt: Tokens.notify
     function u(v: real): int {
@@ -139,6 +145,52 @@ Item {
             }
             more.y = y + (position === "top" ? u(nt.stackGap) - gap : 0);
         }
+        fitCheck();
+    }
+
+    // The rows that do not fit between topInset and height - bottomInset, from the oldest: reported
+    // through `overflowed` for the store to send to the log (it answers by changing `items`, so the
+    // next layout finds nothing more to report). Rows that are leaving are not counted (they fade
+    // in place). Two passes, so no space is kept for a "+N in log" line that will not show (the
+    // owner, 09.11): the first reserves the line and its gap; when it shows after the trim (an
+    // `overflow` already above zero, or a leaver that had not typed out: the store counts it) that
+    // is the answer; else the second pass, without the line, is (one more row may stay, and its
+    // leavers are the oldest of the first pass's, all typed out, so the line still will not show).
+    function fitCheck(): void {
+        const free = height - bottomInset - topInset;
+        if (!(free > 0))
+            return;
+        const list = [];
+        for (let i = 0; i < rows.count; i++) {
+            const d = rows.itemAt(i);
+            if (d && !d.leaving && d.item)
+                list.push(d);
+        }
+        if (list.length < 2)
+            return;
+        const moreH = more.height + u(nt.stackGap);
+        const leavers = withLine => {
+            const keep = list.slice();
+            const out = [];
+            const total = () => {
+                let h = (keep.length - 1) * gap + (withLine ? moreH : 0);
+                for (const d of keep)
+                    h += d.height;
+                return h;
+            };
+            for (let i = keep.length - 1; i > 0 && total() > free; i--) {
+                if (keep[i].item.replying)
+                    continue;
+                out.push(keep[i]);
+                keep.splice(i, 1);
+            }
+            return out;
+        };
+        let out = leavers(true);
+        if (overflow === 0 && !out.some(d => !d.item.typed))
+            out = leavers(false);
+        if (out.length > 0)
+            overflowed(out.map(d => d.item.id));
     }
 
     Repeater {
