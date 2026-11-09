@@ -21,13 +21,14 @@ As outras 32 opções do catálogo já são reais e não mudam: Sound (5, da 013
 Appearance (5), Pause menu (5), Keyboard › Layouts (1), Updates (5).
 
 Onda 1 tem 15 opções, a onda 2 acrescenta 2 e a onda 3, 14. Resolution, Refresh rate e Scale aparecem
-em duas ondas: leem na 1B e mudam na 2.
+em duas ondas: leem na 1B e mudam na 2. **Nota da 018 (junção):** a onda 2 delas é a aba DISPLAYS da 018, e as três
+contam como reais por ela (FR-012, SC-008); em SYSTEM › Display ficam Brightness, Night light e Arrange displays….
 
 | Opção | Onda | O que a linha faz quando real | De onde vem o valor | Sem o hardware ou a ferramenta |
 |---|---|---|---|---|
-| Display › Resolution | 1B lê; 2 muda | 1B: mostra a resolução real, só leitura. 2: troca | `hyprctl monitors -j`, pelo adaptador | Compositor sem suporte: a linha some |
-| Display › Refresh rate | 1B lê; 2 muda | 1B: mostra os Hz reais, só leitura. 2: troca | `hyprctl monitors -j` | Igual a Resolution |
-| Display › Scale | 1B lê; 2 muda | 1B: mostra a escala real, só leitura. 2: troca | `hyprctl monitors -j` | Igual a Resolution |
+| Display › Resolution | 1B lê; 2 muda | 1B: mostra a resolução real, só leitura. 2: troca. **Real pela aba DISPLAYS (018):** sai de Display, que ganha Arrange displays… | `hyprctl monitors -j`, pelo adaptador | Compositor sem suporte: a linha some |
+| Display › Refresh rate | 1B lê; 2 muda | 1B: mostra os Hz reais, só leitura. 2: troca. **Real pela aba DISPLAYS (018)**, igual a Resolution | `hyprctl monitors -j` | Igual a Resolution |
+| Display › Scale | 1B lê; 2 muda | 1B: mostra a escala real, só leitura. 2: troca. **Real pela aba DISPLAYS (018)**, igual a Resolution | `hyprctl monitors -j` | Igual a Resolution |
 | Display › Brightness | 1B | Lê e muda a luz da tela | sysfs, o mesmo aparelho que o `Osd.qml` usa; escreve por `brightnessctl` | Sem luz de tela: apagada, "No backlight on this screen." Com luz e sem `brightnessctl`: mostra o valor, não muda, e o card diz por quê |
 | Display › Night light | 3 | Esquenta as cores | hyprsunset (a conversar) | A definir na conversa com o dono |
 | Sound › Output | 1A | Troca a saída padrão do sistema | `Pipewire.nodes` e a saída padrão do PipeWire, que guarda a escolha; o produto não guarda cópia | Nenhuma saída: apagada, "No sound output found." |
@@ -191,6 +192,9 @@ a máquina não tem.
    linhas mostram os valores dela, e o card, o nome dela. **Evidência:** `settings dump` comparado com o
    `hyprctl monitors -j`, screenshot.
 
+**Nota da 018 (junção):** os cenários 5 a 7 saem com a 018: Display fica com Brightness, Night light e Arrange displays…; o que
+eles provavam está na `check-018` (blocos `telas` e `display`).
+
 ---
 
 ### User Story 4 - Teclado (Onda 1C, Priority: P2)
@@ -353,7 +357,8 @@ O SYSTEM não supõe o Hyprland. Num compositor sem suporte, a linha não aparec
   reload ou login seguinte, isso pode parecer uma edição, e o valor do menu é esquecido. O erro cai pro lado do arquivo
   da pessoa, e a linha continua mostrando o valor real.
 - **Limite: reload com o arquivo editado e o shell desligado, na mesma sessão.** O shell sobe e reaplica o valor do menu,
-  porque não viu o reload. O próximo reload percebe a edição e o arquivo volta a valer.
+  porque não viu o reload. O próximo reload percebe a edição e o arquivo volta a valer. Não vale pros monitores (018
+  FR-036): lá a comparação roda no compositor, com o shell desligado também.
 - **`shell.json` apagado:** é uma edição. As chaves que estavam nele perdem o valor salvo.
 - **`shell.json` criado com o shell no ar, sem a pasta `~/.config/yorha-shell`:** vale sem reiniciar. **Limite:** o aviso vem da pasta de cima (`~/.config`); se ela também não existir quando o shell sobe, só um reinício lê o arquivo.
 - **Erro na config:** o Hyprland pode parar de responder enquanto desenha o aviso de erro (na 0.56.2 e na 0.57.0, com o shell ou sem ele, cerca de 2 em 100 saves com erro no lab). A causa é do Hyprland, e o produto não espera nem tenta evitar (`sondagem.md`). Um `hyprctl dispatch` de fora logo depois do save não faz o menu esquecer o valor salvo (0 esquecidos em 19 rodadas a 0,05 s e 20 a 1 s, somando as duas versões).
@@ -379,7 +384,7 @@ O SYSTEM não supõe o Hyprland. Num compositor sem suporte, a linha não aparec
 - **FR-005**: O card de uma linha `sys.*` MUST mostrar só NOW. A linha DEFAULT não existe pra um valor que é
   do sistema.
 - **FR-006**: `settings reset` MUST NOT mudar volume, mudo, microfone, saída nem luz de tela. Ele limpa o que
-  o produto guarda (teclado e aparência).
+  o produto guarda (teclado e aparência). Desde a 018, também não mexe no arranjo de monitores (018 FR-037).
 - **FR-007**: Na subida, os valores `settings.<cat>.<opt>` de linhas que viraram reais MUST ser ignorados e
   removidos, de forma idempotente (princípio III). Um valor falso antigo nunca é aplicado ao sistema.
 - **FR-008**: MUST existir `fixtures/settings-showroom.json`, cópia do catálogo de hoje. A check-003, a 008 e
@@ -423,6 +428,8 @@ O SYSTEM não supõe o Hyprland. Num compositor sem suporte, a linha não aparec
 - **FR-023**: Até a onda 2, Display › Resolution, Refresh rate e Scale MUST virar informação só de leitura, com os valores do
   `hyprctl monitors -j` (o `HyprlandBackend` passa a guardar `width`, `height` e `refreshRate`). Seguem o
   compositor, sem reiniciar o shell. Mostram a tela em foco, com o nome dela no card, e seguem o foco (D5).
+  **Nota da 018 (junção):** sai com a 018: Display fica com Brightness, Night light e Arrange displays…; o que ela provava está na
+  `check-018`. As três opções contam como reais pela aba DISPLAYS (018 FR-058).
 
 **Onda 1C: teclado**
 
@@ -484,6 +491,9 @@ O SYSTEM não supõe o Hyprland. Num compositor sem suporte, a linha não aparec
 - **FR-044**: Tudo que depende do compositor (teclado, telas, cursor, atalhos, tampa e a leitura de arquivo da FR-039) MUST
   passar pelo adaptador em `shell/services/compositor/`. Nenhuma linha ou serviço chama `hyprctl` nem importa
   `Quickshell.Hyprland` fora dele. A comparação da FR-026 é igual pra todo compositor; só a leitura é do backend.
+  **Nota da 018 (junção):** exceção da 018 FR-061: as garantias sem shell (a volta dos 15 s, a comparação com o arquivo e a restauração
+  dos monitores, 018 FR-022, FR-036, FR-046) moram no compositor, então cada backend tem o seu lado de lá. No Hyprland é o
+  `system/hypr/yorha-displays.lua`; a aba fala com ele pelo adaptador, com a capacidade `monitorSet`.
 - **FR-045**: Uma linha que o compositor atual não consegue fazer MUST sumir nesse compositor, e o `settings dump` a lista em
   `hidden`, conforme as `capabilities` do backend. Uma categoria sem nenhuma linha some também. O estado apagado da FR-004
   fica pro que falta na máquina.
@@ -499,7 +509,8 @@ O cursor, as telas e a tampa passam pelo adaptador (FR-044). Os comandos de Niri
 (`/home/diego/.local/share/serpantinum/src`, AGPL; se algum código for reusado, com crédito em `CREDITS.md`) são só
 referência, e ele não tem modelo de reaplicar nem de detectar edição de arquivo nesses compositores.
 
-**Conflito pra 018:** a opção "This menu wins" da proposta vai contra a regra da D2. A 018 é que decide.
+**Conflito pra 018:** a opção "This menu wins" da proposta vai contra a regra da D2. A 018 é que decide. **Resolvido
+na 018 (D6 de lá):** vale o arquivo, como na D2; "This menu wins" não existe.
 
 **Onda 2 (depende de outra frente):**
 
@@ -601,7 +612,8 @@ oferece (som, luz de tela, teclado, rede, Bluetooth), sem instalar driver nem ed
 **D4. Sound › Output não é guardado pelo produto.** O PipeWire guarda a saída padrão (FR-013, FR-017). A VM confere
 reiniciando; se a saída não ficar, a decisão volta pro dono (User Story 2, cenário 8).
 
-**D5. Display mostra a tela em foco**, com o nome dela no card, e segue o foco (FR-023).
+**D5. Display mostra a tela em foco**, com o nome dela no card, e segue o foco (FR-023). **Nota da 018 (junção):** sai com a 018:
+Display fica com Brightness, Night light e Arrange displays…; o que ela provava está na `check-018`.
 
 **D6. Outros compositores.** "algumas dessas configs vão precisar suportar mango e niri". Tudo que depende do compositor
 passa pelo adaptador. Uma linha que o compositor não faz some, e um compositor desconhecido nunca é tratado como Hyprland

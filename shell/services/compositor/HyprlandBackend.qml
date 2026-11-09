@@ -29,7 +29,6 @@ Item {
         keyboardLayouts: true,      // spec 013 (front C)
         // spec 019 (contracts/compositor-adapter.md)
         keyboardOptions: true,
-        monitorInfo: true,
         shortcutsList: true,
         configFile: true,
         // spec 018 (contracts/adaptador.md): this backend has a compositor side (yorha-displays.lua).

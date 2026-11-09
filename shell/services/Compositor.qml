@@ -66,11 +66,10 @@ Singleton {
     // --- spec 019: the SYSTEM rows that depend on the compositor (contracts/compositor-adapter.md) ------
     // Can this compositor do `cap`? A row that `requires` it disappears otherwise (FR-045). The real
     // backend's answer: the fixtures' fixed capabilities below are about the windows. Under the "input"
-    // fixture the keyboard ones are true, under "monitors" the screen's.
+    // fixture the keyboard ones are true; under "monitors" or "displays", monitorSet (spec 018; its
+    // monitorInfo, the read-only rows' capability, left with them: Q4 of the 018 plan).
     readonly property var keyboardCapabilities: ["keyboardLayouts", "keyboardOptions", "shortcutsList"]
     function supports(cap: string): bool {
-        if (cap === "monitorInfo" && Fixtures.has("monitors"))
-            return true;
         if (cap === "monitorSet" && root.fixedDisplays)       // spec 018 (FR-062): nothing is applied
             return true;
         if (keyboardCapabilities.includes(cap) && Fixtures.has("input"))
@@ -104,12 +103,6 @@ Singleton {
     readonly property string shortcutModifier: Fixtures.has("input")
         ? String(Fixtures.get("input")?.modifier ?? "")
         : (backend?.shortcutModifier ?? "")
-    // The monitor in focus (D5): { name, width, height (physical px), refreshRate, scale }, or null.
-    readonly property var focusedMonitorInfo: {
-        const list = Fixtures.has("monitors") ? (Fixtures.get("monitors") ?? []) : (backend?.monitors ?? []);
-        const m = (Array.isArray(list) ? list : []).find(x => x.focused === true);
-        return m ? { name: String(m.name), width: Number(m.width), height: Number(m.height), refreshRate: Number(m.refreshRate), scale: Number(m.scale) } : null;
-    }
     Connections {
         target: root.backend
         ignoreUnknownSignals: true

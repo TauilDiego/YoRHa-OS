@@ -264,7 +264,8 @@ e ver que continua fixado.
 - **FR-003**: Dentro do painel, de cima pra baixo, o menu MUST ter:
   - a barra de abas do design system (`TabBar` com `HeaderButton`): as faixas verticais, as quatro
     abas APPS, WINDOWS, SYSTEM e POWER, e a régua pontilhada; a aba aberta fica `selected` e desce
-    até a régua;
+    até a régua. **Desde a 018:** cinco abas, com DISPLAYS (`DISPLAYS -Arrangement`) depois de WINDOWS, na
+    mesma largura de 214 px de jogo (018 FR-001); ela some sem a capacidade `monitorSet` (018 FR-061);
   - o título da aba (`PageHeader`), com a sombra: `APPS -Launcher`, `WINDOWS -Open Windows`,
     `SYSTEM -Settings`, `POWER -Session`; a data e a hora à direita, na mesma linha;
   - a régua lisa;
@@ -448,7 +449,7 @@ e ver que continua fixado.
 
 ### Key Entities
 
-- **Aba:** id (`apps`, `windows`, `system`, `power`), rótulo, título e complemento, texto do
+- **Aba:** id (`apps`, `windows`, `displays` desde a 018, `system`, `power`), rótulo, título e complemento, texto do
   rodapé, posição da pipa guardada.
 - **App:** id, nome, nome genérico, descrição, categoria, ícone, comando, palavras-chave, se abre
   num terminal, ações próprias (nome e comando), fixado ou não, contagem de usos.

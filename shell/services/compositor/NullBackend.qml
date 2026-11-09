@@ -20,7 +20,6 @@ Item {
         keyboardLayouts: false,
         // spec 019 (contracts/compositor-adapter.md): rows that need these disappear (FR-045)
         keyboardOptions: false,
-        monitorInfo: false,
         shortcutsList: false,
         configFile: false,
         monitorSet: false           // spec 018: no compositor side; the DISPLAYS tab and its shortcut go (FR-061)
