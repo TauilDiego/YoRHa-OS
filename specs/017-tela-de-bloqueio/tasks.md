@@ -55,8 +55,8 @@ check estão congelados. **Independent Test**: com `lock-ready.json`, `yorha ipc
 `check-017 --only contrato --hypr 057` 48/0 nos dois perfis; `check-019 --only contract,adapter,catalog` 88/0; `check-003` 20/5 e
 `check-007` com os mesmos 5 FAIL que a `main` 08da116 dá na mesma VM (SC-001: a barra preta da 0.57 sem o quirk no `hyprland.lua` do
 lab; SC-004, SC-005, SC-003 e FR-012: o kitty não abre janela na `hypr-057`, sem EGLConfig), então nenhum FAIL novo. Evidência em
-`central/bloqueio-017/frente-0/t014-*` (`t014-base-main-*` é a base). Congelado: `lab-017` a7ef93f; `017-tela-de-bloqueio`: o commit
-que traz esta linha (o id está no commit seguinte, abaixo).
+`central/bloqueio-017/frente-0/t014-*` (`t014-base-main-*` é a base). Congelado: `lab-017` a7ef93f; `017-tela-de-bloqueio` 0384947. Worktrees das
+frentes: `YoRHa-OS-wt/017-a` e `017-b` (de 0384947), `YoRHa-OS-private-wt/lab-017-a` e `lab-017-b` (de a7ef93f).
 
 **Checkpoint**: contrato congelado. A e B começam juntas (2 VMs). C espera a 018 na `main`.
 
