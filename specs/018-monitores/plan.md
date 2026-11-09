@@ -4,8 +4,8 @@
 
 **Input**: Feature specification from `specs/018-monitores/spec.md` (aprovada pelo dono em 06.11)
 
-**Status**: rascunho pro dono aprovar (princípio V). As sondagens S0 a S12 já rodaram nas duas versões do Hyprland
-(`sondagens.md`); as decisões abaixo saem delas. O que ficou em aberto está em "Pro dono decidir".
+**Status**: aprovado pelo dono em 09.11.2026 ("manda bala"), com as quatro recomendações de "Pro dono decidir" (Q1 a
+Q4). As sondagens S0 a S12 já rodaram nas duas versões do Hyprland (`sondagens.md`); as decisões abaixo saem delas.
 
 ## Summary
 
@@ -237,6 +237,10 @@ em Lua, que é reimplementar o que o `hyprctl` já dá.
 `focusedMonitorInfo` (a tabela da spec). **Recomendo:** tirar os dois na junção, com a busca como evidência.
 
 As P1 (teste em hardware antes da 0.1.0) e P2 (SYSTEM › Display) continuam as da spec.
+
+**Resposta do dono (09.11.2026):** "manda bala". Aprovou o plano como está, com as quatro recomendações: Q1 estado em
+Lua; Q2 o ajudante `yorha displays sync`, um processo que o compositor pede; Q3 uma aplicação a mais no login (no
+`hyprland.start`); Q4 `monitorSet` no lugar de `monitorInfo` no adaptador.
 
 ## Riscos
 

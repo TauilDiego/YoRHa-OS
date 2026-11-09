@@ -33,7 +33,9 @@ tarefas antes da T015.
 - [x] T002 Escrever `lab/018/spike/yorha-displays.lua` (protótipo do lado de lá), `lab/018/sondagens`, `sondagens.guest` e `sondagens-extra.guest`, com um controle negativo por sondagem. **Feito.**
 - [x] T003 Rodar S0 a S12 nas duas versões, medidas, e registrar em `sondagens.md`, com a cópia das evidências em `central/displays-018/sondagens/`. **Feito: `2026-11-07T001747-…-t-displays-56-…`, `2026-11-07T001759-…-t-displays-57-…` e as sessões da rodada extra; verdictos em `sondagens.md`. Nenhuma sondagem devolveu um requisito pro dono: FR-033, FR-036, FR-039 e FR-038 se provam como escritos.**
 
-**Checkpoint**: o plano e estas tarefas esperam o OK do dono (princípio V), inclusive Q1 a Q4 do `plan.md`.
+**Checkpoint**: o plano e estas tarefas esperam o OK do dono (princípio V), inclusive Q1 a Q4 do `plan.md`. **OK do dono
+em 09.11.2026** ("manda bala"): o plano como está e as quatro recomendações (Q1 Lua, Q2 o ajudante, Q3 o `hyprland.start`,
+Q4 `monitorSet`).
 
 ---
 
