@@ -29,7 +29,7 @@ em duas ondas: leem na 1B e mudam na 2.
 | Display › Refresh rate | 1B lê; 2 muda | 1B: mostra os Hz reais, só leitura. 2: troca | `hyprctl monitors -j` | Igual a Resolution |
 | Display › Scale | 1B lê; 2 muda | 1B: mostra a escala real, só leitura. 2: troca | `hyprctl monitors -j` | Igual a Resolution |
 | Display › Brightness | 1B | Lê e muda a luz da tela | sysfs, o mesmo aparelho que o `Osd.qml` usa; escreve por `brightnessctl` | Sem luz de tela: apagada, "No backlight on this screen." Com luz e sem `brightnessctl`: mostra o valor, não muda, e o card diz por quê |
-| Display › Night light | 3 | Esquenta as cores | hyprsunset (a conversar) | A definir na conversa com o dono |
+| Display › Night light | 3 | Vira 4 linhas: Off, On, Scheduled ou Sunset to sunrise; o horário; o calor ([luz-noturna/spec.md](luz-noturna/spec.md), conversa de 09.11) | hyprsunset, subido pelo adaptador; o sol pelo fuso, sem rede | Sem hyprsunset ou com outra ferramenta de cor da pessoa: apagadas, com o motivo. Compositor sem suporte: somem |
 | Sound › Output | 1A | Troca a saída padrão do sistema | `Pipewire.nodes` e a saída padrão do PipeWire, que guarda a escolha; o produto não guarda cópia | Nenhuma saída: apagada, "No sound output found." |
 | Sound › Volume | 1A | Lê e muda o volume da saída padrão | PipeWire, sem cópia salva | Igual a Output |
 | Sound › Mute | 1A | Liga e desliga o mudo da saída padrão | PipeWire, sem cópia salva | Igual a Output |
@@ -460,7 +460,8 @@ O SYSTEM não supõe o Hyprland. Num compositor sem suporte, a linha não aparec
   também na roda do mouse, sem invadir o rodapé.
 - **FR-037**: Toda linha fina nova MUST usar `Tokens.vline`.
 - **FR-038**: Nenhuma ferramenta nova em `system/deps` nesta spec. Tudo que as ondas 0 e 1 usam já é dependência
-  ou já é opcional, com a ressalva do UPower em Assumptions.
+  ou já é opcional, com a ressalva do UPower em Assumptions. Vale pras ondas 0 e 1: a luz noturna acrescenta o `hyprsunset`, opcional
+  (`luz-noturna/spec.md`, FR-059).
 
 **O arquivo da pessoa (todas as opções; o contrato é da onda 0, as linhas são das ondas 1C e 1D)**
 
@@ -515,7 +516,7 @@ referência, e ele não tem modelo de reaplicar nem de detectar edição de arqu
 |---|---|---|
 | Power › Profile | power-profiles-daemon | S |
 | Power › Screen off after, Suspend after | IdleMonitor (embutido) e logind; suspender sem trancar liga com a tela de bloqueio (D-03, 017) | S–M |
-| Display › Night light | hyprsunset, que ninguém tem instalado | M |
+| Display › Night light | hyprsunset, que ninguém tem instalado. **Adiantada pelo dono em 09.11**; requisitos em [luz-noturna/spec.md](luz-noturna/spec.md) (FR-047 a FR-067, US8) | M |
 | Power › Lid closed | Inibidor do logind e bind `switch:` do Hyprland; só notebook | M |
 | Network › Wi-Fi, Network, Wired, VPN | NetworkManager (Networking). Pede senha na tela; a VPN só existe pelo `nmcli` | L |
 | Bluetooth › tudo | bluez (Bluetooth); a lista de aparelhos muda em tempo real | L |

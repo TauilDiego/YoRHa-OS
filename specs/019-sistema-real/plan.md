@@ -135,7 +135,7 @@ capacidade nova no adaptador.
 | 2 | Language | Fase U5b: `Strings.qml` e o catálogo por idioma |
 | 3 | Power › Profile | Conversa com o dono: power-profiles-daemon |
 | 3 | Screen off after, Suspend after | Conversa: IdleMonitor e logind; suspender sem trancar liga com a D-03 e a 017 |
-| 3 | Night light | Conversa: hyprsunset |
+| 3 | Night light | Conversada em 09.11: [luz-noturna/plan.md](luz-noturna/plan.md) e [luz-noturna/tasks.md](luz-noturna/tasks.md) |
 | 3 | Lid closed | Conversa: logind e bind `switch:`; `lidSwitch` no adaptador |
 | 3 | Wi-Fi, Network, Wired, VPN | Conversa: NetworkManager |
 | 3 | Bluetooth, tudo | Conversa: bluez |
