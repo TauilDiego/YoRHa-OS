@@ -23,7 +23,8 @@ No `NullBackend`, falso: a aba e o atalho somem (019 FR-045), e o `pause dump` l
 
 | Membro | Regra |
 |---|---|
-| `displays: DisplaysStatus` | A última leitura (`data-model.md`). Do fixture, se houver |
+| `displays: DisplaysStatus` | A última leitura (`data-model.md`). Do fixture, se houver. `reason` é um código: `none` (o backend não tem lado de lá), `missing` (o include não carregou), `version` (outra versão dele), `unreadable` (a resposta não deu pra ler); o texto é do serviço (`Strings.displays.reasons`) |
+| `displaysWatching` | O serviço liga enquanto a aba está à vista; o backend relê depois de eventos de tela e de reload só então |
 | `refreshDisplays()` | Pede uma leitura (`status()`); a aba chama ao abrir, a cada 1 s enquanto à vista (FR-052) e nos eventos de monitor |
 | `signal displaysRead(status)` | Uma por leitura terminada |
 | `displaysTry(arrangement, ms): void` | Apply; a resposta vem em `displaysDone("try", ok, text)` |
@@ -57,3 +58,10 @@ terminar, porque `repl` zera o `configerrors` (a mesma regra do `setConfigValues
 ## `NullBackend.qml`
 
 `monitorSet: false`, `displays: { available: false, reason: Strings.displays.noCompositor }`, métodos vazios.
+
+## O serviço (`shell/services/Displays.qml`, interface congelada na frente 0)
+
+`screens` (numeradas, com `number`, `label`, `flags`), `screenSet` (`{ key, ids, label }`; no dump sai como `set`,
+porque o nome `set` é a função), `mainId`, `draft`, `dirty`, `messages`, `trial`, `drift`, `available`, `reason`,
+`applyReason`, `watching`; `set(id, campo, valor)`, `apply()`, `keep()`, `revert()`, `discard()`, `forgetSet()`,
+`identify()`, `dump(page)`. O comentário do topo do arquivo é a referência; um membro novo passa por quem coordena.
