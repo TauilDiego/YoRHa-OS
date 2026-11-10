@@ -19,8 +19,8 @@ Tudo roda como o usuário. O root só entra pelo `sudo`, nos passos que pedem, e
 | `status` | Versão em uso, anterior, canal, dependências, se o shell está rodando, boot-login | 0 |
 | `update --check` | `available 0.N` ou `up-to-date`; não muda nada | 0; 1 sem canal |
 | `update --check --json` | `{"current":"0.M","latest":"0.N","available":true}` | 0; 1 sem canal (`{"error":"…"}`) |
-| `update` | Baixa, confere, desempacota, copia o estado, troca, migra, reinicia o shell | 0; 1 rede; 4 checksum; 5 migration |
-| `rollback` | Volta a versão anterior e o estado | 0; 3 sem anterior |
+| `update` | Baixa, confere, desempacota, copia o estado, troca, migra, reinicia o shell. Mostra o que falta das dependências antes da pergunta; avisa quando o `system/hypr/` mudou (`hyprctl reload` ou entrar de novo) e, com o boot e o login instalados, quando os temas mudaram (`sudo yorha boot-login install`) | 0; 1 rede; 4 checksum; 5 migration |
+| `rollback` | Volta a versão anterior e o estado, com os mesmos dois avisos do `update` | 0; 3 sem anterior |
 | `shell start` | Supervisor do `qs` (uma instância só) | não sai enquanto o `current` existir |
 | `shell restart` | `pkill -x qs`; o supervisor sobe a versão em uso | 0 |
 | `ipc <args…>` | `qs -p <shell da versão em uso> ipc call <args…>` | a do `qs` |
