@@ -876,6 +876,8 @@ ShellRoot {
 
     // --- spec 017: the lock screen (contracts/ipc.md) ----------------------------------------------------
     LockScreen {}
+    // The warning before the idle lock (front B, FR-033); it also starts Idle and Logind.
+    IdleVeil {}
     // FR-007: when the session locks, the menus, dialogs and transmissions close first.
     Connections {
         target: Lock
