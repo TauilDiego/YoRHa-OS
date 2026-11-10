@@ -18,6 +18,10 @@ import "../strings"
 Scope {
     id: root
 
+    // Idle and Logind are singletons, made on first use: use them while the shell is being built, so logind is
+    // heard (and a sleep that happened with the shell down is seen) before the first frame.
+    Component.onCompleted: console.info(`idle: ${Idle.counting ? "counting" : "not counting"}; logind: ${Logind.signalPath || Logind.sessionPath}`)
+
     Variants {
         model: Quickshell.screens
 
