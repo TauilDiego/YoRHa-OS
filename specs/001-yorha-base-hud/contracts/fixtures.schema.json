@@ -266,9 +266,45 @@
         }
       ]
     },
+    "powerProfile": {
+      "oneOf": [
+        {
+          "type": "null",
+          "description": "Spec 019, onda 3: sem o power-profiles-daemon"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "profile"
+          ],
+          "properties": {
+            "profile": {
+              "enum": [
+                "power-saver",
+                "balanced",
+                "performance"
+              ]
+            },
+            "performance": {
+              "type": "boolean",
+              "description": "false = a máquina não tem o perfil performance (padrão true)"
+            },
+            "degraded": {
+              "enum": [
+                "",
+                "lap-detected",
+                "high-operating-temperature"
+              ],
+              "description": "o motivo do ppd pra segurar o performance; \"\" = nenhum"
+            }
+          }
+        }
+      ]
+    },
     "monitors": {
       "type": "array",
-      "description": "Spec 019: as telas, no lugar do compositor",
+      "description": "Spec 019: as telas, no lugar do compositor. Spec 018 (FR-062, data-model.md): os campos de `hyprctl monitors all -j` que a aba DISPLAYS usa; com este domínio, monitorSet é verdadeiro e nada é aplicado",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -301,6 +337,46 @@
             "exclusiveMinimum": 0
           },
           "focused": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "serial": {
+            "type": "string"
+          },
+          "transform": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 7
+          },
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "mirrorOf": {
+            "type": "string",
+            "description": "o nome da fonte, ou \"none\""
+          },
+          "availableModes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9]+x[0-9]+@[0-9.]+(Hz)?$"
+            }
+          },
+          "embedded": {
             "type": "boolean"
           }
         }
@@ -384,6 +460,276 @@
         },
         "failWrites": {
           "type": "boolean"
+        }
+      }
+    },
+    "displays": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Spec 018 (FR-062, data-model.md): o DisplaysStatus parcial que o compositor daria, e um cenário. Sem `status.screens`, as telas vêm do domínio `monitors`. Nada é aplicado: Apply muda só a memória",
+      "properties": {
+        "scenario": {
+          "enum": [
+            "",
+            "refused-mode",
+            "mode-gone",
+            "twins",
+            "no-include",
+            "unreadable-state"
+          ]
+        },
+        "status": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "set": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "main": {
+              "type": "string"
+            },
+            "stateFile": {
+              "enum": [
+                "ok",
+                "missing",
+                "unreadable",
+                "newer"
+              ]
+            },
+            "screens": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "mode",
+                  "scale"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "make": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "type": "string"
+                  },
+                  "serial": {
+                    "type": "string"
+                  },
+                  "embedded": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "mirrorOf": {
+                    "type": "string"
+                  },
+                  "focused": {
+                    "type": "boolean"
+                  },
+                  "mode": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "w",
+                      "h"
+                    ],
+                    "properties": {
+                      "w": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "h": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "hz": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "preferred": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "modes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "w",
+                        "h"
+                      ],
+                      "properties": {
+                        "w": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "h": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "hz": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "preferred": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  },
+                  "scale": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "transform": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 7
+                  },
+                  "x": {
+                    "type": "integer"
+                  },
+                  "y": {
+                    "type": "integer"
+                  },
+                  "saved": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "mode": {
+                            "type": "string"
+                          },
+                          "scale": {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          "position": {
+                            "type": "string"
+                          },
+                          "transform": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 7
+                          },
+                          "disabled": {
+                            "type": "boolean"
+                          },
+                          "mirror": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "fileRule": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "output"
+                        ],
+                        "properties": {
+                          "output": {
+                            "type": "string"
+                          },
+                          "how": {
+                            "enum": [
+                              "name",
+                              "desc"
+                            ]
+                          },
+                          "fields": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "mode": {
+                                "type": "string"
+                              },
+                              "scale": {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              "position": {
+                                "type": "string"
+                              },
+                              "transform": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 7
+                              },
+                              "disabled": {
+                                "type": "boolean"
+                              },
+                              "mirror": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "substitute": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "asked",
+                          "using"
+                        ],
+                        "properties": {
+                          "asked": {
+                            "type": "string"
+                          },
+                          "using": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
         }
       }
     }

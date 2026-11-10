@@ -141,6 +141,17 @@
           "type": "string",
           "pattern": "^sys\\.[a-z]+\\.[A-Za-z0-9_-]+$",
           "description": "Spec 019: só em action; a lista desse provedor abre na janelinha, só leitura"
+        },
+        "action": {
+          "enum": [
+            "pause-tab"
+          ],
+          "description": "Spec 018 (FR-058): só em action; abre o menu de pausa na aba `tab` (SYSTEM › Display › Arrange displays…)"
+        },
+        "tab": {
+          "type": "string",
+          "pattern": "^[a-z]+$",
+          "description": "Spec 018: a aba que a action pause-tab abre"
         }
       },
       "allOf": [
@@ -458,6 +469,23 @@
             "required": [
               "desc"
             ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "required": [
+              "tab"
+            ],
+            "properties": {
+              "type": {
+                "const": "action"
+              }
+            }
           }
         }
       ]

@@ -27,3 +27,4 @@ singleton SysDisplay 1.0 SysDisplay.qml
 singleton SysInput 1.0 SysInput.qml
 singleton SysProof 1.0 SysProof.qml
 UiSound 1.0 UiSound.qml
+singleton Displays 1.0 Displays.qml

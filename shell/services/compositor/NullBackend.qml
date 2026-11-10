@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "displays.js" as DisplaysJs
 
 // The compositor adapter's backend when no known compositor is running (contracts/compositor.md
 // §1): empty lists, no title, and every action refused by its capabilities. The bar and the pause
@@ -19,9 +20,9 @@ Item {
         keyboardLayouts: false,
         // spec 019 (contracts/compositor-adapter.md): rows that need these disappear (FR-045)
         keyboardOptions: false,
-        monitorInfo: false,
         shortcutsList: false,
-        configFile: false
+        configFile: false,
+        monitorSet: false           // spec 018: no compositor side; the DISPLAYS tab and its shortcut go (FR-061)
     })
     readonly property var monitors: []
     readonly property var workspaces: []
@@ -49,6 +50,28 @@ Item {
     }
     function setConfigValues(map: var): string {
         return "error: no compositor";
+    }
+
+    // spec 018 (contracts/adaptador.md): nothing to arrange; every request answers that.
+    readonly property var displays: DisplaysJs.empty("none")
+    property bool displaysWatching: false
+    signal displaysRead(var status)
+    signal displaysDone(string op, bool ok, string text)
+    function refreshDisplays(): void {
+    }
+    function displaysTry(arrangement: var, ms: int): void {
+        displaysDone("try", false, "error: no compositor");
+    }
+    function displaysKeep(): void {
+        displaysDone("keep", false, "error: no compositor");
+    }
+    function displaysRevert(): void {
+        displaysDone("revert", false, "error: no compositor");
+    }
+    function displaysForgetSet(): void {
+        displaysDone("forget", false, "error: no compositor");
+    }
+    function focusMonitor(name: string): void {
     }
 
     function activeIndexOn(monitorName: string): int {

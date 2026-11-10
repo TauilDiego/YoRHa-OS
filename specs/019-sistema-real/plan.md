@@ -133,7 +133,7 @@ capacidade nova no adaptador.
 | 2 | Mudar Resolution, Refresh rate e Scale | Spec 018 e as decisões do dono sobre ela; `monitorSet` no adaptador. A proposta da 018 tira as três do Display |
 | 2 | Cursor size | D-21 (o cursor no instalador); `cursorSize` no adaptador |
 | 2 | Language | Fase U5b: `Strings.qml` e o catálogo por idioma |
-| 3 | Power › Profile | Conversa com o dono: power-profiles-daemon |
+| 3 | Power › Profile | power-profiles-daemon, opcional (dono, 06.11, opção A); `SysPower`, chave `profile` (T054) |
 | 3 | Screen off after, Suspend after | Conversa: IdleMonitor e logind; suspender sem trancar liga com a D-03 e a 017 |
 | 3 | Night light | Conversada em 09.11: [luz-noturna/plan.md](luz-noturna/plan.md) e [luz-noturna/tasks.md](luz-noturna/tasks.md) |
 | 3 | Lid closed | Conversa: logind e bind `switch:`; `lidSwitch` no adaptador |

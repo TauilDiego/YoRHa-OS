@@ -138,6 +138,11 @@ Nenhuma tarefa roda na máquina do dono.
 
 **Checkpoint**: etapas 0 e 1 prontas na branch. A release ainda espera as etapas 2 e 3 (SC-008, FR-012).
 
+
+## Phase 8: Onda 3, uma ferramenta por vez
+
+- [x] T054 Power › Profile pelo power-profiles-daemon (decisão do dono de 06.11, opção A): `SysPower`, chave `profile`; lê pelo `PowerProfiles` do Quickshell (segue mudança de fora), escreve com `busctl` (recusa vira nota, sem aviso no log); lista só os perfis da máquina; motivo de degradação do ppd na nota; sem o serviço, apagada com o motivo; nada salvo (FR-017), `settings.power.profile` nos `retired` (FR-007); fixture `powerProfile` (FR-009); `power-profiles-daemon` opcional em `system/deps`. **Evidência:** bloco `profile` da `check-019` e as checks de regressão, medidas. **Feito (U48, 09.11): `check-019` inteira 496 PASS e 2 FAIL (SC-002 do `catalog`: a linha apagada sem ppd mostra o traço do contrato, —; o teste passou a aceitar só o traço, como no Sound › Output), depois `catalog` + `profile` 80/0 em 1080 e 1,25 (`profile` 17/0 por perfil: sem ppd, ppd 0.30 real com 2 perfis, escrita pelo menu chega ao ppd, mudança de fora em ~0,3 s, recusa pelo polkit, fixtures de 3 e 2 perfis, degradado por calor e por colo, null), `FR-038` aceita a base mais a lista da onda 3 (`lab-019-perfil`); `check-003` 25/0 e 25/0. Antes e depois em `central/perfil-energia/`. **Do dono:** a troca entre os três perfis no notebook dele (ppd 0.30, intel_pstate + platform_profile).**
+
 ---
 
 ## Dependencies
