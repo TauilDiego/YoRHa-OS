@@ -5,6 +5,7 @@ import QtQml.Models
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import "displays.js" as DisplaysJs
 
 // The Hyprland backend of the compositor adapter (specs/007-menu-de-pausa/contracts/compositor.md
 // §5): the ONLY file that imports Quickshell.Hyprland. Compositor.qml (the facade) loads it when
@@ -28,13 +29,16 @@ Item {
         keyboardLayouts: true,      // spec 013 (front C)
         // spec 019 (contracts/compositor-adapter.md)
         keyboardOptions: true,
-        monitorInfo: true,
         shortcutsList: true,
         configFile: true,
-        // spec 017 (contracts/adaptador.md). lidSwitch turns true with front C (the 018's lid part).
+        // spec 017 (contracts/adaptador.md). lidSwitch: the lid part of the compositor side (018's
+        // yorha-displays.lua) is there, i.e. it wrote this session's lid file (lidState below).
         sessionLock: true,
         screenPower: true,
-        lidSwitch: false
+        lidSwitch: root.lidPresent,
+        // spec 018 (contracts/adaptador.md): this backend has a compositor side (yorha-displays.lua).
+        // Whether it answers, in the right version, is `displays.available` (FR-027).
+        monitorSet: true
     })
 
     // [Monitor] { name, x, y, w, h (logical), width, height (physical px), refreshRate (Hz), scale,
@@ -582,14 +586,238 @@ Item {
         scaleQuery.restart();
         return "ok";
     }
-    // The lid as the compositor's side keeps it (spec 018 YORHA_DISPLAYS.status().lid); front C.
-    readonly property var lidState: null
+    // The lid as the compositor's side keeps it (front C; YORHA_DISPLAYS.status().lid, spec 017
+    // contracts/lado-do-compositor.md): { closed, offByLid, personBind, device, hasLid, inner, otherOn,
+    // registered, last }, or null when that side isn't there (no include, another version, another
+    // session's file). It is read from the file the Lua rewrites on every change
+    // ($XDG_RUNTIME_DIR/yorha-shell/lid.json), not by `hyprctl repl`, which would empty configerrors (019).
+    property var lidState: null
+    readonly property bool lidPresent: lidState !== null       // apart, so capabilities don't follow every write
+    readonly property string lidPath: `${Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"}/yorha-shell/lid.json`
+    readonly property string session: String(Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") ?? "")
+    FileView {
+        id: lidFile
+        path: root.lidPath
+        printErrors: false
+        watchChanges: true
+        // truncate + write comes as two changes: read once the writing stopped
+        onFileChanged: lidQuiet.restart()
+        onLoaded: root.readLid(text())
+        onLoadFailed: root.readLid("")
+    }
+    Timer {
+        id: lidQuiet
+        interval: 50
+        onTriggered: lidFile.reload()
+    }
+    // The watch is lost when the file is made again (a new session's first write): read it now and then.
+    Timer {
+        interval: 2000
+        running: true
+        repeat: true
+        onTriggered: lidFile.reload()
+    }
+    property string lidText: ""
+    function readLid(text: string): void {
+        const t = String(text ?? "").trim();
+        if (t === lidText)
+            return;
+        lidText = t;
+        let st = null;
+        try {
+            const j = t === "" ? null : JSON.parse(t);
+            if (j && j.session === root.session && j.version === root.displaysApi)
+                st = {
+                    closed: j.closed === true, offByLid: String(j.offByLid ?? ""), personBind: j.personBind === true,
+                    device: String(j.device ?? ""), hasLid: j.hasLid === true, inner: String(j.inner ?? ""),
+                    otherOn: j.otherOn === true, registered: Array.isArray(j.registered) ? j.registered : [],
+                    last: j.last ?? null, seq: Number(j.seq ?? 0)
+                };
+        } catch (e) {
+            console.info(`compositor: the lid file is unreadable (${e}); kept as it was`);
+            return;
+        }
+        lidState = st;
+    }
     // --- end spec 017 ----------------------------------------------------------------------------------
+
+    // --- spec 018: the DISPLAYS tab (contracts/adaptador.md, contracts/lado-do-compositor.md) ----------
+    // The compositor side lives in Hyprland (system/hypr/yorha-displays.lua, YORHA_DISPLAYS). This file
+    // reads its status() (JSON) by `hyprctl repl`, with `hyprctl monitors all -j` read alongside for the
+    // live fields, and passes the tab's requests on. `repl` empties `configerrors` (019), so it never runs
+    // during a config read that compares, nor in the 1.5 s after a configreloaded, when the 019 read and
+    // the compositor side's helper read them.
+    readonly property string displaysApi: "1"            // YORHA_DISPLAYS.version this shell speaks
+    property var displays: DisplaysJs.empty("")
+    property bool displaysWatching: false                // the tab is on screen (the facade sets it)
+    signal displaysRead(var status)
+    signal displaysDone(string op, bool ok, string text)
+    property double displaysQuietUntil: 0
+    property bool displaysAgain: false
+    property var displaysAll: []
+    function displaysBlocked(): bool {
+        return configQuery.running || readRank[readNext] > 0 || Date.now() < displaysQuietUntil;
+    }
+    function refreshDisplays(): void {
+        if (displaysAllQuery.running || displaysStatusQuery.running) {
+            displaysAgain = true;
+            return;
+        }
+        if (displaysBlocked()) {
+            displaysWait.restart();
+            return;
+        }
+        displaysAllQuery.running = true;
+    }
+    Timer {
+        id: displaysWait
+        interval: 250
+        onTriggered: root.refreshDisplays()
+    }
+    Process {
+        id: displaysAllQuery
+        command: ["hyprctl", "monitors", "all", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const l = JSON.parse(text);
+                    root.displaysAll = Array.isArray(l) ? l : [];
+                } catch (e) {
+                    root.displaysAll = [];
+                }
+            }
+        }
+        onExited: {
+            if (root.displaysBlocked())
+                displaysWait.restart();
+            else
+                displaysStatusQuery.running = true;
+        }
+    }
+    Process {
+        id: displaysStatusQuery
+        command: ["hyprctl", "repl", 'return YORHA_DISPLAYS and YORHA_DISPLAYS.status and YORHA_DISPLAYS.status() or "null"']
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const t = text.trim();
+                let lua = null, reason = "";
+                if (t === "null" || t === "nil" || t === "") {
+                    reason = "missing";
+                } else {
+                    try {
+                        lua = JSON.parse(t);
+                        if (!lua || typeof lua !== "object")
+                            throw new Error("not an object");
+                        if (String(lua.version) !== root.displaysApi)
+                            reason = "version";
+                    } catch (e) {
+                        lua = null;
+                        reason = "unreadable";
+                    }
+                }
+                const next = DisplaysJs.merge(lua, root.displaysAll, { available: reason === "", reason: reason });
+                root.displays = next;
+                root.displaysRead(next);
+            }
+        }
+        onExited: {
+            if (root.displaysAgain) {
+                root.displaysAgain = false;
+                root.refreshDisplays();
+            }
+        }
+    }
+    // The requests, one at a time: { op, code }.
+    property var displaysQueue: []
+    property string displaysOp: ""
+    function displaysCall(op: string, code: string): void {
+        displaysQueue = displaysQueue.concat([{ op: op, code: code }]);
+        displaysFlush();
+    }
+    function displaysFlush(): void {
+        if (displaysAction.running || displaysQueue.length === 0)
+            return;
+        if (displaysBlocked()) {
+            displaysFlushLater.restart();
+            return;
+        }
+        const next = displaysQueue[0];
+        displaysQueue = displaysQueue.slice(1);
+        displaysOp = next.op;
+        displaysAction.command = ["hyprctl", "repl", next.code];
+        displaysAction.running = true;
+    }
+    Timer {
+        id: displaysFlushLater
+        interval: 100
+        onTriggered: root.displaysFlush()
+    }
+    Process {
+        id: displaysAction
+        stdout: StdioCollector {
+            id: displaysActionOut
+        }
+        onExited: code => {
+            let t = displaysActionOut.text.trim();
+            if (code !== 0 || t === "" || t === "nil")
+                t = t === "" || t === "nil" ? "error: the compositor side didn't answer" : `error: ${t}`;
+            root.displaysDone(root.displaysOp, t === "ok" || t.startsWith("ok "), t);
+            root.refreshDisplays();
+            root.displaysFlush();
+        }
+    }
+    // A guard in the Lua too: a request to an absent or other-version side answers instead of failing.
+    function displaysGuarded(call: string): string {
+        return `if not (YORHA_DISPLAYS and YORHA_DISPLAYS.version == "${displaysApi}") then return "error: the compositor side is missing or of another version" end return YORHA_DISPLAYS.${call}`;
+    }
+    function displaysTry(arrangement: var, ms: int): void {
+        const lit = DisplaysJs.luaArrangement(arrangement);
+        const t = Number.isInteger(ms) && ms >= 1000 && ms <= 60000 ? ms : 15000;
+        if (lit === "") {
+            displaysDone("try", false, "error: a screen name or value can't go in the command");
+            return;
+        }
+        displaysCall("try", displaysGuarded(`try(${lit}, ${t})`));
+    }
+    function displaysKeep(): void {
+        displaysCall("keep", displaysGuarded("keep()"));
+    }
+    function displaysRevert(): void {
+        displaysCall("revert", displaysGuarded('revert("revert")'));
+    }
+    function displaysForgetSet(): void {
+        displaysCall("forget", displaysGuarded("forget_set(15000)"));
+    }
+    // The focus to a screen (Identify, the dialog), as check-019 already does it.
+    function focusMonitor(name: string): void {
+        if (!DisplaysJs.validName(name)) {
+            console.warn(`compositor: hyprland focus monitor "${name}": not a screen name, nothing sent`);
+            return;
+        }
+        if (Hyprland.usingLua)
+            Hyprland.dispatch(`hl.dsp.focus({ monitor = "${name}" })`);
+        else
+            Hyprland.dispatch(`focusmonitor ${name}`);
+    }
+    // A screen came or went: after the compositor side's restore (1 s wait + helper), read again.
+    Timer {
+        id: displaysAfterEvent
+        interval: 1200
+        onTriggered: root.refreshDisplays()
+    }
+    // --- end spec 018 ---------------------------------------------------------------------------------
 
     Component.onCompleted: {
         readLockRestore();          // spec 017: before anything can ask for a lock
         refresh("all");
         readConfig("start");
+        displaysStart.start();
+    }
+    // spec 018: one read soon after the start, so `displays.available` (Apply's reason) is known.
+    Timer {
+        id: displaysStart
+        interval: 2500
+        onTriggered: root.refreshDisplays()
     }
 
     // A scale change alone (`hyprctl eval 'hl.monitor(…)'`, as `lab/profile` does) raises no event
@@ -621,8 +849,14 @@ Item {
                 root.nothingFocused = String(event.data ?? "").replace(/,/g, "").trim() === "";
             if (event.name.startsWith("monitor") || event.name.startsWith("focusedmon"))
                 root.readMonitors();
+            // spec 018: the compositor side restores 1 s after the last screen event; read after it.
+            if ((event.name.startsWith("monitoradded") || event.name.startsWith("monitorremoved")) && root.displaysWatching)
+                displaysAfterEvent.restart();
             if (event.name === "configreloaded") {
                 root.readLockRestore();                // spec 017: the person's file may have changed it
+                root.displaysQuietUntil = Date.now() + 1500;     // spec 018: no repl while configerrors are read
+                if (root.displaysWatching)
+                    displaysAfterEvent.restart();
                 root.readConfig("reload");             // spec 019 (R1): the file's values, before any reapply
                 root.readMonitors();
                 windowsTimer.restart();

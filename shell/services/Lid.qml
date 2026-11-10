@@ -6,12 +6,19 @@ import Quickshell.Io
 import "../strings"
 
 // spec 017 (contracts/servicos.md, research R8, R9): what closing the lid does now, and how the machine
-// sleeps. Power › Lid closed (sys.power.lid, read only) shows it through SysPower. The lid itself is
-// handled inside the compositor (018's yorha-displays.lua, front C), so it works with the shell down;
-// here the shell only reads and explains. Front C fills the real lid (the adapter's lidSwitch and
-// lidState, asking for the suspend, the "didn't sleep" transmission); front 0 is the skeleton: the "lid"
-// and "sleep" fixtures, the sleep modes the machine offers (/sys/power/mem_sleep, read only) and the last
-// hardware sleep where the kernel measures it. The product never changes the sleep mode (D6).
+// sleeps. Power › Lid closed (sys.power.lid, read only) shows it through SysPower.
+//   * The lid itself is handled inside the compositor (018's yorha-displays.lua: the built-in screen off
+//     with another screen on, back on opening), so it works with the shell down (FR-042). Here the shell
+//     reads that side's state (Compositor.lidState, the adapter's lidSwitch) and explains it.
+//   * Two things are active (plan §4): with the lid closed and no other screen on, if the machine hasn't
+//     gone to sleep 5 s later and the system's rule for the lid is to suspend or hibernate, it asks for it
+//     (FR-043: logind may think it's docked, with a screen connected but turned off in DISPLAYS); and when
+//     the lid stayed closed with no other screen and the machine didn't sleep, a transmission says so, and
+//     who held it (FR-052, logind's inhibitor list as POWER reads it).
+//   * Sleep modes come from /sys/power/mem_sleep, the last hardware sleep from
+//     /sys/power/suspend_stats/last_hw_sleep, only where the kernel has it (B12). The product never changes
+//     the sleep mode (D6, FR-047): Enter on the row copies the deep sleep command, which it never runs.
+//   * Under the "lid" and "sleep" fixtures nothing reaches the system: no suspend is asked (FR-071).
 Singleton {
     id: root
 
@@ -20,11 +27,26 @@ Singleton {
     readonly property bool sleepFixed: Fixtures.has("sleep")
     readonly property var sleepFixture: sleepFixed ? (Fixtures.get("sleep") ?? {}) : null
 
-    // A lid switch in the compositor (front C), or the fixture's.
-    readonly property bool hasLid: lidFixed ? lidFixture.hasLid !== false : (Compositor.supports("lidSwitch") && Compositor.lidState !== null)
-    // Another screen on besides the built-in one, in the arrangement in effect (FR-041). Front C.
-    readonly property bool otherScreenOn: lidFixed ? lidFixture.otherScreenOn === true : false
-    readonly property bool personBind: lidFixed ? lidFixture.personBind === true : (Compositor.lidState?.personBind === true)
+    // The compositor side's lid: { closed, offByLid, personBind, device, hasLid, inner, otherOn, … } or null.
+    readonly property var comp: Compositor.supports("lidSwitch") ? Compositor.lidState : null
+    // logind saw the lid close once (the person's own bind handles it, or the compositor side is missing).
+    property bool logindSawLid: false
+    Connections {
+        target: Logind
+        function onLidClosedChanged(): void {
+            if (Logind.lidClosed)
+                root.logindSawLid = true;
+        }
+    }
+
+    // A lid switch in the compositor, a lid logind saw closing, or the fixture's.
+    readonly property bool hasLid: lidFixed ? lidFixture.hasLid !== false : ((comp?.hasLid === true) || logindSawLid)
+    readonly property bool personBind: lidFixed ? lidFixture.personBind === true : (comp?.personBind === true)
+    // Closed: the compositor side's own switch binds; with the person's bind (or without that side), logind's.
+    readonly property bool closed: lidFixed ? lidFixture.closed === true
+        : (comp && !personBind && (comp.registered ?? []).length > 0 ? comp.closed === true : Logind.lidClosed)
+    // Another screen on besides the built-in one, in the arrangement in effect (FR-041), as that side sees it.
+    readonly property bool otherScreenOn: lidFixed ? lidFixture.otherScreenOn === true : (comp?.otherOn === true)
 
     // What closing the lid does now (FR-046, FR-048): turnOff, suspend, hibernate, lockOnly, nothing,
     // personConfig. Without another screen, logind's rule (HandleLidSwitch), which the person's
@@ -42,10 +64,136 @@ Singleton {
         }
         return "nothing";
     }
-    readonly property string action: personBind ? "personConfig" : otherScreenOn ? "turnOff" : actionOfRule(String(Logind.rule?.lid ?? "suspend"))
+    readonly property string ruleLid: String(Logind.rule?.lid ?? "suspend")
+    readonly property string action: personBind ? "personConfig" : otherScreenOn ? "turnOff" : actionOfRule(ruleLid)
     // The machine stays awake with the lid closed and no other screen (FR-047).
-    readonly property bool staysAwake: !personBind && ["lockOnly", "nothing"].includes(actionOfRule(String(Logind.rule?.lid ?? "suspend")))
+    readonly property bool staysAwake: !personBind && ["lockOnly", "nothing"].includes(actionOfRule(ruleLid))
 
+    // --- FR-043: asking for the sleep that didn't come ---------------------------------------------------
+    // Only when both of logind's rules that could apply (on battery and on external power) say to sleep:
+    // the system's rule always wins (FR-047), so the product never puts to sleep a machine set to stay up.
+    function sleepsBy(r: string): bool {
+        return ["suspend", "hibernate"].includes(actionOfRule(r));
+    }
+    readonly property string ruleExternal: String(Logind.rule?.external ?? "")
+    readonly property bool canAsk: sleepsBy(ruleLid) && (ruleExternal === "" || sleepsBy(ruleExternal))
+    // Closed, no other screen, the product's part on: the case where the machine should be going to sleep.
+    readonly property bool aloneClosed: !lidFixed && !Fixtures.active && hasLid && closed && !otherScreenOn && !personBind
+    property real aloneAt: 0
+    property int aloneCount: -1
+    property bool sleptWhileAlone: false
+    property var lastAsk: null
+    property var lastDidNotSleep: null
+    onAloneClosedChanged: {
+        if (aloneClosed) {
+            aloneAt = Date.now();
+            aloneCount = readCount();
+            sleptWhileAlone = false;
+            console.info(`lid: closed with no other screen (rule ${ruleLid}${ruleExternal !== "" ? ", on external power " + ruleExternal : ""}); sleep count ${aloneCount}`);
+            askTimer.restart();
+            return;
+        }
+        askTimer.stop();
+        const ms = Date.now() - aloneAt;
+        const count = readCount();
+        const slept = sleptWhileAlone || (aloneCount >= 0 && count > aloneCount);
+        console.info(`lid: ${closed ? "another screen came" : "opened"} after ${Math.round(ms / 1000)} s closed with no other screen; ${slept ? "the machine slept" : "it didn't sleep"} (count ${aloneCount} → ${count})`);
+        // FR-052: it should have slept (the rule says so) and had the time to.
+        if (!slept && canAsk && ms >= didNotSleepAfter)
+            whoHeld.start();
+    }
+    // A machine that sleeps goes within a couple of seconds (logind), or after the product asked (5 s).
+    readonly property int askAfter: 5000
+    readonly property int didNotSleepAfter: 10000
+    Timer {
+        id: askTimer
+        interval: root.askAfter
+        onTriggered: root.askForSleep()
+    }
+    Connections {
+        target: Logind
+        ignoreUnknownSignals: true
+        function onPrepareForSleep(start: bool): void {
+            if (start && root.aloneClosed) {
+                root.sleptWhileAlone = true;
+                askTimer.stop();
+            }
+        }
+    }
+    function askForSleep(): void {
+        if (!aloneClosed)
+            return;
+        // A timer late by much more than 5 s: the machine slept in between (timers stop with it).
+        if (Date.now() - aloneAt > askAfter + 10000 || sleptWhileAlone || readCount() > aloneCount) {
+            sleptWhileAlone = true;
+            console.info("lid: the machine slept meanwhile; nothing to ask");
+            return;
+        }
+        Session.refreshInhibitors();
+        if (!canAsk) {
+            console.info(`lid: still awake ${askAfter / 1000} s after closing, but the rule for the lid is ${ruleLid}${ruleExternal !== "" ? "/" + ruleExternal : ""}: not asking (FR-047)`);
+            return;
+        }
+        const verb = actionOfRule(ruleLid) === "hibernate" ? "hibernate" : "suspend";
+        lastAsk = { at: Date.now(), verb: verb, rule: ruleLid, exit: null };
+        console.info(`lid: closed with no other screen and still awake after ${askAfter / 1000} s; asking logind to ${verb} (FR-043)`);
+        sleepAsk.command = ["systemctl", "--no-ask-password", verb];
+        sleepAsk.running = true;
+    }
+    Process {
+        id: sleepAsk
+        stderr: StdioCollector {
+            id: sleepAskErr
+        }
+        onExited: code => {
+            root.lastAsk = Object.assign({}, root.lastAsk ?? {}, { exit: code, error: String(sleepAskErr.text).trim() });
+            console.info(`lid: systemctl ${root.lastAsk.verb} exited ${code}${code !== 0 ? ": " + String(sleepAskErr.text).trim() : ""}`);
+        }
+    }
+    // /sys/power/suspend_stats/success, read now (blockLoading: the reload is synchronous).
+    FileView {
+        id: successFile
+        path: "/sys/power/suspend_stats/success"
+        blockLoading: true
+        printErrors: false
+    }
+    function readCount(): int {
+        successFile.reload();
+        const n = Number(String(successFile.text() ?? "").trim());
+        return isFinite(n) && String(successFile.text() ?? "").trim() !== "" ? n : -1;
+    }
+    // FR-052: who held it, from logind's inhibitor list (read again first).
+    Timer {
+        id: whoHeld
+        interval: 600
+        onTriggered: root.sayDidNotSleep()
+        onRunningChanged: if (running) Session.refreshInhibitors()
+    }
+    function sayDidNotSleep(): void {
+        const held = (Session.inhibitors ?? []).filter(i => i.mode === "block"
+            && String(i.what).split(":").some(w => w === "sleep" || w === "handle-lid-switch")
+            && String(i.who) !== "YoRHa-Shell");
+        const who = held.length > 0 ? [...new Set(held.map(i => String(i.who)))].join(", ") : "logind";
+        const why = held.map(i => String(i.why)).filter(w => w !== "").join("; ");
+        lastDidNotSleep = { who: who, why: why, at: Date.now() };
+        console.info(`lid: the computer didn't sleep with the lid closed; held by ${who}${why !== "" ? " (" + why + ")" : ""} (FR-052)`);
+        NotifyStore.system(Product.pretty, Strings.lock.didNotSleep.arg(who), "normal", false);
+        didNotSleep(who, why);
+    }
+
+    // The lid closes during the menu's triangles: the cut wins, the session locks now (edge case; front A's
+    // Lock ends the entry with entryDone()).
+    onClosedChanged: {
+        // (by name: entryDone isn't in the frozen contract, and the skeleton has none)
+        const lock = Lock;
+        const done = "entryDone";
+        if (closed && lock.state === "entering" && typeof lock[done] === "function") {
+            console.info("lid: closed during the lock's triangles: the cut wins");
+            lock[done]();
+        }
+    }
+
+    // --- sleep modes (FR-049 to FR-051) ------------------------------------------------------------------
     // /sys/power/mem_sleep: "s2idle [deep]" → { available: ["s2idle", "deep"], inUse: "deep" }
     function parseModes(text: string): var {
         const words = String(text).trim().split(/\s+/).filter(w => w !== "");
@@ -79,7 +227,7 @@ Singleton {
         const P = Strings.settings.power;
         const rows = [
             { label: P.withScreen, value: personBind ? P.lidActions.personConfig : P.lidActions.turnOff },
-            { label: P.withoutScreen, value: personBind ? P.lidActions.personConfig : P.lidActions[actionOfRule(String(Logind.rule?.lid ?? "suspend"))] }
+            { label: P.withoutScreen, value: personBind ? P.lidActions.personConfig : P.lidActions[actionOfRule(ruleLid)] }
         ];
         if (sleepModes.inUse !== "")
             rows.push({ label: P.sleepMode, value: String(P.sleepModeNames[sleepModes.inUse] ?? sleepModes.inUse) });
@@ -87,33 +235,65 @@ Singleton {
             rows.push({ label: P.lastSleep, value: `${Math.round(Number(lastHwSleep) / 1e6)} s` });
         return rows;
     }
-    // The card's note: the machine stays awake (FR-047), or deep is there and not in use (FR-049).
+    // The card's note: just copied; the machine stays awake (FR-047); deep is there and not in use (FR-049).
     function note(): string {
         if (!hasLid)
             return "";
+        if (copiedShown && deepOffer)
+            return Strings.settings.power.deepCopied;
         if (staysAwake)
             return Strings.settings.power.staysAwake;
         return deepOffer ? Strings.settings.power.deepOffer : "";
     }
-    // Enter on the row copies the command (front C); it is never run.
-    function copyDeepCommand(): void {
-        console.info("lid: copyDeepCommand is front C's");
+    // Enter on the row (SysPower.activate): the deep sleep command goes to the clipboard; it is never run
+    // (FR-049, US7.5). True when something was copied. The clipboard isn't the system FR-071 keeps fixtures
+    // away from, so it works under a "sleep" fixture too (that's how the lab sees it: the VM sleeps deep).
+    property bool copiedShown: false
+    function copyDeepCommand(): bool {
+        if (!hasLid || !deepOffer)
+            return false;
+        Quickshell.clipboardText = deepCommand;
+        copiedShown = true;
+        copiedTimer.restart();
+        console.info("lid: the deep sleep command was copied (never run here)");
+        return true;
+    }
+    Timer {
+        id: copiedTimer
+        interval: 6000
+        onTriggered: root.copiedShown = false
     }
 
-    // The lid was closed without another screen and the machine didn't sleep (FR-052; front C).
+    // The lid was closed without another screen and the machine didn't sleep (FR-052).
     signal didNotSleep(string who, string why)
     readonly property var didNotSleepFixture: sleepFixed ? (sleepFixture.didNotSleep ?? null) : null
+    // The fixture's transmission shows once, as the real one would on opening (US10).
+    onDidNotSleepFixtureChanged: fixtureSay.restart()
+    Timer {
+        id: fixtureSay
+        interval: 300
+        onTriggered: {
+            const d = root.didNotSleepFixture;
+            if (d && d.who)
+                NotifyStore.system(Product.pretty, Strings.lock.didNotSleep.arg(String(d.who)), "normal", false);
+        }
+    }
+    Component.onCompleted: if (didNotSleepFixture) fixtureSay.restart()
 
     function dump(): var {
         return {
             hasLid: hasLid,
-            closed: Logind.lidClosed,
+            closed: closed,
             otherScreenOn: otherScreenOn,
             personBind: personBind,
             action: action,
             rule: Logind.rule,
             staysAwake: staysAwake,
+            canAsk: canAsk,
+            aloneClosed: aloneClosed,
+            lastAsk: lastAsk,
             compositor: Compositor.lidState,
+            logindClosed: Logind.lidClosed,
             fixture: lidFixed
         };
     }
@@ -122,9 +302,11 @@ Singleton {
             modes: sleepModes.available,
             inUse: sleepModes.inUse,
             deepOffer: deepOffer,
+            deepCommand: deepOffer ? deepCommand : "",
+            copied: copiedShown,
             lastHwSleep: lastHwSleep,
             sleepCount: Logind.sleepCount,
-            didNotSleep: didNotSleepFixture,
+            didNotSleep: sleepFixed ? didNotSleepFixture : lastDidNotSleep,
             fixture: sleepFixed
         };
     }

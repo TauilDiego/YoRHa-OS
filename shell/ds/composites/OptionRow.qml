@@ -110,6 +110,13 @@ Item {
     // Free text values (action, info) take at most this share of the row; an action's arrow
     // (11 px + 12 px before it) comes on top of its text.
     readonly property real textShare: 0.45
+    // A toggle only shows ON / OFF / —: its stepper needs far less than a choice's value width, so
+    // the box keeps its centre (the texts of a page stay in one column) and gives the label the
+    // rest ("Boot and login sounds" no longer scrolls for a few pixels).
+    readonly property real stepValueW: type === "toggle" ? Math.min(valueWidth, Tokens.space.toggleValueW) : valueWidth
+    // ...or, if the label is short, all the room it leaves: a text that fits is never scrolled
+    // just because of the share ("Not installed with yorha" next to "Installed").
+    readonly property real freeRoom: Math.floor(width - item.implicitWidth - gap - item.pad)
     readonly property int arrowRoom: type === "action" || type === "multi" ? Tokens.px(11, cs) + Tokens.px(12, cs) : 0
     readonly property int numberW: Tokens.px(46, cs)         // the slider's number
 
@@ -123,7 +130,7 @@ Item {
         contentScale: root.contentScale
         variant: "plain"
         text: String(root.option?.label ?? "")
-        reserve: valueBox.width + root.gap + pad
+        reserve: valueBox.width + valueBox.shiftX + root.gap + pad
         state: root.focused ? "hovered" : root.dimmed ? "dimmed" : "normal"
         onClicked: root.activated()
     }
@@ -158,12 +165,14 @@ Item {
 
     Item {
         id: valueBox
-        x: root.width - item.pad - width
+        // The centre of the full-width stepper, whatever the box's own width.
+        readonly property real shiftX: root.stepping ? Math.round(Tokens.px(root.valueWidth - root.stepValueW, root.cs) / 2) : 0
+        x: root.width - item.pad - width - shiftX
         // From tokens only: reading the children's sizes here makes a binding loop while a
         // delegate is being set up.
         width: root.type === "slider" ? Tokens.px(Tokens.space.sliderW, root.cs) + Tokens.px(16, root.cs) + root.numberW
-             : root.stepping ? 2 * (Tokens.px(11, root.cs) + Tokens.px(14, root.cs)) + Tokens.px(root.valueWidth, root.cs)
-             : Math.min(Math.ceil(freeMeasure.implicitWidth) + root.arrowRoom, Math.round(root.width * root.textShare))
+             : root.stepping ? 2 * (Tokens.px(11, root.cs) + Tokens.px(14, root.cs)) + Tokens.px(root.stepValueW, root.cs)
+             : Math.min(Math.ceil(freeMeasure.implicitWidth) + root.arrowRoom, Math.max(Math.round(root.width * root.textShare), root.freeRoom))
         height: item.bandH
         opacity: item.textLevel
 
@@ -183,7 +192,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: root.stepping
                     s: root.cs
-                    valueWidth: root.valueWidth
+                    valueWidth: root.stepValueW
                     text: root.valueText
                     ink: root.ink
                     arrows: root.focused

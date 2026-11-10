@@ -27,3 +27,10 @@ Emenda ao `specs/018-monitores/contracts/lado-do-compositor.md`, feita na frente
 | A última outra tela sai com a tampa fechada | Nada acende (FR-043, FR-044); o logind ou o shell (`Lid`) suspende |
 | A sessão começa fechada | O ajudante `yorha displays sync` lê `LidClosed` (`busctl get-property`) e o Lua aplica a mesma regra |
 | `status().lid` | `{ closed, offByLid, personBind, device }` |
+
+**Frente C (09.11, U63):** feito como está acima, numa seção no fim do `yorha-displays.lua`; a emenda está em
+`specs/018-monitores/contracts/lado-do-compositor.md` ("A tampa"). Acréscimos ao que esta tabela diz: o `status().lid` também
+traz `hasLid`, `inner` (a embutida), `otherOn`, `registered` e `last`; o estado vai também pra
+`$XDG_RUNTIME_DIR/yorha-shell/lid.json` (o shell lê dali, sem `repl`; o Lua relê depois de um reload); os globais de teste
+`YORHA_LID_OUTPUT` e `YORHA_LID_SWITCH`. Na 0.57 o `hl.get_devices()` é uma lista de `HL.Device` (`name`, `type` = `"switch"`);
+o ajudante dá o `hyprctl devices -j` onde ele não existir.

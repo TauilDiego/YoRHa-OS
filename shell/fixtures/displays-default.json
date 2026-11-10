@@ -1,0 +1,31 @@
+{
+  "monitors": [
+    {
+      "name": "eDP-1",
+      "description": "BOE NE160QDM-NZ6",
+      "make": "BOE",
+      "model": "NE160QDM-NZ6",
+      "serial": "",
+      "width": 2560,
+      "height": 1600,
+      "refreshRate": 240.0,
+      "scale": 1.25,
+      "transform": 0,
+      "x": 0,
+      "y": 0,
+      "focused": true,
+      "disabled": false,
+      "mirrorOf": "none",
+      "availableModes": [
+        "2560x1600@240.00Hz",
+        "2560x1600@165.00Hz",
+        "2560x1600@60.00Hz",
+        "1920x1200@240.00Hz",
+        "1920x1200@60.00Hz",
+        "1680x1050@60.00Hz",
+        "1280x800@60.00Hz"
+      ],
+      "embedded": true
+    }
+  ]
+}

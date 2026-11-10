@@ -14,12 +14,15 @@ source "$YORHA_ROOT/lib/yorha/deps.sh"
 source "$YORHA_ROOT/lib/yorha/channel.sh"
 # shellcheck source=lib/yorha/rename.sh
 source "$YORHA_ROOT/lib/yorha/rename.sh"
+# shellcheck source=lib/yorha/displays.sh
+source "$YORHA_ROOT/lib/yorha/displays.sh"
 [[ $EUID -ne 0 ]] || yorha_fail "run as your user, not root"
 
 usage() {
     cat >&2 <<USAGE
 usage: $YORHA_CMD version | status | channel [stable|testing] | update [--check [--json]] | rollback | migrate
        $YORHA_CMD shell start|restart | ipc <args…> | boot-login install|uninstall|status | uninstall
+       $YORHA_CMD displays sync|forget|dump
 USAGE
     exit 2
 }
@@ -607,6 +610,7 @@ main() {
         migrate) shift; cmd_migrate "$@" ;;
         boot-login) shift; cmd_boot_login "$@" ;;
         uninstall) cmd_uninstall ;;
+        displays) shift; cmd_displays "$@" ;;      # spec 018
         *) usage ;;
     esac
 }

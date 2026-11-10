@@ -147,6 +147,17 @@
             "idle"
           ],
           "description": "Spec 017 (FR-054; emenda da 019 FR-004): a linha fica apagada, com o nome da ferramenta, enquanto outra ferramenta já faz isso (idle: o hypridle ou o swayidle contando o tempo sem uso)"
+        },
+        "action": {
+          "enum": [
+            "pause-tab"
+          ],
+          "description": "Spec 018 (FR-058): só em action; abre o menu de pausa na aba `tab` (SYSTEM › Display › Arrange displays…)"
+        },
+        "tab": {
+          "type": "string",
+          "pattern": "^[a-z]+$",
+          "description": "Spec 018: a aba que a action pause-tab abre"
         }
       },
       "allOf": [
@@ -464,6 +475,23 @@
             "required": [
               "desc"
             ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "required": [
+              "tab"
+            ],
+            "properties": {
+              "type": {
+                "const": "action"
+              }
+            }
           }
         }
       ]

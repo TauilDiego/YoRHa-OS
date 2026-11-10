@@ -31,3 +31,4 @@ singleton Idle 1.0 Idle.qml
 singleton Logind 1.0 Logind.qml
 singleton Lid 1.0 Lid.qml
 UiSound 1.0 UiSound.qml
+singleton Displays 1.0 Displays.qml

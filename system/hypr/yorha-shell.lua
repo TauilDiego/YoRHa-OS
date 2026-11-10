@@ -1,7 +1,11 @@
 -- YoRHa-Shell in Hyprland: the keys, layer rules and autostart the shell needs (spec 014,
 -- contracts/encaixe.md). Include it with the one line `yorha` prints, at the top of
 -- ~/.config/hypr/hyprland.lua; it is read through ".../current/", so it follows every update.
--- It writes nothing and sets no window rules of the person's.
+-- It sets no window rules of the person's and never writes their config. The one file it writes is
+-- the DISPLAYS tab's state, in the product's own state folder (~/.local/state/yorha-shell/displays.lua,
+-- by yorha-displays.lua below): on Keep (Forget, too, is a trial kept with Keep), and when a reload or a
+-- login finds the person's monitor or workspace-1 rules changed (the new base, and what the edit made
+-- the menu forget). Never during a trial.
 -- YORHA_MOD, a global set on a line before the include, changes the modifier (default SUPER).
 -- Options it sets, which the person's own lines after the include still override (spec 017):
 --   misc:allow_session_lock_restore  the shell locks again after it crashes, without the desktop showing;
@@ -14,6 +18,12 @@ local here = (debug and debug.getinfo(1, "S").source or ""):gsub("^@", ""):match
 local yorha = here and (here .. "/../../bin/yorha")
     or (os.getenv("HOME") .. "/.local/share/yorha-shell/current/bin/yorha")
 local mod = YORHA_MOD or "SUPER"
+
+-- The DISPLAYS tab's compositor side (spec 018): saved arrangements, the 15 s trial and the file rule,
+-- so they hold with the shell down. Its own state file only (~/.local/state/yorha-shell/displays.lua).
+-- First, so it sees every hl.monitor call the person's file makes after this line. A broken or missing
+-- file must not stop the rest of this one (the tab then says Apply is off and why, FR-027).
+pcall(dofile, (here or (os.getenv("HOME") .. "/.local/share/yorha-shell/current/system/hypr")) .. "/yorha-displays.lua")
 local function ipc(args)
   return hl.dsp.exec_cmd(yorha .. " ipc " .. args)
 end

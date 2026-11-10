@@ -151,6 +151,10 @@ Singleton {
     function metaOf(key: string): var {
         return key === "lid" && Lid.hasLid ? Lid.metaOf() : [];
     }
+    // spec 017: Enter on Lid closed copies the deep sleep command (FR-049), never runs it. True when it did.
+    function activate(key: string): bool {
+        return key === "lid" && Lid.copyDeepCommand();
+    }
     function rangeOf(key: string): var {
         return { min: 0, max: 100 };
     }

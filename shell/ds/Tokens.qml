@@ -139,6 +139,7 @@ Singleton {
         readonly property real settingsOptsW: 600
         readonly property real settingsCardW: 440
         readonly property real stepperValueW: 190          // text between ◂ and ▸
+        readonly property real toggleValueW: 100           // the same, for a toggle (ON / OFF)
         readonly property real sliderW: 220                // editable meter's track
         // --- spec 004: the wallpaper picker's list + preview + options layout (PickerLayout), in
         // the same 1612×908 frame: list at x 48, preview card at 560, Options card at 1160
@@ -248,6 +249,9 @@ Singleton {
         readonly property int buildBody: 560                   // the cards fade in, the rows cascade
         readonly property int buildBodyFade: 90
         readonly property int buildFoot: 620                   // the footer slides in
+        // spec 018 (FR-066): the DISPLAYS map's cards, ghost and brackets move over map (ease-out);
+        // their text fades within the same time. 0 with Reduce motion and fixtures (FR-068).
+        readonly property int map: instant ? 0 : 280
         readonly property int buildKite: 670                   // the kite comes in
         readonly property int buildEnd: 1400                   // the assembly is over
         // What a pop-up's owner waits for before unloading it: the leaving row, then the triangles.
