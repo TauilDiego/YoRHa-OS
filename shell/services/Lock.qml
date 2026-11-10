@@ -35,7 +35,8 @@ Singleton {
     // The "lock" fixture (US10): { state, card, length, capsLock, lockoutLeft, cardScreen, source, other,
     // clock, user }. `lock fixture <state>` changes its state in memory.
     readonly property bool preview: Fixtures.has("lock")
-    readonly property var fixture: preview ? (Fixtures.get("lock") ?? {}) : null
+    // Never null: a fixture loaded at run time can flip `preview` before this binding follows (a TypeError in the log).
+    readonly property var fixture: (preview ? Fixtures.get("lock") : null) ?? {}
     property string fixtureState: ""
     property int fixtureLength: -1
     // The real lock: no fixture at all, and a compositor that can (sessionLock).

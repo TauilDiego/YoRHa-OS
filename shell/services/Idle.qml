@@ -26,7 +26,7 @@ Singleton {
     id: root
 
     readonly property bool fixed: Fixtures.has("idle")
-    readonly property var fixture: fixed ? (Fixtures.get("idle") ?? {}) : null
+    readonly property var fixture: (fixed ? Fixtures.get("idle") : null) ?? {}     // never null (see Lock.fixture)
 
     readonly property real scale: {
         const v = Number(Quickshell.env("YORHA_IDLE_SCALE") || 1);

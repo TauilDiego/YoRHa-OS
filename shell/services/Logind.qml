@@ -42,7 +42,7 @@ Singleton {
     property string signalPath: sessionId === "" ? "" : sessionPath
 
     readonly property bool lidFixed: Fixtures.has("lid")
-    readonly property var lidFixture: lidFixed ? (Fixtures.get("lid") ?? {}) : null
+    readonly property var lidFixture: (lidFixed ? Fixtures.get("lid") : null) ?? {}     // never null (see Lock.fixture)
 
     // The lid's properties (B12); with the fixture, its values.
     readonly property bool lidClosed: lidFixed ? lidFixture.closed === true : liveLidClosed

@@ -23,9 +23,9 @@ Singleton {
     id: root
 
     readonly property bool lidFixed: Fixtures.has("lid")
-    readonly property var lidFixture: lidFixed ? (Fixtures.get("lid") ?? {}) : null
+    readonly property var lidFixture: (lidFixed ? Fixtures.get("lid") : null) ?? {}     // never null (see Lock.fixture)
     readonly property bool sleepFixed: Fixtures.has("sleep")
-    readonly property var sleepFixture: sleepFixed ? (Fixtures.get("sleep") ?? {}) : null
+    readonly property var sleepFixture: (sleepFixed ? Fixtures.get("sleep") : null) ?? {}     // never null (see Lock.fixture)
 
     // The compositor side's lid: { closed, offByLid, personBind, device, hasLid, inner, otherOn, … } or null.
     readonly property var comp: Compositor.supports("lidSwitch") ? Compositor.lidState : null
