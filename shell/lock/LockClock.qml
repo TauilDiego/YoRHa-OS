@@ -28,7 +28,7 @@ Column {
         text: Qt.formatDateTime(Clock.date, "HH:mm")
     }
     Item {
-        width: 0                                 // a spacer (not a hairline)
+        implicitWidth: 1                         // a spacer, not a hairline (a Column skips a 0-wide item)
         height: Tokens.px(10.56, root.s)
         visible: root.mode !== "none"
     }
@@ -45,7 +45,7 @@ Column {
         text: Clock.dateText
     }
     Item {
-        width: 0                                 // a spacer (not a hairline)
+        implicitWidth: 1                         // a spacer, not a hairline (a Column skips a 0-wide item)
         height: Tokens.px(42, root.s)
     }
     LockLabel {
@@ -57,7 +57,7 @@ Column {
         text: Strings.lock.brand
     }
     Item {
-        width: 0                                 // a spacer (not a hairline)
+        implicitWidth: 1                         // a spacer, not a hairline (a Column skips a 0-wide item)
         height: Tokens.px(5.76, root.s)
     }
     LockLabel {
