@@ -124,7 +124,7 @@ Singleton {
     readonly property bool lockRestoreKnown: backend?.lockRestoreKnown === true
     signal lockRestoreRead()
     // The screen in focus, by name (where the lock screen's cards go, FR-059).
-    readonly property string focusedScreen: focusedMonitorInfo?.name ?? focusedMonitor
+    readonly property string focusedScreen: focusedMonitor        // (main dropped focusedMonitorInfo with the 018)
     // "ok", or "error: …". With fixtures nothing reaches the compositor (FR-071).
     function setScreenPower(on: bool, screens: var): string {
         if (Fixtures.active)

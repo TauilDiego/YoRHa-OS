@@ -1568,29 +1568,21 @@ hl.bind = function(keys, ...)
   return real_bind(keys, ...)
 end
 
--- The switches' names: hl.get_devices() (its shape probed: a table with `switches`, or a list of devices),
--- then the helper's `hyprctl devices -j`.
+-- The switches' names: hl.get_devices() (0.57: a list of HL.Device, each with `name` and `type`, "switch" for
+-- the lid), then the helper's `hyprctl devices -j` (its `switches`), where the Lua has no hl.get_devices.
 local function switch_names()
   local out = {}
-  local function take(list_)
-    for _, s in pairs(type(list_) == "table" and list_ or {}) do
-      local n = type(s) == "table" and s.name or s
-      if type(n) == "string" and n ~= "" then out[#out + 1] = n end
-    end
-  end
   local ok, d = pcall(function() return hl.get_devices and hl.get_devices() end)
   if ok and type(d) == "table" then
-    if type(d.switches) == "table" then take(d.switches)
-    else
-      for _, x in pairs(d) do
-        if type(x) == "table" and type(x.name) == "string" and tostring(x.type or x.kind or ""):lower():find("switch", 1, true) then
-          out[#out + 1] = x.name
-        end
-      end
+    for _, x in pairs(d) do
+      local okx, n, t = pcall(function() return x.name, x.type end)
+      if okx and type(n) == "string" and tostring(t) == "switch" then out[#out + 1] = n end
     end
   end
   local f = Y.facts and type(Y.facts.devices) == "table" and Y.facts.devices or nil
-  if f then take(f.switches) end
+  for _, s in ipairs(f and type(f.switches) == "table" and f.switches or {}) do
+    if type(s) == "table" and type(s.name) == "string" and s.name ~= "" then out[#out + 1] = s.name end
+  end
   return out
 end
 -- The lid switch's name, and whether the machine is known to have one.
