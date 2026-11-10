@@ -14,13 +14,14 @@ yorha_deps_missing() {
 yorha_deps_why() { awk -v p="$2" '$1 == p { $1 = ""; $2 = ""; sub(/^ +/, ""); print }' "$1"; }
 
 # Check the manifest ($1) and offer to install what is missing. Returns 3 when a required package is
-# still missing (refused, or the install failed); missing optional ones only warn.
+# still missing (refused, or the install failed); missing optional ones only warn. $2 = quiet: say
+# nothing when nothing is missing (the update; the list and the question always show).
 yorha_deps_ensure() {
     local manifest=$1 req opt p want=()
     mapfile -t req < <(yorha_deps_missing "$manifest" required)
     mapfile -t opt < <(yorha_deps_missing "$manifest" optional)
     if ((${#req[@]} + ${#opt[@]} == 0)); then
-        yorha_say "all dependencies are installed"
+        [[ ${2:-} == quiet ]] || yorha_say "all dependencies are installed"
         return 0
     fi
     yorha_say "missing system packages:"

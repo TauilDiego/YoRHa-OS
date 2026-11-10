@@ -252,8 +252,21 @@ quando o `grep -q` parava de ler, e o `sudo -n` deixava de fora quem tem sudo co
   - reiniciar o shell.
 
   Uma falha antes da troca MUST deixar a versão em uso intocada.
+
+  Revisto em 09.11 (fix-avisos-update), o que o `yorha update` MUST dizer:
+  - com uma dependência faltando na versão nova, a lista do que falta e do que deixa de funcionar
+    sem ela, antes da pergunta `[y/N]` (antes ia pro `/dev/null` e só a pergunta aparecia); o "todas
+    instaladas" continua calado;
+  - quando os arquivos de `system/hypr/` mudam entre a versão anterior e a nova, uma linha dizendo
+    que eles só valem depois de um `hyprctl reload` ou de entrar de novo;
+  - com o boot e o login instalados, quando os temas mudam entre as duas versões, uma linha
+    dizendo que os instalados ficam como estavam até um `sudo yorha boot-login install`.
+
+  O produto não roda o `hyprctl reload` nem o `sudo` sozinho: só avisa. A lista das dependências sai
+  do `yorha` da versão em uso (a antiga); as duas linhas, do `_finish-update` da versão nova.
 - **FR-008**: Uma migration MUST rodar uma vez só por usuário e ficar marcada no estado.
-- **FR-009**: O `yorha rollback` MUST voltar a versão anterior e o estado como estava antes do update.
+- **FR-009**: O `yorha rollback` MUST voltar a versão anterior e o estado como estava antes do update. As
+  mesmas duas linhas do FR-007 (Hyprland e boot e login) valem pra ele (revisto em 09.11).
 - **FR-010**: O `yorha` MUST guardar as 3 versões mais novas e apagar as mais velhas, nunca a que está
   em uso.
 - **FR-011**: Um commit novo na fonte seguida MUST aparecer como versão nova no `yorha update --check`,
