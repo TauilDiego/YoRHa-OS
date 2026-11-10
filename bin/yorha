@@ -93,11 +93,32 @@ update_fetch() {
     # version's own lib/yorha/name.sh, and the third field of $got, say which).
     pkg=$(cut -d' ' -f2 <<<"$got")
     tar -xzf "$dl/$pkg" -C "$tmp" --strip-components=1
-    yorha_deps_ensure "$tmp/system/deps" >/dev/null || yorha_say "a dependency of $v is missing (see: $YORHA_CMD status)"
+    # The list of what is missing and what works without it goes to the person, before the question
+    # (until 09.11 it went to /dev/null and only the bare [y/N] showed); "all installed" stays quiet.
+    yorha_deps_ensure "$tmp/system/deps" quiet || yorha_say "a dependency of $v is missing (see: $YORHA_CMD status)"
     yorha_prepare "$tmp"
     test_stop unpacked
     mv -T "$tmp" "$YORHA_HOME/versions/$v"
     rm -rf "$dl"
+}
+
+# What a change of version (folder $1 to folder $2) puts on disk but cannot put in effect by itself, one
+# line each: Hyprland reads system/hypr only on a reload or a new login, and the boot and login
+# themes are copies that only `sudo <cmd> boot-login install` refreshes. The product never reloads
+# Hyprland nor runs sudo by itself; it only says so. Called before anything moves (a change of name
+# moves the folders).
+BOOT_LOGIN_PATHS=(system/boot system/login system/boot-login system/sounds/boot shell/assets/fonts)
+change_notes() {
+    local old=$1 new=$2
+    [[ -d $old && -d $new ]] || return 0
+    if [[ $(yorha_tree_sum "$old" system/hypr) != "$(yorha_tree_sum "$new" system/hypr)" ]]; then
+        yorha_say "the Hyprland files changed with this version: run hyprctl reload, or log out and in, for them to take effect"
+    fi
+    if [[ -e $(boot_login_manifest) ]] \
+        && [[ $(yorha_tree_sum "$old" "${BOOT_LOGIN_PATHS[@]}") != "$(yorha_tree_sum "$new" "${BOOT_LOGIN_PATHS[@]}")" ]]; then
+        yorha_say "the boot and login themes changed with this version; the installed ones stay as they were until you run: sudo $YORHA_CMD boot-login install"
+    fi
+    return 0
 }
 
 # Put the fetched version $2 in use over $1: copy the state, switch, migrate, prune, restart the shell.
@@ -136,7 +157,7 @@ stop_shell() {
 # change the name if this version has another one (lib/yorha/rename.sh), copy the state, switch,
 # migrate, prune, restart the shell.
 cmd__finish_update() {
-    local cur="" from_home="" v rd renamed=0 o
+    local cur="" from_home="" v rd renamed=0 o notes
     while (($#)); do
         case $1 in
             --from) cur=${2:?--from <version>}; shift ;;
@@ -147,6 +168,7 @@ cmd__finish_update() {
     done
     [[ -n $cur && -n $from_home ]] || usage
     v=$(yorha_version_of "$YORHA_ROOT")
+    notes=$(change_notes "$from_home/versions/$cur" "$YORHA_ROOT")
     rd=$(run_dir)
     if [[ $from_home != "$YORHA_HOME" ]]; then
         mapfile -t o < <(yorha_name_of "$from_home/versions/$cur") || true
@@ -165,6 +187,7 @@ cmd__finish_update() {
     yorha_prune
     stop_shell "$rd" || true
     yorha_say "updated to $v (previous: $cur; $YORHA_CMD rollback goes back)"
+    [[ -z $notes ]] || printf '%s\n' "$notes"
     if ((renamed)); then if has_include_line; then yorha_rename_notes 0; else yorha_rename_notes 1; fi; fi
     return 0
 }
@@ -224,10 +247,11 @@ cmd_channel() {
 # Spec 015: when the previous version has another name, the name changes back first: the same move
 # as an update's (lib/yorha/rename.sh), in the other direction, and the rest runs under that name.
 cmd_rollback() {
-    local cur prev state o rd from="" here
+    local cur prev state o rd from="" here notes
     cur=$(yorha_current)
     prev=$(cat "$YORHA_HOME/previous" 2>/dev/null || true)
     [[ -n $prev && -d $YORHA_HOME/versions/$prev ]] || yorha_fail "no previous version to go back to" 3
+    notes=$(change_notes "$YORHA_HOME/versions/$cur" "$YORHA_HOME/versions/$prev")
     rd=$(run_dir)
     mapfile -t o < <(yorha_name_of "$YORHA_HOME/versions/$prev") || true
     if ((${#o[@]} == 6)) && [[ ${o[0]} != "$YORHA_NAME" ]]; then
@@ -251,6 +275,7 @@ cmd_rollback() {
     [[ -n $from ]] && printf '%s\n' "$from" > "$YORHA_STATE/renamed-from"
     stop_shell "$rd" || true
     yorha_say "rolled back from $cur to $prev ($state)"
+    [[ -z $notes ]] || printf '%s\n' "$notes"
     if [[ -n $from ]]; then if has_include_line; then yorha_rename_notes 0; else yorha_rename_notes 1; fi; fi
     return 0
 }

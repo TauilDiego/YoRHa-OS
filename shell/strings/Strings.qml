@@ -314,6 +314,29 @@ Singleton {
         })
         // the catalog of proof (shell/fixtures/settings-proof.json)
         readonly property string proofWriteFailed: "The proof provider refused that write."
+        // Display › Night light (spec 019, luz-noturna; SysNight): the values, why the rows are dimmed
+        // (FR-060, FR-061), the card's notes (Edge Cases, FR-064) and its rows before NOW
+        readonly property var nightModes: ["Off", "On", "Scheduled", "Sunset to sunrise"]
+        readonly property var nightWarmths: ["Low", "Medium", "High", "Max"]
+        readonly property string nightNoTool: "hyprsunset is not installed."
+        readonly property string nightForeign: "%1 is running and sets the screen colors. Night light here stays off while it runs."
+        readonly property string nightSame: "Starts and ends at the same time."
+        readonly property string nightNoPlace: "No place for this time zone. Using %1 to %2."
+        readonly property string nightPolarDay: "The sun doesn't set today. Night light stays off."
+        readonly property string nightPolarNight: "The sun doesn't rise today. Night light stays on."
+        readonly property string nightFailed: "Night light could not start: %1."
+        readonly property string nightWarmUntil: "Warm until %1"
+        readonly property string nightNeutralUntil: "Neutral until %1"
+        readonly property string nightWarm: "Warm"
+        readonly property string nightNeutral: "Neutral"
+        readonly property string nightOff: "Off"
+        readonly property string nightPlaceFrom: "%1, from the time zone"
+        readonly property string nightKelvin: "%1 K"
+        readonly property string nightStateLabel: "STATE"
+        readonly property string nightSunsetLabel: "SUNSET"
+        readonly property string nightSunriseLabel: "SUNRISE"
+        readonly property string nightPlaceLabel: "PLACE"
+        readonly property string nightKelvinLabel: "KELVIN"
     }
 
     // --- spec 004: wallpaper (picker, catalog, transitions) --------------------------------------

@@ -86,3 +86,17 @@ yorha_prune() {
 yorha_prepare() {
     "$1/shell/shaders/build.sh" >/dev/null || yorha_say "the shaders of $(yorha_version_of "$1") did not build; wallpaper transitions fall back to a crossfade"
 }
+
+# A fingerprint of paths inside the version folder $1 (names, link targets and file contents), to
+# tell whether two versions differ there. Paths a version lacks count as empty.
+yorha_tree_sum() {
+    local root=$1 p have=()
+    shift
+    for p in "$@"; do [[ -e $root/$p || -L $root/$p ]] && have+=("$p"); done
+    ((${#have[@]})) || { echo none; return 0; }
+    (
+        cd "$root" || exit 1
+        find "${have[@]}" ! -type d -printf '%p %y %l\n' | LC_ALL=C sort
+        find "${have[@]}" -type f -print0 | LC_ALL=C sort -z | xargs -0r sha256sum
+    ) | sha256sum | cut -d' ' -f1
+}

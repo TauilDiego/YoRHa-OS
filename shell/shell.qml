@@ -32,6 +32,8 @@ ShellRoot {
 
     // spec 019: the singleton has to exist before the two files' first reads end (FileWins).
     readonly property bool fileRuleActive: FileWins.active
+    // spec 019, luz-noturna: the night light comes back at the start, with no menu opened (FR-054).
+    readonly property bool nightLightOn: SysNight.current.warm
 
     // Fixtures freeze animations so two screenshots are pixel-identical (SC-002).
     Binding {
@@ -866,6 +868,7 @@ ShellRoot {
                 // spec 019 (contracts/ipc.md)
                 reasons: SettingsModel.reasons(),
                 hidden: SettingsModel.hiddenIds(),
+                night: SysNight.dump(),              // spec 019, luz-noturna (FR-066)
                 backend: Compositor.backendName,
                 fileBase: FileWins.dump(),
                 watching: SettingsModel.watching,

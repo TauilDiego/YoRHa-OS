@@ -941,6 +941,29 @@
           }
         }
       }
+    },
+    "nightLight": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Spec 019, luz-noturna (plan.md, item 5): Display › Night light sem o sistema. Com ele nada roda (nem hyprsunset, nem pgrep, nem timedatectl); o pedido fica na memória do SysNight e aparece no `settings dump` (.night). O relógio vem do `clock`.",
+      "properties": {
+        "tool": {
+          "type": "boolean",
+          "description": "false = sem hyprsunset (padrão true)"
+        },
+        "foreign": {
+          "type": "string",
+          "description": "o nome de uma ferramenta de cor da pessoa rodando (wlsunset, gammastep, wl-gammarelay-rs, hyprsunset); \"\" = nenhuma"
+        },
+        "zone": {
+          "type": "string",
+          "description": "o fuso, como no zone.tab (America/Fortaleza); UTC ou um nome fora das tabelas = sem lugar"
+        },
+        "failStart": {
+          "type": "boolean",
+          "description": "true = o backend responde erro (as 3 tentativas gastas)"
+        }
+      }
     }
   }
 }

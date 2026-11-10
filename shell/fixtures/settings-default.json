@@ -1,12 +1,15 @@
 {
-  "needs": {"wifi": "Turn on Wi-Fi first.", "bt": "Turn on Bluetooth first."},
+  "needs": {"wifi": "Turn on Wi-Fi first.", "bt": "Turn on Bluetooth first.", "night=schedule": "Choose Scheduled in Night light first."},
   "categories": [
     {
       "id": "display", "label": "Display",
       "about": "Brightness and night light. Arranging your displays has its own tab.",
       "options": [
         {"id": "brightness", "label": "Brightness", "type": "slider", "setting": "sys.display.brightness", "desc": "Backlight of the built-in screen.", "step": 5},
-        {"id": "night", "label": "Night light", "type": "toggle", "desc": "Warms the colors after sunset so the screen is easier on the eyes at night.", "value": false, "default": false},
+        {"id": "night", "label": "Night light", "type": "choice", "setting": "sys.night.mode", "key": "night", "requires": "nightLight", "desc": "Warms the colors so the screen is easier on the eyes at night: always, between two times you choose, or from sunset to sunrise."},
+        {"id": "night-start", "label": "Starts at", "type": "choice", "setting": "sys.night.start", "needs": "night=schedule", "requires": "nightLight", "desc": "When Scheduled night light turns the screen warm."},
+        {"id": "night-end", "label": "Ends at", "type": "choice", "setting": "sys.night.end", "needs": "night=schedule", "requires": "nightLight", "desc": "When Scheduled night light turns the screen back to normal."},
+        {"id": "night-warmth", "label": "Warmth", "type": "choice", "setting": "sys.night.warmth", "requires": "nightLight", "desc": "How warm the screen gets while night light is on."},
         {"id": "arrange", "label": "Arrange displays…", "type": "action", "action": "pause-tab", "tab": "displays", "requires": "monitorSet", "text": "Open", "desc": "Resolution, refresh rate, scale, orientation and where each screen goes are in the pause menu's DISPLAYS tab. Enter opens it.", "busy": ""}
       ]
     },

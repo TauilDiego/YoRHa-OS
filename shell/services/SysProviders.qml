@@ -18,6 +18,8 @@ Singleton {
             return SysInput;
         case "proof":
             return SysProof;
+        case "night":                       // spec 019, luz-noturna
+            return SysNight;
         }
         return null;
     }

@@ -26,7 +26,8 @@ Item {
         sessionLock: false,
         screenPower: false,
         lidSwitch: false,
-        monitorSet: false           // spec 018: no compositor side; the DISPLAYS tab and its shortcut go (FR-061)
+        monitorSet: false,          // spec 018: no compositor side; the DISPLAYS tab and its shortcut go (FR-061)
+        nightLight: false           // spec 019, luz-noturna: the Night light rows go (FR-065)
     })
     readonly property var monitors: []
     readonly property var workspaces: []
@@ -85,6 +86,15 @@ Item {
         displaysDone("forget", false, "error: no compositor");
     }
     function focusMonitor(name: string): void {
+    }
+
+    // spec 019, luz-noturna (contracts/compositor-adapter.md): no colour tool to drive.
+    readonly property var nightLightState: ({ running: false, pid: 0, kelvin: 0, error: "", tries: 0, ready: true })
+    function nightLightSet(kelvin: int): void {
+    }
+    function nightLightRefresh(): void {
+    }
+    function nightLightCleanup(): void {
     }
 
     function activeIndexOn(monitorName: string): int {

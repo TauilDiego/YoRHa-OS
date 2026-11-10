@@ -358,15 +358,34 @@ Singleton {
         if (toolReason(opt) !== "")                  // spec 017 (FR-054): another tool already does it
             return true;
         const sys = sysSource(opt);                  // spec 019 (FR-004): what this machine lacks
-        if (sys)
-            return !sys.src.available(sys.key);
-        if (!opt?.needs)
+        if (sys && !sys.src.available(sys.key))
+            return true;
+        return needUnmet(opt);                       // then what it needs (luz-noturna: also on a sys row)
+    }
+    // spec 019, luz-noturna (FR-050): `needs` names a toggle's `key` (dimmed while it is off) or, as
+    // "<key>=<id>", a choice's `key` and one of its ids (dimmed while that choice is on another value).
+    function needUnmet(opt: var): bool {
+        const n = String(opt?.needs ?? "");
+        if (n === "")
             return false;
+        const eq = n.indexOf("=");
+        const key = eq < 0 ? n : n.slice(0, eq);
         for (const c of categories)
-            for (const o of c.options)
-                if (o.type === "toggle" && o.key === opt.needs)
-                    return value(c.id, o.id) === false;
+            for (const o of c.options) {
+                if (o.key !== key)
+                    continue;
+                if (eq < 0)
+                    return o.type === "toggle" && value(c.id, o.id) === false;
+                return o.type === "choice" && choiceIdOf(o, c.id) !== n.slice(eq + 1);
+            }
         return false;
+    }
+    // The id of the value a choice is on: the provider's level on a sys row, else its `ids`.
+    function choiceIdOf(o: var, catId: string): string {
+        const l = liveOf(o);
+        if (l?.sys)
+            return String(l.src.levelOf(l.key) ?? "");
+        return Array.isArray(o.ids) ? String(o.ids[value(catId, o.id)] ?? "") : "";
     }
 
     function needsText(catId: string, optId: string): string {
@@ -377,9 +396,11 @@ Singleton {
         if (tool !== "")
             return tool;
         const sys = sysSource(opt);
-        if (sys)
+        if (sys && !sys.src.available(sys.key))
             return String(sys.src.reason(sys.key) ?? "");
-        return opt?.needs ? String(needs[opt.needs] ?? "") : "";
+        if (opt?.needs)
+            return String(needs[opt.needs] ?? "");
+        return sys ? String(sys.src.reason(sys.key) ?? "") : "";
     }
 
     // Every dimmed option, as "cat.opt" (for `settings dump`).
@@ -547,6 +568,12 @@ Singleton {
                 const where = `${c.id}.${o?.id}`;
                 if (typeof o?.id !== "string" || typeof o.label !== "string" || !types.includes(o.type))
                     return `bad option ${where}`;
+                // spec 019, luz-noturna: `key` on a toggle or a choice; `needs` is "<key>" or "<key>=<id>"
+                if (o.key !== undefined && !((o.type === "toggle" || o.type === "choice") && typeof o.key === "string"
+                        && /^[a-z][a-z0-9-]*$/.test(o.key)))
+                    return `${where}: key names a toggle or a choice`;
+                if (o.needs !== undefined && !(typeof o.needs === "string" && /^[a-z][a-z0-9-]*(=[A-Za-z0-9:_-]+)?$/.test(o.needs)))
+                    return `${where}: needs is "<key>" or "<key>=<id>"`;
                 // spec 019 (FR-002, FR-010): a row the system answers has no value of its own.
                 const sysKey = String(o.setting ?? "");
                 if (sysKey.startsWith("sys.")) {
@@ -673,6 +700,7 @@ Singleton {
         "settings.display.resolution", "settings.display.refresh", "settings.display.scale", "settings.display.brightness",
         "settings.keyboard.caps", "settings.keyboard.delay", "settings.keyboard.rate",
         "settings.power.profile",
+        "settings.display.night",                     // spec 019, luz-noturna (FR-053)
         "settings.appearance.ui-scale", "settings.appearance.bar-height",
         // spec 017: Power's made-up idle and lid values, now real rows (data-model.md)
         "settings.power.screen-off", "settings.power.suspend", "settings.power.lid"
