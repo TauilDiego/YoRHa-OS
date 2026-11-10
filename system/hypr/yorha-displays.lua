@@ -1522,3 +1522,331 @@ do
     if plan[m.name] then Y.pending[m.name] = { m = m, saved = plan[m.name], covered = false } end
   end
 end
+
+-- --- the lid (spec 017, front C: specs/017-tela-de-bloqueio/contracts/lado-do-compositor.md) -------
+-- The owner's rule (D5): with another screen on, closing the lid turns off only the built-in screen, and
+-- its workspaces go to the other one; opening brings it back with the set's arrangement and its
+-- workspaces. Without another screen nothing happens here: logind's rule for the lid (suspend, on Arch)
+-- holds, and the shell (Lid.qml) asks for the suspend if it doesn't come (FR-043). This lives here, inside
+-- Hyprland, so it holds with the session locked and with the shell down (FR-042, FR-070).
+--   * The switch is found by name: hl.get_devices() (or the helper's `hyprctl devices -j`), the first
+--     switch whose name says "lid"; else "Lid Switch", the ACPI driver's name (research B8).
+--   * A lid bind of the person's own (FR-048, B16): the wrapper below notes hl.bind while the config is
+--     read; a `switch:` bind on the lid turns this whole part off (the person's config handles the lid),
+--     and status().lid.personBind says so.
+--   * The binds `switch:on:<name>` (closed) and `switch:off:<name>` (open) are registered after the read
+--     (config.reloaded, hyprland.start), with locked = true, so they work under the lock screen.
+--   * Turning the built-in screen off by the lid saves nothing and is no change of set (018 FR-043): it is
+--     marked as this side's own, like any screen it turns off. With the lid closed and the built-in off
+--     by it, the 018 FR-049 guard doesn't count it as a screen that may come on (FR-044): when the last
+--     other screen leaves, nothing comes on, and logind or the shell suspends.
+--   * A session that starts with the lid closed (login, reload) follows the same rule (FR-045): the
+--     helper reads logind's LidClosed, and the rule is applied after its facts come in.
+--   * The lid's memory (closed, the screen it turned off, the workspaces that were there, the mirrors it
+--     undid) is kept in $XDG_RUNTIME_DIR/yorha-shell/lid.json, rewritten on every change: the shell reads
+--     it (HyprlandBackend.lidState, with no hyprctl repl, which would empty configerrors), and this side
+--     reads it back after a reload, which resets every Lua global. Never in the 018 state file.
+--   * YORHA_LID_OUTPUT, a global set before the include, names the built-in screen (tests: a VM has no
+--     eDP); YORHA_LID_SWITCH names the switch.
+Y.lid = { closed = false, offByLid = "", personBind = false, personBinds = {}, device = "", registered = {},
+          seen = false, otherOn = false, ws = {}, active = nil, unmirrored = {}, seq = 0 }
+local LID = Y.lid
+Y.lid_path = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/" .. NAME .. "/lid.json"
+
+-- The person's binds, noted while the config is read (the include is at the top of their file).
+local real_bind = hl.bind
+local function lid_key(keys)
+  local k = type(keys) == "string" and keys:lower() or ""
+  if not k:match("^%s*switch:") then return false end
+  return k:find("lid", 1, true) ~= nil or (LID.device ~= "" and k:find(LID.device:lower(), 1, true) ~= nil)
+end
+hl.bind = function(keys, ...)
+  if Y.load_phase and lid_key(keys) then
+    LID.personBind = true
+    if #LID.personBinds < 8 then LID.personBinds[#LID.personBinds + 1] = tostring(keys) end
+  end
+  return real_bind(keys, ...)
+end
+
+-- The switches' names: hl.get_devices() (its shape probed: a table with `switches`, or a list of devices),
+-- then the helper's `hyprctl devices -j`.
+local function switch_names()
+  local out = {}
+  local function take(list_)
+    for _, s in pairs(type(list_) == "table" and list_ or {}) do
+      local n = type(s) == "table" and s.name or s
+      if type(n) == "string" and n ~= "" then out[#out + 1] = n end
+    end
+  end
+  local ok, d = pcall(function() return hl.get_devices and hl.get_devices() end)
+  if ok and type(d) == "table" then
+    if type(d.switches) == "table" then take(d.switches)
+    else
+      for _, x in pairs(d) do
+        if type(x) == "table" and type(x.name) == "string" and tostring(x.type or x.kind or ""):lower():find("switch", 1, true) then
+          out[#out + 1] = x.name
+        end
+      end
+    end
+  end
+  local f = Y.facts and type(Y.facts.devices) == "table" and Y.facts.devices or nil
+  if f then take(f.switches) end
+  return out
+end
+-- The lid switch's name, and whether the machine is known to have one.
+local function lid_device()
+  if type(YORHA_LID_SWITCH) == "string" and YORHA_LID_SWITCH ~= "" then return YORHA_LID_SWITCH, true end
+  for _, n in ipairs(switch_names()) do
+    if n:lower():find("lid", 1, true) then return n, true end
+  end
+  return "Lid Switch", false
+end
+-- The built-in screen (a VM has none: YORHA_LID_OUTPUT), among `mons` (Y.known(): the ones this side
+-- turned off are there too).
+local function lid_screen(mons)
+  local want = type(YORHA_LID_OUTPUT) == "string" and YORHA_LID_OUTPUT ~= "" and YORHA_LID_OUTPUT or nil
+  for _, m in ipairs(mons) do
+    if (want and m.name == want) or (not want and m.embedded) then return m end
+  end
+  if LID.offByLid ~= "" then
+    for _, m in ipairs(mons) do if m.name == LID.offByLid then return m end end
+  end
+  return nil
+end
+-- FR-041: a screen on besides the built-in one. A mirror of the built-in counts (it becomes a screen of its
+-- own when the built-in goes off: the 018 FR-050 edge case).
+local function other_on(mons, inner)
+  for _, m in ipairs(mons) do
+    if m.name ~= inner and m.enabled and (m.mirror == "" or m.mirror == inner) then return true end
+  end
+  return false
+end
+-- The workspaces on a screen: { ids }, and the one shown there.
+local function workspaces_on(name)
+  local ids, active = {}, nil
+  local ok, l = pcall(function() return hl.get_workspaces and hl.get_workspaces() end)
+  if not ok or type(l) ~= "table" then
+    l = {}
+    for i = 1, 20 do
+      local okw, w = pcall(hl.get_workspace, i)
+      if okw and w then l[#l + 1] = w end
+    end
+  end
+  for _, w in ipairs(l) do
+    local okw, id, mon = pcall(function() return w.id, w.monitor and w.monitor.name end)
+    if okw and math.type(id) == "integer" and id > 0 and mon == name then ids[#ids + 1] = id end
+  end
+  table.sort(ids)
+  local okm, a = pcall(function() local m = hl.get_monitor(name); return m and m.active_workspace and m.active_workspace.id end)
+  if okm and math.type(a) == "integer" and a > 0 then active = a end
+  return ids, active
+end
+
+-- The memory: one JSON line (the shell parses it); `memory` is what this side needs back after a reload.
+function Y.lid_status()
+  local mons = Y.known()
+  local inner = lid_screen(mons)
+  local dev, has = lid_device()
+  LID.device = dev
+  if inner then LID.otherOn = other_on(mons, inner.name) end
+  local um = {}
+  for k, v in pairs(LID.unmirrored) do um[#um + 1] = k .. ">" .. v end
+  table.sort(um)
+  local ws = {}
+  for _, id in ipairs(LID.ws) do ws[#ws + 1] = tostring(id) end
+  local reg = arr()
+  for k in pairs(LID.registered) do reg[#reg + 1] = k end
+  table.sort(reg)
+  return {
+    session = Y.session, version = Y.version, seq = LID.seq,
+    hasLid = has or LID.seen, closed = LID.closed, offByLid = LID.offByLid, personBind = LID.personBind,
+    personBinds = arr(LID.personBinds), device = dev, inner = inner and inner.name or "", otherOn = LID.otherOn,
+    registered = reg, last = LID.last, at = os.time(),
+    memory = string.format("closed=%s;off=%s;ws=%s;active=%s;mirror=%s", tostring(LID.closed), LID.offByLid,
+                           table.concat(ws, ","), tostring(LID.active or ""), table.concat(um, ",")),
+  }
+end
+local function write_lid()
+  LID.seq = LID.seq + 1
+  local ok, st = pcall(Y.lid_status)
+  if not ok then Y.lid_error = tostring(st); return end
+  local text = json(st) .. "\n"
+  -- In place, in one write (the shell watches the file; a rename would drop its watch).
+  local f = io.open(Y.lid_path, "w")
+  if not f then
+    os.execute("mkdir -p -m 700 " .. sh_quote(Y.lid_path:match("^(.*)/[^/]*$")))
+    f = io.open(Y.lid_path, "w")
+  end
+  if not f then Y.lid_error = "cannot write " .. Y.lid_path; return end
+  f:write(text)
+  f:close()
+end
+Y.write_lid = write_lid
+-- Back from the file after a reload (same session only).
+local function read_lid_memory()
+  local text = read_file(Y.lid_path)
+  if not text or not text:find('"session":' .. jstr(Y.session), 1, true) then return end
+  local mem = text:match('"memory":"([^"]*)"')
+  if not mem then return end
+  local fields = {}
+  for k, v in mem:gmatch("(%w+)=([^;]*)") do fields[k] = v end
+  LID.closed = fields.closed == "true"
+  LID.offByLid = fields.off or ""
+  LID.ws = {}
+  for id in (fields.ws or ""):gmatch("%d+") do LID.ws[#LID.ws + 1] = tonumber(id) end
+  LID.active = tonumber(fields.active or "")
+  LID.unmirrored = {}
+  for a, b in (fields.mirror or ""):gmatch("([^,>]+)>([^,]+)") do LID.unmirrored[a] = b end
+  LID.seen = text:find('"hasLid":true', 1, true) ~= nil
+end
+
+-- Apply the rule for a closed lid now (the lid closing, the session starting closed, a screen coming or
+-- going while it is closed). Only turns the built-in off; never on (FR-044).
+function Y.lid_apply(why)
+  if LID.personBind or not LID.closed then write_lid(); return end
+  local mons = Y.known()
+  local inner = lid_screen(mons)
+  if not inner then write_lid(); return end
+  LID.otherOn = other_on(mons, inner.name)
+  if LID.otherOn and inner.enabled then
+    -- An Apply waiting for Keep goes back first (the screens change under it).
+    if Y.trial then Y.revert("lid") ; mons = Y.known() end
+    local entries = {}
+    -- Turned back on by a reload while the lid stayed closed: what was noted the first time still holds.
+    local again = LID.offByLid == inner.name
+    if not again then LID.unmirrored = {} end
+    for _, m in ipairs(mons) do
+      if m.name ~= inner.name and m.mirror == inner.name then
+        entries[#entries + 1] = { m = m, fields = { mirror = "none", disabled = false } }
+        LID.unmirrored[m.name] = inner.name
+      end
+    end
+    if not again then LID.ws, LID.active = workspaces_on(inner.name) end
+    entries[#entries + 1] = { m = inner, fields = { disabled = true } }
+    emit_all(entries, false)
+    LID.offByLid = inner.name
+    LID.last = { what = "off", screen = inner.name, why = why, at = os.time() }
+  elseif not LID.otherOn then
+    LID.last = { what = "none", why = why, at = os.time(), reason = "no other screen" }
+  end
+  write_lid()
+end
+-- The lid opens: the built-in comes back (unless the set's arrangement keeps it off), the mirrors it undid
+-- mirror again, then the set is restored and its workspaces go back to it.
+function Y.lid_open(why)
+  LID.closed = false
+  if LID.personBind then write_lid(); return end
+  local name = LID.offByLid
+  LID.offByLid = ""
+  if name == "" then LID.last = { what = "open", why = why, at = os.time() }; write_lid(); return end
+  local mons = Y.known()
+  local by = {}
+  for _, m in ipairs(mons) do by[m.name] = m end
+  local m = by[name]
+  local set = saved_set((Y.set_key(mons)))
+  local sv = set and m and saved_of(set, m)
+  local ws, active = LID.ws, LID.active
+  LID.ws, LID.active = {}, nil
+  if m and not (sv and sv.disabled == true) then
+    local entries = { { m = m, fields = { disabled = false } } }
+    for mir, src in pairs(LID.unmirrored) do
+      if by[mir] and src == name then entries[#entries + 1] = { m = by[mir], fields = { mirror = src } } end
+    end
+    emit_all(entries, false)
+    hl.timer(function()
+      if LID.closed then return end          -- closed again meanwhile: the last one wins
+      Y.restore("lid")
+      local okp, pos = pcall(hl.get_cursor_pos)
+      local oka, act = pcall(function() local a = hl.get_active_monitor(); return a and a.name end)
+      local order = {}
+      for _, id in ipairs(ws) do if id ~= active then order[#order + 1] = id end end
+      if active then order[#order + 1] = active end
+      for _, id in ipairs(order) do
+        local okw, w = pcall(hl.get_workspace, id)
+        local on = okw and w and select(2, pcall(function() return w.monitor and w.monitor.name end)) or nil
+        if okw and w and on ~= name then pcall(hl.dispatch, hl.dsp.workspace.move({ workspace = id, monitor = name })) end
+      end
+      -- moving a workspace takes the focus and the pointer: they go back to where they were
+      if oka and type(act) == "string" and act ~= name then pcall(hl.dispatch, hl.dsp.focus({ monitor = act })) end
+      if okp and pos then pcall(function() hl.dispatch(hl.dsp.cursor.move({ x = pos.x, y = pos.y })) end) end
+      LID.last = { what = "on", screen = name, why = why, at = os.time(), workspaces = arr(order) }
+      write_lid()
+    end, { timeout = 400, type = "oneshot" })
+  else
+    LID.last = { what = "open", why = why, at = os.time(), kept = "off by the set's arrangement" }
+  end
+  LID.unmirrored = {}
+  write_lid()
+end
+local function lid_event(closed)
+  return function()
+    LID.seen = true
+    LID.changed_at = now_ms()
+    if closed then
+      LID.closed = true
+      Y.lid_apply("lid")
+    else
+      Y.lid_open("lid")
+    end
+  end
+end
+-- After the read: the binds, unless the person's file has its own.
+local function lid_register()
+  local dev = lid_device()
+  LID.device = dev
+  if LID.personBind or LID.registered[dev] then return end
+  local ok1 = pcall(real_bind, "switch:on:" .. dev, lid_event(true), { locked = true })
+  local ok2 = pcall(real_bind, "switch:off:" .. dev, lid_event(false), { locked = true })
+  if ok1 and ok2 then LID.registered[dev] = true else Y.lid_error = "bind failed for " .. dev end
+end
+
+-- FR-044: with the lid closed and the built-in off by it, a set's plan doesn't turn it on (the 018
+-- FR-049 guard, and anything saved for it): that waits for the lid to open.
+local lid_base_plan = Y.plan
+function Y.plan(mons, key)
+  local plan, how, subst = lid_base_plan(mons, key)
+  if LID.closed and not LID.personBind and type(plan) == "table" then
+    local inner = lid_screen(mons)
+    if inner and not inner.enabled and plan[inner.name] then plan[inner.name] = nil end
+  end
+  return plan, how, subst
+end
+-- After every restore (login, reload, a screen coming or going), the lid's rule: the session that starts
+-- closed (FR-045, from the helper's LidClosed) and a screen plugged with the lid closed.
+local lid_base_restore = Y.restore
+function Y.restore(why)
+  local n = lid_base_restore(why)
+  if why == "start" or why == "reload" then
+    local f = Y.sync_state.status == "ok" and Y.facts or nil
+    if f and type(f.lid_closed) == "boolean" then
+      if f.lid_closed and not LID.closed then LID.closed = true; LID.seen = true end
+      if not f.lid_closed and LID.closed then
+        Y.lid_open(why)          -- opened while the config was read again
+        return n
+      end
+    end
+    lid_register()               -- the helper's facts may name the switch better
+  end
+  if why ~= "lid" then
+    if LID.closed then Y.lid_apply(why) else write_lid() end
+  end
+  return n
+end
+-- status() carries the lid too.
+local lid_base_status = Y.status
+function Y.status()
+  local s = lid_base_status()
+  local ok, st = pcall(Y.lid_status)
+  if not ok or type(s) ~= "string" or s:sub(-1) ~= "}" then return s end
+  return s:sub(1, -2) .. ',"lid":' .. json({ closed = st.closed, offByLid = st.offByLid, personBind = st.personBind,
+    device = st.device, hasLid = st.hasLid, inner = st.inner, otherOn = st.otherOn, registered = st.registered,
+    last = st.last }) .. "}"
+end
+
+hl.on("config.reloaded", function() lid_register(); write_lid() end)
+hl.on("hyprland.start", function() lid_register(); write_lid() end)
+-- A screen coming or going: what the shell reads changes (the other screen); the lid's rule itself runs
+-- after the set's restore (Y.restore above).
+hl.on("monitor.added", function() hl.timer(write_lid, { timeout = 300, type = "oneshot" }) end)
+hl.on("monitor.removed", function() hl.timer(write_lid, { timeout = 300, type = "oneshot" }) end)
+read_lid_memory()

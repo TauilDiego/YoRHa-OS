@@ -475,6 +475,12 @@ Singleton {
                 Settings.setKey(Settings.keyOf(String(opt.clears)), "");
             busy = catId + "." + optId;
             busyTimer.restart();
+        } else if (opt.type === "info") {
+            // spec 017: a read-only row whose provider acts on Enter (Power › Lid closed copies the deep
+            // sleep command, FR-049); the others do nothing.
+            const l = sysSource(opt);
+            if (l && typeof l.src.activate === "function" && l.src.activate(l.key))
+                Sounds.play("confirm");
         }
     }
 

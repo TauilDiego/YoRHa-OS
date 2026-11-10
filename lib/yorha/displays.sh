@@ -6,7 +6,10 @@
 #                 nothing before it may empty them), monitors all, workspacerules and
 #                 cursor:default_monitor, and leaves them as a Lua table in
 #                 $XDG_RUNTIME_DIR/<name>/displays-sync.lua, by mv. It never calls eval, repl nor dispatch,
-#                 which empty the configerrors the shell's file rule reads (spec 019).
+#                 which empty the configerrors the shell's file rule reads (spec 019). Spec 017 (the lid)
+#                 adds, after those four: `hyprctl devices -j` (the lid switch's name, where the Lua has no
+#                 hl.get_devices) and logind's LidClosed (busctl), so a session that starts with the lid
+#                 closed follows the lid's rule from the start (FR-045).
 #   forget        sets the saved arrangements aside (displays.lua → displays.lua.bak), with no compositor
 #                 and no shell, e.g. from a TTY; the person's rules hold from the next login or reload (FR-028).
 #   dump          the compositor side's status(), as JSON, for tests with the shell down.
@@ -67,8 +70,20 @@ displays_lua_of() {
     printf '%s' "${lua:-nil}"
 }
 
+# logind's LidClosed (spec 017): true, false, or nil when logind doesn't answer. Read only.
+displays_lid_closed() {
+    local v
+    v=$(timeout 2 busctl --system get-property org.freedesktop.login1 /org/freedesktop/login1 \
+        org.freedesktop.login1.Manager LidClosed 2>/dev/null) || { printf 'nil'; return 0; }
+    case $v in
+        "b true") printf 'true' ;;
+        "b false") printf 'false' ;;
+        *) printf 'nil' ;;
+    esac
+}
+
 cmd_displays_sync() {
-    local token=${1:-} session=${HYPRLAND_INSTANCE_SIGNATURE:-} file dir tmp errors monitors wsrules cursor
+    local token=${1:-} session=${HYPRLAND_INSTANCE_SIGNATURE:-} file dir tmp errors monitors wsrules cursor devices lid
     [[ -z $token || $token =~ ^[A-Za-z0-9_-]{1,64}$ ]] || yorha_fail "displays sync: a token is letters, digits, - and _"
     [[ $session =~ ^[A-Za-z0-9_]+$ ]] || yorha_fail "displays sync: not in a Hyprland session"
     command -v hyprctl >/dev/null || yorha_fail "displays sync: hyprctl not found"
@@ -77,13 +92,15 @@ cmd_displays_sync() {
     monitors=$(displays_lua_of monitors all -j)
     wsrules=$(displays_lua_of workspacerules -j)
     cursor=$(displays_lua_of getoption -j cursor:default_monitor)
+    devices=$(displays_lua_of devices -j)
+    lid=$(displays_lid_closed)
     [[ $monitors != nil ]] || yorha_fail "displays sync: hyprctl monitors all -j didn't answer"
     file=$(displays_sync_file)
     dir=${file%/*}
     mkdir -p -m 700 "$dir"
     tmp=$(mktemp "$dir/.displays-sync.XXXXXX")
-    printf 'return {\n  session = "%s",\n  token = "%s",\n  t = %s,\n  errors = %s,\n  monitors = %s,\n  workspace_rules = %s,\n  cursor_default_monitor = %s,\n}\n' \
-        "$session" "$token" "$(date +%s)" "$errors" "$monitors" "$wsrules" "$cursor" > "$tmp"
+    printf 'return {\n  session = "%s",\n  token = "%s",\n  t = %s,\n  errors = %s,\n  monitors = %s,\n  workspace_rules = %s,\n  cursor_default_monitor = %s,\n  devices = %s,\n  lid_closed = %s,\n}\n' \
+        "$session" "$token" "$(date +%s)" "$errors" "$monitors" "$wsrules" "$cursor" "$devices" "$lid" > "$tmp"
     mv -f -- "$tmp" "$file"
 }
 

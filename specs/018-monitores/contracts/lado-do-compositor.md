@@ -121,3 +121,30 @@ Renomeia `displays.lua` pra `displays.lua.bak`. Sem compositor, sem shell; vale 
 
 Imprime o `status()` pros testes quando o shell não está no ar (`hyprctl repl`), além do `yorha ipc displays dump` da
 aba (FR-064).
+
+## A tampa (emenda da spec 017, frente C, 09.11)
+
+Acréscimo, com o OK de quem coordena (T034 da 017): a parte da tampa do `specs/017-tela-de-bloqueio/contracts/lado-do-compositor.md`
+mora neste arquivo, numa seção própria no fim (`--- the lid ---`), que embrulha `plan`, `restore` e `status` por fora, como a
+seção da tela principal já faz. Nada do que está acima muda de forma nem de garantia **com a tampa aberta ou numa máquina sem
+tampa**; `version` continua `"1"` (só campos novos).
+
+| Membro | Para | Garantia |
+|---|---|---|
+| `lid` | O estado da tampa na memória do Lua | `{ closed, offByLid, personBind, personBinds, device, registered, seen, otherOn, ws, active, unmirrored }`. Nunca no arquivo de estado da 018 |
+| embrulho de `hl.bind` | O bind de tampa da pessoa (017 FR-048, B16) | Durante a leitura, um bind `switch:` cujo nome tem "lid" (ou o nome do switch) liga `personBind`: a parte do produto não registra nada nem apaga tela nenhuma |
+| binds `switch:on:<nome>` / `switch:off:<nome>` | Fechar e abrir | Registrados no `config.reloaded` e no `hyprland.start`, **depois** da leitura, com `{ locked = true }` (valem com a sessão trancada). O nome: `hl.get_devices()` (o primeiro switch com "lid"), senão o `hyprctl devices -j` do ajudante, senão `"Lid Switch"` (B8) |
+| `lid_apply(why)` | Tampa fechada com outra tela ligada (017 FR-042) | Apaga só a embutida (`disabled = true`, pelo mesmo `emit` das outras regras, marcada como obra deste lado: não é troca de conjunto, 018 FR-043) e não grava nada. Uma tela que espelha a embutida vira tela própria (018 FR-050). Uma tentativa em curso volta antes. Sem outra tela: nada (o logind suspende; o `Lid.qml` do shell pede se não vier) |
+| `lid_open(why)` | Abrir | `disabled = false` na embutida (o seletor funde, B9), os espelhos desfeitos voltam, e 400 ms depois `restore("lid")` e os workspaces que eram dela voltam pra ela (`hl.dsp.workspace.move`), com o foco e o ponteiro onde estavam. Se o arranjo do conjunto manda a embutida desligada, ela fica desligada |
+| `restore(why)` (embrulho) | A sessão que começa fechada (017 FR-045) e a tela que entra com a tampa fechada | Depois do `restore` de sempre: no `start`/`reload`, o `lid_closed` do ajudante; com a tampa fechada, `lid_apply(why)` |
+| `status()` (embrulho) | O adaptador e os testes | Ganha `lid = { closed, offByLid, personBind, device, hasLid, inner, otherOn, registered, last }` |
+| `lid.json` | O shell e a volta depois do reload | `$XDG_RUNTIME_DIR/yorha-shell/lid.json`, uma linha JSON reescrita a cada mudança (no lugar, numa escrita só): a sessão, `version` e os campos do `status().lid`, mais `memory` (o que este lado relê depois de um reload, que zera o Lua). O shell lê este arquivo (`HyprlandBackend.lidState`), e não o `status()` por `repl`, que zeraria o `configerrors` |
+| `YORHA_LID_OUTPUT`, `YORHA_LID_SWITCH` | Testes | Globais postas antes do include: o nome da embutida (a VM não tem `eDP`) e o do switch |
+
+**O único ponto que toca uma garantia da 018 (017 FR-044, contradição 1 da 017):** com `lid.closed` e a embutida apagada pela
+tampa, o `plan()` não a acende, nem pela guarda da FR-049 ("nenhuma tela ligada": acende a embutida), nem por um valor salvo dela.
+Com a tampa aberta, ou sem tampa, a FR-049 vale como antes. A nota nas linhas da 018 (FR-049, US5.7, SC-006) fica pra junção da
+017 (T043).
+
+O ajudante (`yorha displays sync`) lê, **depois** das quatro leituras de sempre e na mesma ordem delas, `hyprctl devices -j` e o
+`LidClosed` do logind (`busctl get-property`, só leitura), e o arquivo ganha `devices` e `lid_closed` (`true`, `false` ou `nil`).

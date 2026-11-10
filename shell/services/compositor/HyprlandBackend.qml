@@ -31,10 +31,11 @@ Item {
         keyboardOptions: true,
         shortcutsList: true,
         configFile: true,
-        // spec 017 (contracts/adaptador.md). lidSwitch turns true with front C (the 018's lid part).
+        // spec 017 (contracts/adaptador.md). lidSwitch: the lid part of the compositor side (018's
+        // yorha-displays.lua) is there, i.e. it wrote this session's lid file (lidState below).
         sessionLock: true,
         screenPower: true,
-        lidSwitch: false,
+        lidSwitch: root.lidPresent,
         // spec 018 (contracts/adaptador.md): this backend has a compositor side (yorha-displays.lua).
         // Whether it answers, in the right version, is `displays.available` (FR-027).
         monitorSet: true
@@ -585,8 +586,59 @@ Item {
         scaleQuery.restart();
         return "ok";
     }
-    // The lid as the compositor's side keeps it (spec 018 YORHA_DISPLAYS.status().lid); front C.
-    readonly property var lidState: null
+    // The lid as the compositor's side keeps it (front C; YORHA_DISPLAYS.status().lid, spec 017
+    // contracts/lado-do-compositor.md): { closed, offByLid, personBind, device, hasLid, inner, otherOn,
+    // registered, last }, or null when that side isn't there (no include, another version, another
+    // session's file). It is read from the file the Lua rewrites on every change
+    // ($XDG_RUNTIME_DIR/yorha-shell/lid.json), not by `hyprctl repl`, which would empty configerrors (019).
+    property var lidState: null
+    readonly property bool lidPresent: lidState !== null       // apart, so capabilities don't follow every write
+    readonly property string lidPath: `${Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"}/yorha-shell/lid.json`
+    readonly property string session: String(Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") ?? "")
+    FileView {
+        id: lidFile
+        path: root.lidPath
+        printErrors: false
+        watchChanges: true
+        // truncate + write comes as two changes: read once the writing stopped
+        onFileChanged: lidQuiet.restart()
+        onLoaded: root.readLid(text())
+        onLoadFailed: root.readLid("")
+    }
+    Timer {
+        id: lidQuiet
+        interval: 50
+        onTriggered: lidFile.reload()
+    }
+    // The watch is lost when the file is made again (a new session's first write): read it now and then.
+    Timer {
+        interval: 2000
+        running: true
+        repeat: true
+        onTriggered: lidFile.reload()
+    }
+    property string lidText: ""
+    function readLid(text: string): void {
+        const t = String(text ?? "").trim();
+        if (t === lidText)
+            return;
+        lidText = t;
+        let st = null;
+        try {
+            const j = t === "" ? null : JSON.parse(t);
+            if (j && j.session === root.session && j.version === root.displaysApi)
+                st = {
+                    closed: j.closed === true, offByLid: String(j.offByLid ?? ""), personBind: j.personBind === true,
+                    device: String(j.device ?? ""), hasLid: j.hasLid === true, inner: String(j.inner ?? ""),
+                    otherOn: j.otherOn === true, registered: Array.isArray(j.registered) ? j.registered : [],
+                    last: j.last ?? null, seq: Number(j.seq ?? 0)
+                };
+        } catch (e) {
+            console.info(`compositor: the lid file is unreadable (${e}); kept as it was`);
+            return;
+        }
+        lidState = st;
+    }
     // --- end spec 017 ----------------------------------------------------------------------------------
 
     // --- spec 018: the DISPLAYS tab (contracts/adaptador.md, contracts/lado-do-compositor.md) ----------

@@ -132,7 +132,8 @@ Singleton {
         return backend && typeof backend.setScreenPower === "function" ? backend.setScreenPower(on, screens) : "error: no compositor";
     }
     readonly property var screenPowerStates: backend?.screenPowerStates ?? ({})
-    // { closed, offByLid, personBind } from the compositor's side of the lid (front C), or null.
+    // { closed, offByLid, personBind, device, hasLid, inner, otherOn, registered, last } from the compositor side of
+    // the lid (front C: the lid file yorha-displays.lua writes), or null without it.
     readonly property var lidState: backend?.lidState ?? null
     Connections {
         target: root.backend
