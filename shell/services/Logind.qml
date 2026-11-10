@@ -372,12 +372,14 @@ Singleton {
         const saved = countFile.loaded ? Number(String(countFile.text()).trim()) : NaN;
         savedSleepCount = isFinite(saved) ? saved : -1;
         const marker = lockMarker.loaded && /(^|\n)locked=1(\n|$)/.test(String(lockMarker.text()));
+        console.info(`logind: suspend_stats/success ${sleepCount}, last seen ${savedSleepCount}`);
         if (savedSleepCount >= 0 && sleepCount > savedSleepCount) {
             if (marker)
                 console.info(`logind: the machine slept with the shell down (${savedSleepCount} → ${sleepCount}); Lock's marker is there, Lock restores it`);
-            else if (!lockBeforeSuspend || !canLock)
-                console.info(`logind: the machine slept with the shell down (${savedSleepCount} → ${sleepCount}); Lock before suspend ${lockBeforeSuspend ? "on, but the compositor can't lock" : "off"}`);
+            else if (!lockBeforeSuspend)
+                console.info(`logind: the machine slept with the shell down (${savedSleepCount} → ${sleepCount}); Lock before suspend off`);
             else {
+                // The compositor may not be read yet this early: Lock itself does nothing where it can't lock.
                 console.info(`logind: the machine slept with the shell down (${savedSleepCount} → ${sleepCount}); locking now (FR-040)`);
                 Lock.lock("sleep");
             }
@@ -395,23 +397,8 @@ Singleton {
         readLockedHint();
         // Right away, from the files alone: with Lock's marker there, Lock restores (and only it knows whether
         // the compositor allows that); without one, no dead lock is held, so asking is safe.
-        if (Compositor.backend)
-            checkSleptWithoutUs();
-        else
-            awaitBackend.armed = true;
+        checkSleptWithoutUs();
         syncHold();
-    }
-    Connections {
-        id: awaitBackend
-        property bool armed: false
-        target: Compositor
-        enabled: armed
-        function onBackendChanged(): void {
-            if (!Compositor.backend)
-                return;
-            awaitBackend.armed = false;
-            root.checkSleptWithoutUs();
-        }
     }
     function stop(): void {
         monitorAgain.stop();
