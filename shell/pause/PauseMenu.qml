@@ -33,13 +33,18 @@ PopupWindow {
     signal closeRequested()
     signal frame(real ms)
 
-    readonly property var tabList: [
+    // spec 018 (FR-001): DISPLAYS after WINDOWS; it goes where the compositor can't arrange screens
+    // (monitorSet false, FR-061), and `pause dump` says so in `hiddenTabs`.
+    readonly property var allTabs: [
         { id: "apps" },
         { id: "windows" },
+        { id: "displays" },
         { id: "log" },
         { id: "system" },
         { id: "power" }
     ]
+    readonly property var hiddenTabs: Compositor.supports("monitorSet") ? [] : ["displays"]
+    readonly property var tabList: allTabs.filter(t => !hiddenTabs.includes(t.id))
     readonly property var tabIds: tabList.map(t => t.id)
     readonly property int tabIndex: Math.max(0, tabIds.indexOf(tab))
     readonly property var tabText: Strings.pause.tabs[tab] ?? Strings.pause.tabs.apps
@@ -55,6 +60,8 @@ PopupWindow {
             return appsPage;
         case "windows":
             return windowsPage;
+        case "displays":
+            return displaysPage;
         case "log":
             return logPage;
         case "system":
@@ -129,6 +136,7 @@ PopupWindow {
     function restart(): void {
         appsPage.restart();
         windowsPage.restart();
+        displaysPage.restart();
         logPage.restart();
         systemPage.restart(systemCategory);
         powerPage.restart();
@@ -150,6 +158,11 @@ PopupWindow {
 
     function restartSystem(index: int): void {
         systemPage.restart(index);
+    }
+
+    // spec 018: the DISPLAYS page's state, in the format of `displays dump` (shell.qml).
+    function displaysDump(): var {
+        return displaysPage.dumpState();
     }
 
     // spec 013, front B: the LOG page's state, in the format of `notify dump` (shell.qml).
@@ -211,6 +224,8 @@ PopupWindow {
             keys: pageKeys.map(k => `${k.key} ${k.label}`),
             apps: appsPage.dumpState(),
             windows: windowsPage.dumpState(),
+            displays: tab === "displays" ? displaysPage.dumpState() : null,      // spec 018 (contracts/ipc.md)
+            hiddenTabs: hiddenTabs,
             log: tab === "log" ? logPage.dumpState() : null,
             system: (() => {
                 const d = systemPage.dumpState();
@@ -296,6 +311,20 @@ PopupWindow {
             opacity: root.pageOpacity("windows")
             enabled: root.tab === "windows"
             s: root.s
+            stretch: root.popupFrame.fullscreen
+            onLeaving: root.leaving()
+            onCloseRequested: root.closeRequested()
+        }
+
+        // spec 018: DISPLAYS (front 0's skeleton; front B draws the list, the options and the map).
+        DisplaysPage {
+            id: displaysPage
+            anchors.fill: parent
+            visible: root.pageShown("displays")
+            opacity: root.pageOpacity("displays")
+            enabled: root.tab === "displays"
+            s: root.s
+            active: root.keyboardActive && root.tab === "displays"
             stretch: root.popupFrame.fullscreen
             onLeaving: root.leaving()
             onCloseRequested: root.closeRequested()

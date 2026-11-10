@@ -8,18 +8,25 @@ Soma-se a `specs/007-menu-de-pausa/contracts/compositor.md`. Tudo que depende do
 |---|---|---|---|
 | `keyboardLayouts` | sim | não | Layouts |
 | `keyboardOptions` | sim | não | Caps Lock, Repeat delay, Repeat rate |
-| `monitorInfo` | sim | não | Resolution, Refresh rate, Scale |
+| ~~`monitorInfo`~~ | — | — | **Retirada na 018** (Q4 do plano de lá): as três linhas de leitura saíram de Display |
 | `shortcutsList` | sim | não | Shortcuts |
 | `configFile` | sim | não | `FileWins` |
 
 Etapas 2 e 3 acrescentam `monitorSet`, `cursorSize` e `lidSwitch`.
 
+**`monitorSet` (018):** o backend tem um lado de lá no compositor que guarda e aplica o arranjo de monitores (no
+Hyprland, `system/hypr/yorha-displays.lua`); é do backend, não da resposta: `HyprlandBackend` sim, `NullBackend` não. Sem
+ela, a aba DISPLAYS e Arrange displays… somem (018 FR-061). Se o lado de lá responde, na versão certa, é
+`Compositor.displays.available` (018 FR-027). Com os fixtures `monitors` ou `displays`, `supports("monitorSet")` é
+verdadeiro e nada chega no compositor (018 FR-062). Os membros (`displays`, `refreshDisplays`, `displaysTry`/`Keep`/
+`Revert`/`ForgetSet`, `displaysDone`, `focusMonitor`) estão em `specs/018-monitores/contracts/adaptador.md`.
+
 ## Fachada (`Compositor.qml`)
 
 | Membro | Regra |
 |---|---|
-| `supports(cap): bool` | Capacidade do backend real. Com o domínio `input`, as de teclado são verdadeiras; com `monitors`, `monitorInfo` |
-| `focusedMonitorInfo` | `{ name, width, height, refreshRate, scale }` ou `null`; segue o foco. Do fixture `monitors`, se houver |
+| `supports(cap): bool` | Capacidade do backend real. Com o domínio `input`, as de teclado são verdadeiras; com `monitors` ou `displays`, `monitorSet` (018) |
+| ~~`focusedMonitorInfo`~~ | **Sai na 018** (Q4): não tinha mais uso depois que as três linhas de Display saíram |
 | `sessionId` | Do backend; `""` no `none` |
 | `configValues` | Última leitura: `{ repeatDelay, repeatRate, kbOptions, kbLayout }` |
 | `readConfig(trigger)` | Pede uma leitura; `trigger` é `start`, `reload` ou `poll` |

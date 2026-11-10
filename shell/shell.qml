@@ -671,8 +671,11 @@ ShellRoot {
         function close(): void { shell.closePause(); }
         function toggle(): void { shell.togglePause(); }
         function tab(name: string): string {
-            if (!["apps", "windows", "log", "system", "power"].includes(name))
-                return `error: unknown tab ${name} (apps, windows, log, system or power)`;
+            if (!["apps", "windows", "displays", "log", "system", "power"].includes(name))
+                return `error: unknown tab ${name} (apps, windows, displays, log, system or power)`;
+            // spec 018 (FR-061): DISPLAYS isn't there where the compositor can't arrange screens.
+            if (name === "displays" && !Compositor.supports("monitorSet"))
+                return "error: this compositor can't arrange screens (displays is hidden)";
             shell.openPause(name);
             return "ok";
         }
@@ -755,12 +758,44 @@ ShellRoot {
                     "confirm-start": SettingsModel.choiceId("menu", "confirm-start")
                 },
                 lastAction: shell.pauseLastAction,
+                hiddenTabs: Compositor.supports("monitorSet") ? [] : ["displays"],      // spec 018
                 compositor: { backend: Compositor.backendName, capabilities: Compositor.capabilities },
                 // spec 013: a closed menu shows the presentation it would open in, and no animation
                 presentation: live ? d.presentation : Settings.menuPresentation,
                 anim: live ? d.anim : "idle",
                 choice: live ? d.choice : null
             }));
+        }
+    }
+
+    // spec 018 (FR-058): SYSTEM › Display › Arrange displays… opens the menu on DISPLAYS.
+    Connections {
+        target: SettingsModel
+        function onOpenTab(tab: string): void {
+            shell.openPause(tab);
+        }
+    }
+
+    // spec 018 (specs/018-monitores/contracts/ipc.md, FR-064): the DISPLAYS tab, for tests. Each answers
+    // "ok" or "error: …"; `dump` gives the tab's state (the page's part only while the tab is open).
+    IpcHandler {
+        target: "displays"
+        function open(): string {
+            if (!Compositor.supports("monitorSet"))
+                return "error: this compositor can't arrange screens (displays is hidden)";
+            shell.openPause("displays");
+            return "ok";
+        }
+        function set(id: string, field: string, value: string): string { return Displays.set(id, field, value); }
+        function apply(): string { return Displays.apply(); }
+        function keep(): string { return Displays.keep(); }
+        function revert(): string { return Displays.revert(); }
+        function discard(): string { return Displays.discard(); }
+        function identify(): string { return Displays.identify(); }
+        function forget(): string { return Displays.forgetSet(); }
+        function dump(): string {
+            const menu = shell.pauseMenu;
+            return JSON.stringify(menu && menu.tab === "displays" ? menu.displaysDump() : Displays.dump(null));
         }
     }
 

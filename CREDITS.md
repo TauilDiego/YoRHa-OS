@@ -35,6 +35,8 @@
 - O anel de carregamento (`Loading_Circle`) também vai, em quadros PNG, pra tela de boot (claro sobre
   escuro) e pra tela de login (tinta sobre papel), gerado pelo mesmo `fam_loading.py` (spec 011). O
   aviso MIT vai junto dos quadros (`frames.txt` e este arquivo).
+  Os mesmos quadros da tela de login vão no shell (`shell/assets/ring/`, `ds/base/LoadingRing.qml`):
+  a espera do Apply da aba DISPLAYS (spec 018).
 
 ## Sons
 

@@ -1,0 +1,138 @@
+{
+  "displays": {
+    "status": {
+      "screens": [
+        {
+          "name": "eDP-1",
+          "description": "BOE NE160QDM-NZ6",
+          "make": "BOE",
+          "model": "NE160QDM-NZ6",
+          "serial": "",
+          "embedded": true,
+          "enabled": true,
+          "mirrorOf": "",
+          "focused": true,
+          "mode": {
+            "w": 2560,
+            "h": 1600,
+            "hz": 240.0
+          },
+          "modes": [
+            {
+              "w": 2560,
+              "h": 1600,
+              "hz": 240.0
+            },
+            {
+              "w": 2560,
+              "h": 1600,
+              "hz": 165.0
+            },
+            {
+              "w": 2560,
+              "h": 1600,
+              "hz": 60.0
+            },
+            {
+              "w": 1920,
+              "h": 1200,
+              "hz": 240.0
+            },
+            {
+              "w": 1920,
+              "h": 1200,
+              "hz": 60.0
+            },
+            {
+              "w": 1680,
+              "h": 1050,
+              "hz": 60.0
+            },
+            {
+              "w": 1280,
+              "h": 800,
+              "hz": 60.0
+            }
+          ],
+          "scale": 1.25,
+          "transform": 0,
+          "x": 0,
+          "y": 0,
+          "saved": null,
+          "fileRule": {
+            "output": "eDP-1",
+            "how": "name",
+            "fields": {
+              "mode": "2560x1600@240",
+              "position": "0x0",
+              "scale": 1.25
+            }
+          },
+          "substitute": null
+        },
+        {
+          "name": "DP-2",
+          "description": "Dell Inc. DELL P2425HE 8DPG4Y3",
+          "make": "Dell Inc.",
+          "model": "DELL P2425HE",
+          "serial": "8DPG4Y3",
+          "embedded": false,
+          "enabled": true,
+          "mirrorOf": "",
+          "focused": false,
+          "mode": {
+            "w": 1920,
+            "h": 1080,
+            "hz": 100.0
+          },
+          "modes": [
+            {
+              "w": 1920,
+              "h": 1080,
+              "hz": 100.0
+            },
+            {
+              "w": 1920,
+              "h": 1080,
+              "hz": 74.97
+            },
+            {
+              "w": 1920,
+              "h": 1080,
+              "hz": 60.0
+            },
+            {
+              "w": 1920,
+              "h": 1080,
+              "hz": 59.94
+            },
+            {
+              "w": 1680,
+              "h": 1050,
+              "hz": 59.95
+            },
+            {
+              "w": 1280,
+              "h": 1024,
+              "hz": 60.02
+            },
+            {
+              "w": 1280,
+              "h": 720,
+              "hz": 60.0
+            }
+          ],
+          "scale": 1.0,
+          "transform": 0,
+          "x": 2048,
+          "y": 0,
+          "saved": {
+            "position": "2048x0"
+          },
+          "fileRule": null,
+          "substitute": null
+        }
+      ]
+    }
+  }
+}
