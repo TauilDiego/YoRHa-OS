@@ -249,6 +249,12 @@ Singleton {
         // the cards' titles
         readonly property string status: "Status"
         readonly property string authentication: "Authentication"
+        // front A (T017): the Status rows' labels and the Authentication card's, as in the prototype
+        readonly property string battery: "Battery"
+        readonly property string transmissions: "Transmissions"
+        readonly property string keyboard: "Keyboard"
+        readonly property string user: "USER"
+        readonly property string password: "Password"
     }
     component SysStrings: QtObject {
         // why a row is dimmed (FR-004): what this machine lacks

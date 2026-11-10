@@ -71,6 +71,31 @@ bash <(curl -fsSL https://github.com/TauilDiego/YoRHa-Shell/releases/latest/down
   (`~/.local/state/yorha-shell`). Os pacotes do sistema que o instalador pôs ficam, e a linha do
   `hyprland.lua` é sua: tire ela à mão.
 
+### A tela de bloqueio
+
+- **Bloquear:** POWER › Lock no menu de pausa, ou `loginctl lock-session` de qualquer lugar (um atalho
+  seu, por exemplo: `hl.bind("SUPER + L", hl.dsp.exec_cmd("loginctl lock-session"))`). A sessão fica
+  trancada de verdade, pelo bloqueio do próprio Wayland, e só a sua senha destrava.
+- **Outro bloqueador:** se o hyprlock (ou o swaylock) estiver trancando a sessão, o YoRHa-Shell não
+  tranca por cima. Troque o `hyprlock` dos seus atalhos por `loginctl lock-session`.
+- **Senha errada demais:** vale a trava do sistema (`faillock`, no Arch 3 erros e 10 minutos). A tela
+  mostra quanto falta.
+
+**Se o shell cair com a sessão trancada,** ela continua trancada; nada destrava sem a senha, e não
+existe comando do YoRHa-Shell que destrave.
+
+1. O shell volta sozinho, e a tela de bloqueio aparece de novo em uns 2 s.
+2. Se não voltar: vá pra um TTY (Ctrl+Alt+F2), entre com o seu usuário, rode `yorha shell restart`,
+   volte pra sessão gráfica (Ctrl+Alt+F1, ou a tecla em que ela estava) e digite a senha na tela de
+   bloqueio.
+3. Se o shell ainda não voltar: encerre a sessão pelo TTY com
+   `loginctl terminate-session <id>` (o id sai de `loginctl list-sessions`). As janelas abertas se
+   perdem.
+
+Os passos 1 e 2 dependem da opção `misc:allow_session_lock_restore`, que a linha do `hyprland.lua`
+liga. Se a sua config desligar essa opção, o shell não tenta trancar de novo depois de uma queda (o
+Hyprland derrubaria ele em laço), a tela de queda do Hyprland segura a sessão, e sobra o passo 3.
+
 ## Inspirações
 
 Este projeto não existiria sem o trabalho de outras pessoas. Nada destes projetos foi copiado ou

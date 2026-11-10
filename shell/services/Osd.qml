@@ -36,6 +36,10 @@ Singleton {
             return "error: kind is volume, mic or brightness";
         if (kind !== "mic" && value < 0)
             return "error: value must be 0 or more";
+        // spec 017 (FR-007): the volume and brightness keys keep working while locked (the include's
+        // `locked` binds), but the OSD doesn't show over, or after, the lock screen.
+        if (Lock.covering)
+            return "skipped: the session is locked";
         Sounds.play("osd");                      // spec 013, front D: one per step
         current = {
             kind: kind,
@@ -79,6 +83,15 @@ Singleton {
         id: hideTimer
         interval: Tokens.notify.osdHold
         onTriggered: root.current = null
+    }
+
+    // spec 017 (FR-007): the one on screen goes when the lock covers.
+    Connections {
+        target: Lock
+        function onCoveringChanged(): void {
+            if (Lock.covering && !root.fixed)
+                root.hide();
+        }
     }
 
     function loadFixture(): void {

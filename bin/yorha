@@ -413,10 +413,16 @@ cmd_shell_start() {
 }
 
 # Stop the running qs; the supervisor brings the version in use back up.
+# A frozen or stopped qs (spec 017, FR-021: the way back from a TTY with the session locked) never acts
+# on the TERM: it is woken, given 3 s, then killed.
 cmd_shell_restart() {
     local pid
     pid=$(cat "$(run_dir)/shell.pid" 2>/dev/null || true)
-    if [[ -n $pid ]] && kill "$pid" 2>/dev/null; then yorha_say "shell restarting"
+    if [[ -n $pid ]] && kill "$pid" 2>/dev/null; then
+        kill -CONT "$pid" 2>/dev/null || true
+        for _ in $(seq 30); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
+        kill -0 "$pid" 2>/dev/null && kill -KILL "$pid" 2>/dev/null
+        yorha_say "shell restarting"
     else yorha_say "the shell is not running (start it with: $YORHA_CMD shell start)"; fi
 }
 

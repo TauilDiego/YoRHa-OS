@@ -41,6 +41,7 @@ Singleton {
         move: "move.wav",
         change: "move.wav",
         confirm: "confirm.wav",
+        error: "error.wav",                 // spec 017: a wrong password (FR-017)
         back: "back.wav",
         open: "open.wav",
         close: "close.wav",
