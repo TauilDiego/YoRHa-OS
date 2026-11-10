@@ -69,3 +69,10 @@ Até a frente A, o esqueleto do `Lock` responde ao `menu` rodando o mesmo `login
 
 `lockRestore`, `lockRestoreKnown`, `signal lockRestoreRead()`, `focusedScreen`, `setScreenPower(on, screens)` (lista vazia = todas),
 `screenPowerStates`, `lidState` (`contracts/adaptador.md`).
+
+**Frente C (09.11, acréscimos):** `Lid.closed` (o do compositor; com o bind da pessoa, `Logind.lidClosed`), `Lid.canAsk`,
+`Lid.aloneClosed`, `Lid.lastAsk`, `Lid.lastDidNotSleep`; `copyDeepCommand()` devolve `bool`; `SysPower.activate("lid")`
+(Enter na linha de leitura, que o `SettingsModel.activate` passa a chamar pras linhas `info` cujo provedor tem `activate`). A
+tampa que fecha durante os triângulos chama `Lock.entryDone()` (da frente A, por nome; não está no contrato congelado). O
+pedido de suspensão da FR-043 usa um `systemctl --no-ask-password suspend|hibernate` do próprio `Lid` (pra ter o código de
+saída no log), e não o `Logind.suspend()`.

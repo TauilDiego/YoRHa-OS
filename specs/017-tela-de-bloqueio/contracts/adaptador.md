@@ -27,3 +27,6 @@ capacidade `sessionLock` diz se o backend garante o que a 017 precisa (a opção
 ## `NullBackend`
 
 As três capacidades falsas, `lockRestore` falso, `setScreenPower` responde `error: no compositor`, `lidState` `null`.
+
+**Frente C (09.11):** `lidSwitch` é verdadeira quando o lado de lá escreveu o `lid.json` desta sessão; `lidState` traz, além de
+`{ closed, offByLid, personBind }`, `device`, `hasLid`, `inner`, `otherOn`, `registered`, `last` e `seq`, lidos do arquivo.
