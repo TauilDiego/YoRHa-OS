@@ -9,7 +9,7 @@ Congelado na frente 0 (T014). Mudar depois é parar as frentes e avisar quem coo
 |---|---|
 | `state`, `confirmed`, `source`, `lockedAt`, `cardScreen`, `restoreAllowed`, `restoreBlocked`, `other` | `data-model.md` |
 | `card`, `length`, `capsLock`, `lockoutLeft` (s), `message` | O cartão; nunca a senha |
-| `lock(source: string): void` | Pede o bloqueio. Já trancado ou entrando: não faz nada (um bloqueio só). Outro bloqueador: `heldByOther` |
+| `lock(source: string): void` | Pede o bloqueio. Já trancado ou entrando: não faz nada (um bloqueio só). Outro bloqueador: `heldByOther`. A exceção (junção, T042): `lock("lid")` durante os triângulos da entrada (`entering`) termina a entrada na hora, o corte vence (a borda "a tampa fecha durante os 0,3 s dos triângulos"); é por ele que o `Lid` pede, sem chamar nada fora do contrato |
 | `type(text: string)`, `backspace()`, `clear()`, `submit()` | Do teclado de qualquer superfície (B14). `submit` com campo vazio não chama o PAM |
 | `unlockedBySystem(): void` | O `Unlock` do logind (chamado pelo `Logind`) |
 | `screenGone(name: string)` | A tela do cartão saiu: passa pra primeira que sobrou na numeração da 018 |
@@ -73,6 +73,6 @@ Até a frente A, o esqueleto do `Lock` responde ao `menu` rodando o mesmo `login
 **Frente C (09.11, acréscimos):** `Lid.closed` (o do compositor; com o bind da pessoa, `Logind.lidClosed`), `Lid.canAsk`,
 `Lid.aloneClosed`, `Lid.lastAsk`, `Lid.lastDidNotSleep`; `copyDeepCommand()` devolve `bool`; `SysPower.activate("lid")`
 (Enter na linha de leitura, que o `SettingsModel.activate` passa a chamar pras linhas `info` cujo provedor tem `activate`). A
-tampa que fecha durante os triângulos chama `Lock.entryDone()` (da frente A, por nome; não está no contrato congelado). O
+tampa que fecha durante os triângulos chama `Lock.lock("lid")` (na junção; antes, `Lock.entryDone()` por nome). O
 pedido de suspensão da FR-043 usa um `systemctl --no-ask-password suspend|hibernate` do próprio `Lid` (pra ter o código de
 saída no log), e não o `Logind.suspend()`.

@@ -156,6 +156,12 @@ Singleton {
             console.info(`lock: lock(${src}) asked, but this compositor has no session lock`);
             return;
         }
+        if (src === "lid" && liveState === "entering") {
+            // The lid closes during the menu's triangles: the cut wins, the session locks now (spec edge case).
+            console.info("lock: lock(lid) during the triangles: the cut wins");
+            entryDone();
+            return;
+        }
         if (covering || checkingOther) {
             console.info(`lock: lock(${src}) asked while ${liveState}: one lock only`);
             return;

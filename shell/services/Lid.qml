@@ -181,15 +181,12 @@ Singleton {
         didNotSleep(who, why);
     }
 
-    // The lid closes during the menu's triangles: the cut wins, the session locks now (edge case; front A's
-    // Lock ends the entry with entryDone()).
+    // The lid closes during the menu's triangles: the cut wins, the session locks now (edge case). Lock.lock("lid")
+    // ends the entry at once (contracts/servicos.md); in any other state it changes nothing here.
     onClosedChanged: {
-        // (by name: entryDone isn't in the frozen contract, and the skeleton has none)
-        const lock = Lock;
-        const done = "entryDone";
-        if (closed && lock.state === "entering" && typeof lock[done] === "function") {
+        if (closed && Lock.state === "entering") {
             console.info("lid: closed during the lock's triangles: the cut wins");
-            lock[done]();
+            Lock.lock("lid");
         }
     }
 
