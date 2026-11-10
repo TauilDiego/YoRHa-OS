@@ -7,7 +7,7 @@ import "../strings"
 
 // The Authentication card (spec 017 FR-008, FR-011, FR-012, FR-016; the prototype's ".A .auth"): the
 // user's name, the password field with the focus (ink, light squares), and the message line: the ring
-// while PAM checks (the field dims and holds), "Authentication failed." or the lockout's countdown in the
+// and "Checking…" while PAM checks (the field dims and holds), "Authentication failed." or the lockout's countdown in the
 // alert color, or "Caps Lock is on.". It shows Lock's card; the keys reach Lock from the surface.
 LockCard {
     id: root
@@ -131,10 +131,11 @@ LockCard {
             width: parent.height
             height: parent.height
         }
+        // while PAM checks: "Checking…" beside the ring (the prototype's `.msg`: the ring, a 10 px gap, the text)
         LockLabel {
-            visible: !root.checking
+            x: root.checking ? parent.height + root.u(10) : 0
             anchors.verticalCenter: parent.verticalCenter
-            width: parent.width
+            width: parent.width - x
             elide: Text.ElideRight
             s: root.s
             size: 18.24
@@ -142,7 +143,7 @@ LockCard {
             weight: Font.Normal
             tabular: root.blocked
             color: Lock.messageIsError ? Tokens.color.alert : Tokens.color.mediumGray
-            text: Lock.message
+            text: root.checking ? Strings.lock.checking : Lock.message
         }
     }
 }

@@ -246,6 +246,11 @@ Singleton {
         readonly property string unlock: "Unlock"
         readonly property string keyEsc: "Esc"
         readonly property string clear: "Clear"
+        // the key bar's phrase, left (the approved prototype, D3): what the person can do now
+        readonly property string hint: "Enter your password to unlock."
+        readonly property string hintChecking: "Checking your password…"
+        readonly property string hintLockedOut: "Attempts are locked for now."
+        readonly property string checking: "Checking…"                  // beside the ring while PAM checks
         // the cards' titles
         readonly property string status: "Status"
         readonly property string authentication: "Authentication"

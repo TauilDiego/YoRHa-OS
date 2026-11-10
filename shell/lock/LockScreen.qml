@@ -297,7 +297,8 @@ Scope {
                 }
             }
 
-            // The key bar: Enter Unlock, Esc Clear (FR-008).
+            // The key bar: the phrase on the left, Enter Unlock and Esc Clear on the right (FR-008; the phrase
+            // follows the card's state as in the approved prototype, D3).
             Rise {
                 shown: view.shown
                 s: view.s
@@ -307,6 +308,17 @@ Scope {
                 height: view.u(40)
                 delay: 0
                 visible: view.hasCard
+                LockLabel {
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    s: view.s
+                    size: 18.24
+                    spacing: 1.536
+                    weight: Font.Normal
+                    color: Tokens.color.mediumGray
+                    text: Lock.card === "checking" ? Strings.lock.hintChecking
+                        : Lock.card === "lockedOut" ? Strings.lock.hintLockedOut : Strings.lock.hint
+                }
                 Row {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter

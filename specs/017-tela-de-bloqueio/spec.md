@@ -419,7 +419,9 @@ screenshots saem iguais a cada vez.
 
 - **FR-008**: A tela MUST ser a direção A do protótipo, irmã do LOGIN da 011: o papel da cena "Menu", as réguas em y 48 e 1012, o
   cabeçalho, o relógio grande com a data no centro, o cartão Status à esquerda, o cartão Authentication à direita e a barra de teclas
-  (Enter Unlock, Esc Clear). Sem lista de usuários, sem Session, sem Reboot, sem Shut down.
+  (Enter Unlock, Esc Clear). Sem lista de usuários, sem Session, sem Reboot, sem Shut down. *(Junção, 10.11, alinhado ao protótipo
+  aprovado, D3:)* a barra de teclas tem também a frase à esquerda, que segue o estado do cartão: "Enter your password to unlock.",
+  "Checking your password…" enquanto confere, "Attempts are locked for now." travada; só na tela do cartão.
 - **FR-009**: O cartão Status MUST mostrar, em Lock information "recomendado": a bateria (medidor e %), o número de transmissões não lidas,
   a hora do bloqueio ("Locked at 13:37") e o teclado, só com mais de um layout. "Mínimo": só a bateria. "Nenhuma": sem o cartão. Sem
   bateria, a linha dela não aparece. Nunca o texto de uma notificação, música, títulos de janela, rede, nome da máquina ou uma imagem
@@ -427,7 +429,8 @@ screenshots saem iguais a cada vez.
 - **FR-010**: Os textos MUST ser em inglês, em `Strings.qml`: "LOCKED" e "-Session" no cabeçalho, "YoRHa-Shell" e "SESSION LOCKED" sob o
   relógio, e as mensagens desta spec. Nenhum texto do jogo.
 - **FR-011**: O campo MUST mostrar um quadrado por caractere, como no login: o "…" quando passa da largura, Backspace apaga um, Esc limpa.
-- **FR-012**: A espera da conferência MUST usar o anel Loading_Circle, a única animação de espera.
+- **FR-012**: A espera da conferência MUST usar o anel Loading_Circle, a única animação de espera. *(Junção, 10.11, alinhado ao
+  protótipo aprovado, D3:)* ao lado do anel, o texto "Checking…".
 - **FR-013**: Valem as regras do projeto: tamanho do jogo pela altura de cada tela, linhas finas com `Tokens.vline`, nenhum asset do
   jogo, Reduce motion como no resto do shell (sem triângulos, sem interferência e sem os painéis subindo: só corte e fade).
 
