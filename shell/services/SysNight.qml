@@ -13,10 +13,8 @@ import "nightsun.js" as Sun
 // nothing is scheduled. The colour itself is the adapter's: Compositor.nightLightSet(kelvin) starts,
 // retunes or stops the product's hyprsunset (FR-062, FR-065). Under any fixture nothing is run nor
 // read from the system (FR-066); the "nightLight" fixture is { tool, foreign, zone, failStart }.
-//
-// Phase 1 (tasks L005): not in the qmldir nor in SysProviders yet, and the adapter members don't
-// exist yet, so they are called only when present. The texts move to Strings.settings.sys in L009,
-// under the same names; until then the ones below answer.
+// The adapter's hyprsunset counts as the product's (its PID, nightLightState.pid), never as somebody
+// else's tool; and nothing is looked for before the adapter has stopped an orphan of ours (`ready`).
 Singleton {
     id: root
 
@@ -27,34 +25,9 @@ Singleton {
     readonly property var warmths: ["low", "medium", "high", "max"]
     readonly property var halfHours: Sun.halfHours()
 
-    // --- texts (L009 moves them to Strings.settings.sys) ---------------------------------------
-    readonly property var fallbackText: ({
-        nightModes: ["Off", "On", "Scheduled", "Sunset to sunrise"],
-        nightWarmths: ["Low", "Medium", "High", "Max"],
-        nightNoTool: "hyprsunset is not installed.",
-        nightForeign: "%1 is running and sets the screen colors. Night light here stays off while it runs.",
-        nightSame: "Starts and ends at the same time.",
-        nightNoPlace: "No place for this time zone. Using %1 to %2.",
-        nightPolarDay: "The sun doesn't set today. Night light stays off.",
-        nightPolarNight: "The sun doesn't rise today. Night light stays on.",
-        nightFailed: "Night light could not start: %1.",
-        nightWarmUntil: "Warm until %1",
-        nightNeutralUntil: "Neutral until %1",
-        nightWarm: "Warm",
-        nightNeutral: "Neutral",
-        nightOff: "Off",
-        nightPlaceFrom: "%1, from the time zone",
-        nightKelvin: "%1 K",
-        nightStateLabel: "STATE",
-        nightSunsetLabel: "SUNSET",
-        nightSunriseLabel: "SUNRISE",
-        nightPlaceLabel: "PLACE",
-        nightKelvinLabel: "KELVIN"
-    })
+    // --- texts (Strings.settings.sys) --------------------------------------------------------------
     function text(id: string): var {
-        const s = Strings.settings.sys;
-        const v = s ? s[id] : undefined;
-        return v !== undefined ? v : fallbackText[id];
+        return Strings.settings.sys[id];
     }
 
     // --- the fixture ---------------------------------------------------------------------------
@@ -77,7 +50,10 @@ Singleton {
     readonly property var backendState: fixed
         ? { running: fixtureKelvin > 0 && hasTool && fixture.failStart !== true, pid: 0, kelvin: fixtureKelvin,
             error: fixtureKelvin > 0 && fixture.failStart === true ? "blocked" : "", tries: fixture.failStart === true ? 3 : 0 }
-        : (Compositor.nightLightState ?? { running: false, pid: 0, kelvin: 0, error: "", tries: 0 })
+        : Compositor.nightLightState
+    // The adapter has stopped an orphan hyprsunset of ours: only then is one running somebody else's.
+    readonly property bool adapterReady: fixed || Compositor.nightLightState?.ready !== false
+    property bool foreignPending: false
 
     // --- the state of now ----------------------------------------------------------------------
     property var current: ({ warm: false, kelvin: 0, next: "", why: "", sunrise: "", sunset: "" })
@@ -118,13 +94,11 @@ Singleton {
             fixtureKelvin = kelvin;
             return;
         }
-        if (Fixtures.active)
-            return;
-        if (typeof Compositor.nightLightSet === "function")
+        if (!Fixtures.active)
             Compositor.nightLightSet(kelvin);
     }
     function refresh(): void {
-        if (!fixed && !Fixtures.active && typeof Compositor.nightLightRefresh === "function")
+        if (!fixed && !Fixtures.active)
             Compositor.nightLightRefresh();
     }
 
@@ -225,7 +199,7 @@ Singleton {
         SettingsState.patch({}, Object.values(savedKeys));
         evaluate(false);
     }
-    // The "night" part of `settings dump` (plan.md, item 5); L010 wires it in.
+    // The "night" part of `settings dump` (plan.md, item 5; contracts/ipc.md).
     function dump(): var {
         const b = backendState;
         return {
@@ -343,8 +317,20 @@ Singleton {
         }
     }
     function checkForeign(): void {
+        if (Fixtures.active)
+            return;
+        if (!adapterReady) {
+            foreignPending = true;               // onAdapterReadyChanged runs it
+            return;
+        }
         if (!foreignCheck.running)
             foreignCheck.running = true;
+    }
+    onAdapterReadyChanged: {
+        if (adapterReady && foreignPending) {
+            foreignPending = false;
+            checkForeign();
+        }
     }
     Process {
         id: foreignCheck

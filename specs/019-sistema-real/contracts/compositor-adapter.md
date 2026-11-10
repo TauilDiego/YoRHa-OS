@@ -52,3 +52,30 @@ verdadeiro e nada chega no compositor (018 FR-062). Os membros (`displays`, `ref
 
 Todas as capacidades acima falsas, `sessionId: ""`, `readConfig` não faz nada, `setConfigValues` responde `error: no compositor`.
 Os valores salvos ficam guardados: nada é comparado nem esquecido sem compositor.
+
+## Luz noturna (acréscimo de 09.11, `luz-noturna/`, FR-062 a FR-066)
+
+**Capacidade `nightLight`:** `HyprlandBackend` sim (hyprsunset, pelo `hyprland-ctm-control-v1`), `NullBackend` não. Sem ela, as
+quatro linhas de Night light somem (FR-065). Um backend de Niri usaria outra ferramenta; o provedor `night` não muda.
+
+| Membro da fachada | Regra |
+|---|---|
+| `nightLightSet(kelvin): void` | `0` = normal: para o hyprsunset do produto. `> 0`: sobe com `-t <K>` se não está no ar, ou manda `hyprctl hyprsunset temperature <K>` se está. Vale o último pedido. Com qualquer fixture, não faz nada (FR-066) |
+| `nightLightState` | `{ running, pid, kelvin, error, tries, ready }`. `pid` é o do hyprsunset do produto (o `SysNight` nunca o conta como da pessoa); `error` fica `""` até as tentativas acabarem; `ready` é falso até a conferência do órfão terminar. No `none`: `running: false`, `ready: true` |
+| `nightLightRefresh(): void` | Manda a temperatura de novo, se no ar (FR-056) |
+| `nightLightCleanup(): void` | A conferência do órfão; a fachada chama quando o backend carrega e quando os fixtures saem |
+
+Um fixture que entra com a luz acesa para o hyprsunset do produto.
+
+**No `HyprlandBackend`:**
+- Um `Process` só: `sh -c 'mkdir -p <home> && echo $$ > <pid> && exec hyprsunset -t <K>'`, com `HOME` e `XDG_CONFIG_HOME` na pasta
+  vazia `$XDG_RUNTIME_DIR/yorha-shell/hyprsunset-home` (o `hyprsunset.conf` da pessoa nunca é lido; a 0.4.0 não tem `-c`). O PID
+  fica em `$XDG_RUNTIME_DIR/yorha-shell/hyprsunset.pid` e sai quando ele sai.
+- Na subida, um processo com o PID do arquivo e `comm` igual a `hyprsunset` é um órfão do produto: `kill`, espera ele sair (até
+  2 s), e o arquivo sai. Nada sobe antes disso.
+- Saída que não foi pedida: até 3 tentativas, depois de 2 s, 5 s e 10 s; depois, `error` (o que o hyprsunset disse na linha `✖`,
+  ou `hyprsunset exited with <código>`) até um pedido diferente. 15 s no ar zeram as tentativas.
+- `temperature <K>` que não responde `ok` com o do produto vivo: o socket foi tomado (S3); para e sobe de novo na hora, e conta
+  como tentativa.
+- `configreloaded` e `monitoradded`: `nightLightRefresh()` (FR-063).
+- Nunca `hyprctl hyprsunset identity` (sem argumento, ele liga a matriz identidade; S1).

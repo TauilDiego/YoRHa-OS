@@ -320,6 +320,36 @@ Singleton {
     onFixedDisplaysChanged: fixtureMemory = { applied: {}, saved: {}, trial: null, before: null }
     // --- end spec 018 ---------------------------------------------------------------------------------
 
+    // --- spec 019, luz-noturna: the night light (contracts/compositor-adapter.md, FR-062 to FR-066) -----
+    // nightLightSet(kelvin): 0 = normal (the product's hyprsunset stops), > 0 = warm at that temperature
+    // (started, or retuned over its IPC). nightLightState = { running, pid, kelvin, error, tries, ready }:
+    // `pid` is the product's own (SysNight never counts it as somebody else's), `ready` is false until
+    // the orphan check is done. Under any fixture nothing runs (FR-066): SysNight keeps the request
+    // itself, and a fixture that comes in stops what was running.
+    readonly property var nightLightState: backend?.nightLightState
+        ?? ({ running: false, pid: 0, kelvin: 0, error: "", tries: 0, ready: true })
+    function nightLightSet(kelvin: int): void {
+        if (!Fixtures.active && backend && typeof backend.nightLightSet === "function")
+            backend.nightLightSet(kelvin);
+    }
+    function nightLightRefresh(): void {
+        if (!Fixtures.active && backend && typeof backend.nightLightRefresh === "function")
+            backend.nightLightRefresh();
+    }
+    function nightLightCleanup(): void {
+        if (!Fixtures.active && backend && typeof backend.nightLightCleanup === "function")
+            backend.nightLightCleanup();
+    }
+    Connections {
+        target: Fixtures
+        function onActiveChanged(): void {
+            if (Fixtures.active && root.backend && typeof root.backend.nightLightSet === "function")
+                root.backend.nightLightSet(0);
+            root.nightLightCleanup();
+        }
+    }
+    // --- end spec 019, luz-noturna ----------------------------------------------------------------------
+
     // What the compositor can do (contracts/compositor.md §3). Under the "windows" fixture,
     // Hyprland's, so the reference images don't depend on the session the tests run in.
     readonly property var hyprlandCapabilities: ({
@@ -344,6 +374,7 @@ Singleton {
                 console.warn("compositor: no known compositor (Hyprland, Niri, Mango), using \"none\" (empty lists, no actions)");
             else
                 console.info(`compositor: backend ${item.name}`);
+            root.nightLightCleanup();            // spec 019, luz-noturna: an orphan first
         }
     }
 

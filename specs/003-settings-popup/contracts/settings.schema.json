@@ -10,7 +10,7 @@
   "additionalProperties": false,
   "properties": {
     "needs": {
-      "description": "Mensagem mostrada no quadro quando uma opção depende de um liga/desliga desligado. Chave = o `key` do liga/desliga.",
+      "description": "Mensagem mostrada no quadro quando uma opção depende de um liga/desliga desligado. Chave = o `key` do liga/desliga, ou (spec 019, luz-noturna) `<key>=<id>` de uma escolha.",
       "type": "object",
       "additionalProperties": {
         "type": "string"
@@ -81,11 +81,13 @@
         },
         "key": {
           "type": "string",
-          "description": "Só em toggle: nome que outras opções usam em `needs`"
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "Em toggle (e, spec 019 luz-noturna, em choice): nome que outras opções usam em `needs`"
         },
         "needs": {
           "type": "string",
-          "description": "Fica apagada quando o toggle com esse `key` está desligado"
+          "pattern": "^[a-z][a-z0-9-]*(=[A-Za-z0-9:_-]+)?$",
+          "description": "`<key>`: fica apagada quando o toggle com esse `key` está desligado. Spec 019, luz-noturna (FR-050): `<key>=<id>`, apagada enquanto a escolha com esse `key` não está no valor de id `<id>` (numa linha `sys.*`, o id do provedor; senão, de `ids`). Numa linha `sys.*`, o provedor indisponível vem antes"
         },
         "value": {
           "description": "toggle: boolean; choice: índice em `values`; slider: 0–100"

@@ -33,7 +33,8 @@ Item {
         configFile: true,
         // spec 018 (contracts/adaptador.md): this backend has a compositor side (yorha-displays.lua).
         // Whether it answers, in the right version, is `displays.available` (FR-027).
-        monitorSet: true
+        monitorSet: true,
+        nightLight: true            // spec 019, luz-noturna: hyprsunset (hyprland-ctm-control-v1)
     })
 
     // [Monitor] { name, x, y, w, h (logical), width, height (physical px), refreshRate (Hz), scale,
@@ -699,6 +700,201 @@ Item {
         onTriggered: root.refreshDisplays()
     }
 
+    // --- spec 019, luz-noturna: the night light (contracts/compositor-adapter.md, FR-062 to FR-065) ---
+    // The product's own hyprsunset, a child of the shell: started with `-t <K>` when the screen should be
+    // warm, retuned over its IPC (`hyprctl hyprsunset temperature <K>`), stopped for normal (Hyprland puts
+    // the identity matrix back when the client goes). HOME and XDG_CONFIG_HOME point to an empty folder,
+    // so the person's hyprsunset.conf is never read (probe S2; 0.4.0 has no -c). Its PID goes to a file,
+    // so a shell killed hard leaves an orphan the next one recognises and stops (nightLightCleanup, which
+    // the facade calls outside fixtures; nothing starts before it is done). A non-zero exit, or an IPC
+    // that doesn't answer "ok" while ours is alive (a second hyprsunset steals its socket, probe S3), is
+    // a failure: up to 3 more tries, 2 s, 5 s and 10 s apart (a lost socket restarts at once); then
+    // `error` stays until a different request. `hyprctl hyprsunset identity` is never sent: without an
+    // argument it turns the identity matrix ON (probe S1). The last request wins.
+    readonly property string nightDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/yorha-shell"
+    readonly property string nightPidFile: nightDir + "/hyprsunset.pid"
+    readonly property string nightHome: nightDir + "/hyprsunset-home"
+    readonly property var nightDelays: [2000, 5000, 10000]
+    property int nightWanted: 0                 // the last request, in kelvin (0 = normal)
+    property int nightKelvin: 0                 // what the running one was started with, or last told
+    property int nightTries: 0                  // tries after a failure, for this request
+    property string nightError: ""              // set only once the tries are spent
+    property string nightSaid: ""               // hyprsunset's last "✖ …" line
+    property bool nightReady: false             // the orphan check is done
+    property bool nightStopping: false          // a stop we asked for is under way
+    property bool nightIpcAgain: false          // a request came while the IPC call ran
+    property int nightPid: 0
+    readonly property var nightLightState: ({
+        running: nightProc.running, pid: nightProc.running ? nightPid : 0, kelvin: nightProc.running ? nightKelvin : 0,
+        error: nightError, tries: nightTries, ready: nightReady
+    })
+
+    function nightLightSet(kelvin: int): void {
+        const k = Math.max(0, Math.round(Number(kelvin) || 0));
+        if (k !== nightWanted) {
+            nightWanted = k;
+            nightTries = 0;
+            nightError = "";
+            nightRetry.stop();
+        }
+        nightApply();
+    }
+    function nightLightRefresh(): void {
+        if (nightProc.running && !nightStopping && nightWanted > 0)
+            nightTell(nightWanted);
+    }
+    function nightLightCleanup(): void {
+        if (!nightReady && !nightOrphan.running)
+            nightOrphan.running = true;
+    }
+    function nightApply(): void {
+        if (!nightReady)
+            return;                              // nightOrphan's end applies
+        if (nightWanted === 0) {
+            nightRetry.stop();
+            if (nightProc.running && !nightStopping) {
+                nightStopping = true;
+                nightProc.running = false;
+            }
+            return;
+        }
+        if (nightProc.running && !nightStopping) {
+            if (nightKelvin !== nightWanted)
+                nightTell(nightWanted);
+        } else if (!nightProc.running && !nightRetry.running) {
+            nightStart();
+        }                                        // stopping: its exit starts the new one
+    }
+    function nightStart(): void {
+        nightSaid = "";
+        nightKelvin = nightWanted;
+        nightProc.command = ["sh", "-c", 'mkdir -p "$1" && echo $$ > "$2" && exec hyprsunset -t "$3"',
+            "sh", nightHome, nightPidFile, String(nightWanted)];
+        nightProc.running = true;
+    }
+    function nightTell(kelvin: int): void {
+        if (nightIpc.running) {
+            nightIpcAgain = true;
+            return;
+        }
+        nightIpc.kelvin = kelvin;
+        nightIpc.command = ["hyprctl", "hyprsunset", "temperature", String(kelvin)];
+        nightIpc.running = true;
+    }
+    function nightFail(why: string, now: bool): void {
+        if (nightTries >= nightDelays.length) {
+            nightError = why;
+            return;
+        }
+        nightTries += 1;
+        if (now) {
+            if (nightProc.running) {
+                nightStopping = true;
+                nightProc.running = false;       // its exit starts the new one
+            } else {
+                nightStart();
+            }
+            return;
+        }
+        nightRetry.interval = nightDelays[nightTries - 1];
+        nightRetry.restart();
+    }
+    Process {
+        id: nightProc
+        environment: ({ HOME: root.nightHome, XDG_CONFIG_HOME: root.nightHome })
+        stdout: SplitParser {
+            onRead: line => {
+                if (line.startsWith("✖"))
+                    root.nightSaid = line.replace(/^✖\s*/, "").replace(/\.\s*$/, "");
+            }
+        }
+        stderr: SplitParser {
+            onRead: line => {
+                if (line.startsWith("✖"))
+                    root.nightSaid = line.replace(/^✖\s*/, "").replace(/\.\s*$/, "");
+            }
+        }
+        onStarted: {
+            root.nightPid = Number(processId ?? 0);
+            nightHealthy.restart();
+        }
+        onExited: (code, status) => {
+            const pid = root.nightPid;
+            const planned = root.nightStopping;
+            root.nightStopping = false;
+            root.nightPid = 0;
+            nightHealthy.stop();
+            if (pid > 0 && !nightForget.running) {
+                nightForget.command = ["sh", "-c", '[ "$(cat "$1" 2>/dev/null)" = "$2" ] && rm -f "$1"; true',
+                    "sh", root.nightPidFile, String(pid)];
+                nightForget.running = true;
+            }
+            if (root.nightWanted === 0)
+                return;
+            if (planned) {
+                root.nightStart();
+                return;
+            }
+            const said = root.nightSaid !== "" ? root.nightSaid.charAt(0).toLowerCase() + root.nightSaid.slice(1)
+                : `hyprsunset exited with ${code}`;
+            console.info(`compositor: hyprsunset exited with ${code}${root.nightSaid !== "" ? ": " + root.nightSaid : ""}`);
+            root.nightFail(said, false);
+        }
+    }
+    Process {
+        id: nightIpc
+        property int kelvin: 0
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const reply = this.text.trim();
+                if (reply === "ok") {
+                    if (nightProc.running && !root.nightStopping)
+                        root.nightKelvin = nightIpc.kelvin;
+                } else if (nightProc.running && !root.nightStopping && root.nightWanted > 0) {
+                    // Ours is alive but its socket is gone or someone else's (probe S3): start it again.
+                    console.info(`compositor: hyprsunset IPC answered "${reply.split("\n")[0]}", restarting it`);
+                    root.nightFail("its control socket stopped answering", true);
+                }
+                if (root.nightIpcAgain) {
+                    root.nightIpcAgain = false;
+                    Qt.callLater(root.nightApply);
+                }
+            }
+        }
+    }
+    Process {
+        id: nightForget
+    }
+    // A shell killed hard (no QProcess to stop its child) leaves its hyprsunset running: the PID file
+    // names it, and `comm` must still say hyprsunset (a PID reused by another program stays alone).
+    Process {
+        id: nightOrphan
+        command: ["sh", "-c", 'p=$(cat "$1" 2>/dev/null); '
+            + 'if [ -n "$p" ] && [ "$(cat /proc/$p/comm 2>/dev/null)" = hyprsunset ]; then kill "$p"; '
+            + 'for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do kill -0 "$p" 2>/dev/null || break; sleep 0.1; done; '
+            + 'echo "$p"; fi; rm -f "$1"', "sh", root.nightPidFile]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (this.text.trim() !== "")
+                    console.info(`compositor: stopped an orphan hyprsunset of the product (${this.text.trim()})`);
+            }
+        }
+        onExited: {
+            root.nightReady = true;
+            root.nightApply();
+        }
+    }
+    Timer {
+        id: nightRetry
+        onTriggered: if (root.nightWanted > 0 && !nightProc.running) root.nightStart()
+    }
+    // Alive for 15 s: a later exit is a new failure, with its own tries.
+    Timer {
+        id: nightHealthy
+        interval: 15000
+        onTriggered: if (nightProc.running && root.nightError === "") root.nightTries = 0
+    }
+
     // A scale change alone (`hyprctl eval 'hl.monitor(…)'`, as `lab/profile` does) raises no event
     // that reaches onRawEvent, so the scales went stale until the next monitor query. It does change
     // the screen's logical size or pixel ratio: re-read the monitors then.
@@ -739,6 +935,9 @@ Item {
                 root.readMonitors();
                 windowsTimer.restart();
             }
+            // spec 019, luz-noturna (FR-063): the temperature again after a reload and on a new screen
+            if (event.name === "configreloaded" || event.name === "monitoradded")
+                root.nightLightRefresh();
             if (root.windowEvents.includes(event.name))
                 windowsTimer.restart();
             // spec 008: full screen (R10, R11)

@@ -1,0 +1,24 @@
+{
+  "clock": "2026-11-09T21:00:00",
+  "cpu": 23,
+  "mem": 41,
+  "volume": {
+    "percent": 64,
+    "muted": false
+  },
+  "workspaces": {
+    "existing": [
+      1,
+      2,
+      3
+    ],
+    "focused": 2
+  },
+  "activeWindow": "kitty — ~/projetos",
+  "nightLight": {
+    "tool": true,
+    "foreign": "wlsunset",
+    "zone": "America/Fortaleza",
+    "failStart": false
+  }
+}
