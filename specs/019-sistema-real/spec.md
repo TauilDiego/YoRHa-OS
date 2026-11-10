@@ -30,7 +30,7 @@ contam como reais por ela (FR-012, SC-008); em SYSTEM › Display ficam Brightne
 | Display › Refresh rate | 1B lê; 2 muda | 1B: mostra os Hz reais, só leitura. 2: troca. **Real pela aba DISPLAYS (018)**, igual a Resolution | `hyprctl monitors -j` | Igual a Resolution |
 | Display › Scale | 1B lê; 2 muda | 1B: mostra a escala real, só leitura. 2: troca. **Real pela aba DISPLAYS (018)**, igual a Resolution | `hyprctl monitors -j` | Igual a Resolution |
 | Display › Brightness | 1B | Lê e muda a luz da tela | sysfs, o mesmo aparelho que o `Osd.qml` usa; escreve por `brightnessctl` | Sem luz de tela: apagada, "No backlight on this screen." Com luz e sem `brightnessctl`: mostra o valor, não muda, e o card diz por quê |
-| Display › Night light | 3 | Vira 4 linhas: Off, On, Scheduled ou Sunset to sunrise; o horário; o calor ([luz-noturna/spec.md](luz-noturna/spec.md), conversa de 09.11) | hyprsunset, subido pelo adaptador; o sol pelo fuso, sem rede | Sem hyprsunset ou com outra ferramenta de cor da pessoa: apagadas, com o motivo. Compositor sem suporte: somem |
+| Display › Night light | 3 | Vira 4 linhas: Off, On, Scheduled ou Sunset to sunrise; o horário; o calor ([luz-noturna/spec.md](luz-noturna/spec.md), conversa de 09.11). **Real (luz-noturna, L006 a L017, 09.11)**; a cor nas duas telas fica no teste do dono | hyprsunset, subido pelo adaptador; o sol pelo fuso, sem rede | Sem hyprsunset ou com outra ferramenta de cor da pessoa: apagadas, com o motivo. Compositor sem suporte: somem |
 | Sound › Output | 1A | Troca a saída padrão do sistema | `Pipewire.nodes` e a saída padrão do PipeWire, que guarda a escolha; o produto não guarda cópia | Nenhuma saída: apagada, "No sound output found." |
 | Sound › Volume | 1A | Lê e muda o volume da saída padrão | PipeWire, sem cópia salva | Igual a Output |
 | Sound › Mute | 1A | Liga e desliga o mudo da saída padrão | PipeWire, sem cópia salva | Igual a Output |
@@ -527,7 +527,7 @@ na 018 (D6 de lá):** vale o arquivo, como na D2; "This menu wins" não existe.
 |---|---|---|
 | Power › Profile | power-profiles-daemon, opcional (decisão do dono de 06.11, opção A; feito, T054) | S |
 | Power › Screen off after, Suspend after | IdleMonitor (embutido) e logind; suspender sem trancar liga com a tela de bloqueio (D-03, 017) | S–M |
-| Display › Night light | hyprsunset, que ninguém tem instalado. **Adiantada pelo dono em 09.11**; requisitos em [luz-noturna/spec.md](luz-noturna/spec.md) (FR-047 a FR-067, US8) | M |
+| Display › Night light | hyprsunset, que ninguém tem instalado. **Adiantada pelo dono em 09.11**; requisitos em [luz-noturna/spec.md](luz-noturna/spec.md) (FR-047 a FR-067, US8); **feito** (luz-noturna, L017) | M |
 | Power › Lid closed | Inibidor do logind e bind `switch:` do Hyprland; só notebook | M |
 | Network › Wi-Fi, Network, Wired, VPN | NetworkManager (Networking). Pede senha na tela; a VPN só existe pelo `nmcli` | L |
 | Bluetooth › tudo | bluez (Bluetooth); a lista de aparelhos muda em tempo real | L |

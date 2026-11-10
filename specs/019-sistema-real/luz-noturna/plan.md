@@ -76,8 +76,10 @@ Sem violações.
 - Nunca `hyprctl hyprsunset identity` sem argumento: isso **liga** a matriz identidade (S1).
 - `configreloaded` e `monitoradded`, com a luz acesa: `temperature <K>` de novo (FR-063). Na tela nova o próprio hyprsunset já
   aplica (S4: "already initialized, applying CTM instantly"); o de novo é barato e fica.
-- `QProcess` mata o filho quando o shell sai, e o Hyprland põe a matriz normal quando o cliente some: desligar é parar o
-  processo. Por isso a luz pisca no reinício do shell (Edge Case). Manter vivo entre shells pediria um processo solto,
+- O hyprsunset sai quando o shell sai, e o Hyprland põe a matriz normal quando o cliente some: desligar é parar o
+  processo. **Emenda da L013 (09.11):** o Quickshell terminado não para os filhos (na VM, o hyprsunset ficava vivo até o shell
+  seguinte matá-lo como órfão), então o backend sobe com `setpriv --pdeathsig TERM` (util-linux): o kernel manda SIGTERM ao
+  hyprsunset quando o shell sai, até com `kill -9`. Por isso a luz pisca no reinício do shell (Edge Case). Manter vivo entre shells pediria um processo solto,
   adoção e limpeza no `yorha stop` e no uninstall; fica de fora (princípio VII, pergunta 2 do dono).
 
 **No `NullBackend`:** `nightLight: false`, `nightLightSet` não faz nada, `nightLightState` com `running: false`.
