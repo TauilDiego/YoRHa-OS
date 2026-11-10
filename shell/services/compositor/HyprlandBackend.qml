@@ -705,8 +705,9 @@ Item {
     // warm, retuned over its IPC (`hyprctl hyprsunset temperature <K>`), stopped for normal (Hyprland puts
     // the identity matrix back when the client goes). HOME and XDG_CONFIG_HOME point to an empty folder,
     // so the person's hyprsunset.conf is never read (probe S2; 0.4.0 has no -c). Its PID goes to a file,
-    // so a shell killed hard leaves an orphan the next one recognises and stops (nightLightCleanup, which
-    // the facade calls outside fixtures; nothing starts before it is done). A non-zero exit, or an IPC
+    // and it gets SIGTERM when the shell goes (pdeathsig, below); an orphan that still outlived a shell is
+    // recognised by the next one and stopped (nightLightCleanup, which the facade calls outside fixtures;
+    // nothing starts before it is done). A non-zero exit, or an IPC
     // that doesn't answer "ok" while ours is alive (a second hyprsunset steals its socket, probe S3), is
     // a failure: up to 3 more tries, 2 s, 5 s and 10 s apart (a lost socket restarts at once); then
     // `error` stays until a different request. `hyprctl hyprsunset identity` is never sent: without an
@@ -768,7 +769,10 @@ Item {
     function nightStart(): void {
         nightSaid = "";
         nightKelvin = nightWanted;
-        nightProc.command = ["sh", "-c", 'mkdir -p "$1" && echo $$ > "$2" && exec hyprsunset -t "$3"',
+        // setpriv (util-linux) --pdeathsig: Quickshell doesn't stop its children when it is terminated, so
+        // the kernel does (SIGTERM to hyprsunset when the shell goes, even with SIGKILL); sh, setpriv and
+        // hyprsunset are one PID (exec), the one in the file.
+        nightProc.command = ["sh", "-c", 'mkdir -p "$1" && echo $$ > "$2" && exec setpriv --pdeathsig TERM hyprsunset -t "$3"',
             "sh", nightHome, nightPidFile, String(nightWanted)];
         nightProc.running = true;
     }

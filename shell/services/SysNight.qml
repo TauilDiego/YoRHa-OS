@@ -176,6 +176,9 @@ Singleton {
         return out;
     }
     function note(key: string): string {
+        // The two times, set to the same one: said where it was done, too (Edge Cases).
+        if ((key === "start" || key === "end") && levelOf("mode") === "schedule" && current.why === "same")
+            return text("nightSame");
         if (key !== "mode")
             return "";
         const b = backendState;
