@@ -56,17 +56,10 @@ Singleton {
     property int delayMaxMs: 5000
 
     // /sys/power/suspend_stats/success: readable by everyone; a number that went up means the machine
-    // slept (B3b).
-    property int sleepCount: Number(String(sleepStats.loaded ? sleepStats.text() : "0").trim()) || 0
-    FileView {
-        id: sleepStats
-        path: "/sys/power/suspend_stats/success"
-        printErrors: false
-        blockLoading: true
-        onLoaded: root.sleepCount = Number(String(text()).trim()) || 0
-    }
+    // slept (B3b). Read by `cat` when needed (a FileView may not have loaded yet when the shell starts).
+    property int sleepCount: 0
     function readSleepCount(): void {
-        sleepStats.reload();
+        countRead("read");
     }
 
     // --- the sleep delay (FR-037, FR-039, FR-056) -------------------------------------------------------
@@ -145,8 +138,7 @@ Singleton {
             giveUpTimer.stop();
             sleeping = false;
             gaveUp = false;
-            readSleepCount();
-            writeSleepCount();
+            countRead("wake");
             syncHold();
         }
     }
@@ -342,20 +334,64 @@ Singleton {
 
     // --- the sleep that happened with the shell down (FR-040, B3b) -------------------------------------
     readonly property string runDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/yorha-shell"
-    // The count this shell last saw, from the file (-1: no file yet).
+    // The count this shell last saw, from $runDir/sleep.count (-1: no file yet).
     property int savedSleepCount: -1
-    FileView {
-        id: countFile
-        path: root.runDir + "/sleep.count"
-        printErrors: false
-        blockLoading: true
+    // One `cat` for the three: the kernel's count, the last one seen, and whether Lock's marker says locked
+    // (data-model.md: `locked=1` while the shell holds the lock). `why`: start, wake or read.
+    function countRead(why: string): void {
+        if (Fixtures.active)
+            return;
+        if (countQuery.running) {
+            countQuery.again = why === "start" ? "start" : (countQuery.again || why);
+            return;
+        }
+        countQuery.why = why;
+        countQuery.running = true;
     }
-    // Lock's own marker (data-model.md: `locked=1` while the session is locked by the shell).
-    FileView {
-        id: lockMarker
-        path: root.runDir + "/lock.state"
-        printErrors: false
-        blockLoading: true
+    Process {
+        id: countQuery
+        property string why: ""
+        property string again: ""
+        command: ["sh", "-c", 'cat /sys/power/suspend_stats/success 2>/dev/null || echo 0; cat "$1/sleep.count" 2>/dev/null || echo -1; '
+                  + 'grep -qx "locked=1" "$1/lock.state" 2>/dev/null && echo 1 || echo 0', "sh", root.runDir]
+        stdout: StdioCollector {
+            onStreamFinished: root.countsRead(countQuery.why, text)
+        }
+        onExited: {
+            if (again !== "") {
+                const w = again;
+                again = "";
+                root.countRead(w);
+            }
+        }
+    }
+    function countsRead(why: string, text: string): void {
+        const v = String(text).trim().split("\n").map(l => Number(l.trim()));
+        if (v.length < 3 || !v.every(n => isFinite(n))) {
+            console.info(`logind: suspend counts unreadable: ${String(text).trim()}`);
+            return;
+        }
+        sleepCount = v[0];
+        if (why !== "start") {
+            if (why === "wake")
+                writeSleepCount();
+            return;
+        }
+        savedSleepCount = v[1];
+        const marker = v[2] === 1;
+        console.info(`logind: suspend_stats/success ${sleepCount}, last seen ${savedSleepCount}`);
+        if (savedSleepCount >= 0 && sleepCount > savedSleepCount) {
+            if (marker)
+                console.info(`logind: the machine slept with the shell down (${savedSleepCount} → ${sleepCount}); Lock's marker is there, Lock restores it`);
+            else if (!lockBeforeSuspend)
+                console.info(`logind: the machine slept with the shell down (${savedSleepCount} → ${sleepCount}); Lock before suspend off`);
+            else {
+                // Lock itself does nothing where the compositor can't lock.
+                console.info(`logind: the machine slept with the shell down (${savedSleepCount} → ${sleepCount}); locking now (FR-040)`);
+                Lock.lock("sleep");
+            }
+        }
+        writeSleepCount();
     }
     function writeSleepCount(): void {
         if (Fixtures.active)
@@ -366,25 +402,6 @@ Singleton {
     }
     Process {
         id: countWrite
-    }
-    // The files were read when the shell started (blockLoading), before anything could change them.
-    function checkSleptWithoutUs(): void {
-        const saved = countFile.loaded ? Number(String(countFile.text()).trim()) : NaN;
-        savedSleepCount = isFinite(saved) ? saved : -1;
-        const marker = lockMarker.loaded && /(^|\n)locked=1(\n|$)/.test(String(lockMarker.text()));
-        console.info(`logind: suspend_stats/success ${sleepCount}, last seen ${savedSleepCount}`);
-        if (savedSleepCount >= 0 && sleepCount > savedSleepCount) {
-            if (marker)
-                console.info(`logind: the machine slept with the shell down (${savedSleepCount} → ${sleepCount}); Lock's marker is there, Lock restores it`);
-            else if (!lockBeforeSuspend)
-                console.info(`logind: the machine slept with the shell down (${savedSleepCount} → ${sleepCount}); Lock before suspend off`);
-            else {
-                // The compositor may not be read yet this early: Lock itself does nothing where it can't lock.
-                console.info(`logind: the machine slept with the shell down (${savedSleepCount} → ${sleepCount}); locking now (FR-040)`);
-                Lock.lock("sleep");
-            }
-        }
-        writeSleepCount();
     }
 
     function start(): void {
@@ -397,7 +414,7 @@ Singleton {
         readLockedHint();
         // Right away, from the files alone: with Lock's marker there, Lock restores (and only it knows whether
         // the compositor allows that); without one, no dead lock is held, so asking is safe.
-        checkSleptWithoutUs();
+        countRead("start");
         syncHold();
     }
     function stop(): void {
