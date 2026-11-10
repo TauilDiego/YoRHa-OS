@@ -153,7 +153,8 @@ Item {
         }
 
         Repeater {
-            model: marks.visible && marks.step > 0 ? Math.ceil(marks.width / marks.step) + 1 : 0
+            // (never below 0: on Qt's placeholder screen, with no output at all, the width can be negative; spec 017)
+            model: marks.visible && marks.step > 0 ? Math.max(0, Math.ceil(marks.width / marks.step) + 1) : 0
 
             Item {
                 id: cell
