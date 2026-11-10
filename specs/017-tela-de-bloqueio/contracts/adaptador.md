@@ -16,7 +16,7 @@ Soma-se a `specs/019-sistema-real/contracts/compositor-adapter.md` e a `specs/01
 |---|---|
 | `lockRestore: bool` | `getoption misc:allow_session_lock_restore`, lido na subida e no `configreloaded`, **antes** de qualquer bloqueio. Desconhecido = falso. A 0.56.2 e a 0.57 respondem `"bool"` (T003); o adaptador aceita `"int"` também |
 | `lockRestoreKnown: bool` | O `getoption` já respondeu desde a subida |
-| `focusedScreen: string` | O nome da tela em foco (já existe em `focusedMonitorInfo`) |
+| `focusedScreen: string` | O nome da tela em foco (o `focusedMonitor`; o `focusedMonitorInfo` saiu na 018, e a junção conferiu que nada mais o usa) |
 | `setScreenPower(on: bool, screens: list)` | `hl.dsp.dpms({ action = "on"\|"off", monitor = "<tela>" })` por tela (lista vazia: sem `monitor`, todas); `"ok"` ou `"error: …"`; com fixture, `error: fixtures are active` |
 | `screenPowerStates` | `{ <tela>: bool }`, do `dpmsStatus` |
 | `lidState` | `{ closed, offByLid, personBind }` do `YORHA_DISPLAYS.status().lid` (018), ou `null` |

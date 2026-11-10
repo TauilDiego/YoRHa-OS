@@ -156,7 +156,9 @@ dados de teste, confirmar um `Reboot` e ver a VM voltar.
 **Acceptance Scenarios**:
 
 1. **Given** POWER aberto, **When** o usuário aperta Enter em `Lock`, **Then** o menu fecha e a
-   sessão bloqueia, sem diálogo.
+   sessão bloqueia, sem diálogo. *Emenda da 017 (junção, T043):* o bloqueio é de verdade, a tela de bloqueio do próprio
+   YoRHa-Shell (017 FR-001), com os triângulos do menu na entrada (017 FR-005); antes, `loginctl lock-session` sem ninguém
+   atender.
 2. **Given** `Shut down` em foco, **When** o usuário aperta Enter, **Then** abre o diálogo
    "Shut down?" por cima do painel, com o que vai acontecer, as linhas `Shut down` e `Cancel`, e a
    pipa em `Cancel`.
@@ -380,6 +382,10 @@ e ver que continua fixado.
   mantém o menu aberto, com o erro no quadro; a recusa de uma ação que já fechou o menu vai pro log
   e aparece no quadro de POWER na próxima abertura. Com dados de teste, nada executa: a ação fica
   registrada no estado exportado. (Precisão feita no plano, 2026-10-27.)
+  **Emenda da 017 (junção, T043):** `Lock` chama `Lock.lock("menu")` quando o compositor tem `sessionLock`: a sessão tranca de
+  verdade, pela tela de bloqueio do YoRHa-Shell, com os triângulos do menu cobrindo antes (017 FR-001, FR-005, FR-007). Num
+  compositor sem `sessionLock` (o `NullBackend`), continua `loginctl lock-session`. Com outro bloqueador rodando, o produto não
+  tranca por cima (017 FR-055).
 - **FR-024**: O rodapé de POWER MUST mostrar: `↑↓ Select`, `Enter <ação>` (nada numa ação
   apagada), `Tab Next tab`, `Esc Close`; o texto à esquerda: `Up <tempo>`.
 

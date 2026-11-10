@@ -275,7 +275,9 @@ desligado. A tela é reconhecida pelo modelo, não pela porta.
 6. **Given** um arranjo salvo com um modo que a tela não lista mais, **When** ela entra, **Then** usa o substituto, cola de novo, e
    a aba mostra o que houve. **Evidência:** dump (fixture), `monitors all -j`.
 7. **Given** um conjunto em que o notebook está desligado e a outra tela sai, **When** só sobra o notebook, **Then** ele acende.
-   **Evidência:** `monitors all -j`, em até 3 s.
+   **Evidência:** `monitors all -j`, em até 3 s. *Emenda da 017 (T043, contradição 1 da 017, FR-044):* com a tampa
+   fechada, a embutida apagada pela tampa **não** acende quando a outra tela sai; sobra a decisão pro logind (suspender) e pro
+   `Lid.qml` (pedir a suspensão, 017 FR-043). Com a tampa aberta, ou numa máquina sem tampa, vale como está.
 8. **Given** a tela espelhando a outra, **When** a fonte sai, **Then** a que sobrou fica como tela normal, acesa. **Evidência:** idem.
 9. **Given** um conjunto nunca visto com uma tela conhecida, **When** ele aparece, **Then** a conhecida fica como estava, a nova
    entra colada à direita, e nada é gravado. **Evidência:** `monitors all -j`, arquivo de estado.
@@ -469,6 +471,8 @@ A aba é a que o dono aprovou no protótipo.
   MUST NOT dizer quem fez. Tolerâncias: 0,1 Hz na taxa, 1/240 na escala, nenhuma na posição.
 - **FR-031**: O produto MUST NOT reagir a uma mudança que outra coisa fez reaplicando o arranjo. Ele só aplica no Apply, no reload, no login e na
   mudança de conjunto. Isso impede um laço com um script da pessoa. O valor salvo não muda por causa disso.
+  *Emenda da 017 (T043, contradição 5 da 017):* abrir a tampa é mais um momento de restaurar o arranjo do conjunto. Não é
+  reagir a uma mudança de fora: é o produto devolvendo a embutida que ele mesmo apagou ao fechar (017 FR-042).
 
 **O arquivo editado vence**
 
@@ -515,6 +519,11 @@ A aba é a que o dono aprovou no protótipo.
   de novo, e a aba mostra o que está valendo e o que está salvo. O valor salvo fica, e volta quando o modo voltar.
 - **FR-049**: Todas as telas apagadas MUST NOT acontecer por nada que o produto aplique. A aba recusa, o lado do compositor recusa de novo, e toda restauração
   confere. Se sobraria nenhuma, acende a embutida, ou a primeira, no `preferred`. Se for só o arquivo da pessoa que apaga tudo, o produto não interfere.
+  *Emenda da 017 (T043, contradição 1 da 017, FR-044):* com a tampa fechada e a embutida apagada por ela, o `plan()` do lado do
+  compositor **não** acende a embutida, nem pela guarda acima ("nenhuma tela ligada"), nem por um valor salvo dela: a embutida
+  conta como indisponível, e quem decide é o logind (suspender) e o `Lid.qml` (pedir a suspensão, 017 FR-043). O que o produto
+  aplica continua sem apagar tudo: a tampa não é algo que o produto aplica. Com a tampa aberta, ou sem tampa, a FR-049 vale como
+  antes. O detalhe está em `contracts/lado-do-compositor.md`, seção "A tampa".
 - **FR-050**: Um espelho cuja fonte saiu MUST virar tela normal, acesa e colada, com o último modo próprio, ou o `preferred`. A regra de espelho não fica valendo.
 - **FR-051**: Uma tela que entra ou sai com a aba aberta MUST aparecer em até 1 s. Mudanças não aplicadas são descartadas, com uma mensagem, um diálogo aberto
   fecha, e o foco fica numa tela que existe.
@@ -615,6 +624,8 @@ Rodadas na VM, sem o shell quando possível, no 0.56.2 e no 0.57, como a `prova-
 - **SC-004**: Em todos os cenários da User Story 4, um reload sem edição mantém o menu, e uma edição faz valer o arquivo. O `hyprland.lua` fica com o mesmo `sha256sum`. **Evidência:** `results.txt`.
 - **SC-005**: Com o shell parado, cada conjunto restaura em até 3 s, em 100% de pelo menos 20 trocas. **Evidência:** tempos em `results.txt`.
 - **SC-006**: Em nenhuma rodada da `check-018` o produto deixa todas as telas apagadas, ou duas telas sobrepostas. **Evidência:** um verificador lendo `monitors all -j` durante a rodada.
+  *Emenda da 017 (T043):* a tampa fechada sem outra tela ligada fica fora desta conta (a embutida apagada pela tampa, FR-049 com
+  a emenda); a `check-017 --only tampa` prova esse caso.
 - **SC-007**: Depois de 30 s com um script que re-cola as telas, o produto não fez nenhum pedido além do Apply. **Evidência:** contagem na `check-018`.
 - **SC-008**: A `check-018` e as 003, 004, 007, 008, 013, 014, 015 e 019 passam em 1080 e em 1,25, nas duas versões do Hyprland, com o log do QML sem WARN nem ERROR, cada rodada medida. **Evidência:** `results.txt`, log, resumo do `lab/perf`.
 - **SC-009**: A lista de hardware desta spec fica com o dono, marcada item por item, e nenhum desses itens se diz pronto sem ele. **Evidência:** a lista na entrega, com a data da rodada (P1).

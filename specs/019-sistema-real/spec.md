@@ -54,9 +54,13 @@ contam como reais por ela (FR-012, SC-008); em SYSTEM › Display ficam Brightne
 | Keyboard › Shortcuts | 1C | Abre a lista dos atalhos do produto, só leitura | Os binds do `yorha-shell.lua`, com o `YORHA_MOD` em uso | Compositor sem suporte: a linha some. Hyprland que não diz o modificador: a lista usa SUPER e avisa |
 | Power › Battery | 1B | Mostra a carga real, só leitura | `Battery.qml` (UPower) | Sem bateria: apagada, "No battery on this machine." Sem UPower: apagada, "UPower is not installed." |
 | Power › Profile | 3 | Troca o perfil de energia; lista só os perfis que a máquina tem e segue a troca feita fora do shell | power-profiles-daemon, opcional em `system/deps` (o instalador pergunta antes); o ppd guarda o perfil, o shell não salva nada | Decidido pelo dono em 06.11 (opção A). Sem o serviço: apagada, "power-profiles-daemon is not installed." Desempenho limitado pelo ppd (colo, calor): a nota do card diz por quê. Escrita recusada: volta ao real e a nota diz |
-| Power › Screen off after | 3 | Desliga a tela depois do tempo parado | IdleMonitor (embutido) | A definir na conversa |
-| Power › Suspend after | 3 | Suspende depois do tempo parado | IdleMonitor e logind; liga com a tela de bloqueio (D-03, 017) | A definir na conversa |
-| Power › Lid closed | 3 | Age ao fechar a tampa | Inibidor do logind e bind `switch:` do Hyprland | Sem tampa: a definir na conversa |
+| Power › Screen off after | 3 | Desliga a tela depois do tempo parado. **Definida na 017** (FR-032 a FR-035): linha do produto, padrão 5 min, com DEFAULT no card | IdleMonitor (embutido), a tela pelo adaptador (`screenPower`) | Compositor sem `screenPower`: a linha some. hypridle ou swayidle rodando: apagada, "hypridle is handling idle time." (017 FR-054) |
+| Power › Suspend after | 3 | Suspende depois do tempo parado. **Definida na 017**: linha do produto, padrão 15 min com bateria interna e Never sem, decidido na primeira subida (017 FR-066); suspende já trancado com Lock before suspend | IdleMonitor e logind (017) | hypridle ou swayidle rodando: apagada, com o mesmo motivo |
+| Power › Lid closed | 3 | **Definida na 017** (FR-041 a FR-049): `sys.power.lid`, só leitura com NOW; o card diz os dois casos (com outra tela, sem), o modo de sono e o aviso do `deep` (Enter copia o comando, nunca roda). Com outra tela ligada, a tampa apaga só a embutida pelo lado do compositor (018) | A regra do logind (`HandleLidSwitch*`), o lado do compositor (`lidSwitch`) e `/sys/power/mem_sleep` | Sem tampa: apagada, "No lid on this machine." Bind de tampa da pessoa: "Your config handles the lid." |
+
+**Emenda da 017 (junção, T043):** entram 4 linhas novas em Power, do produto, com DEFAULT no card: Lock after (padrão 5 min),
+Lock before suspend (ON), Lock clock (Big) e Lock information (Recommended). O catálogo passa de 61 (depois da 018) pra 65. As
+três linhas da onda 3 acima (Screen off after, Suspend after, Lid closed) contam como reais pela 017 (FR-012, SC-008).
 
 ## Revisões de specs anteriores
 
@@ -380,11 +384,16 @@ O SYSTEM não supõe o Hyprland. Num compositor sem suporte, a linha não aparec
 - **FR-004**: Uma linha com `available` falso MUST ficar apagada, focável e sem efeito, com o motivo no card,
   no mesmo visual do `needs`. Esse estado é só pro que falta na máquina da pessoa (sem bateria, sem luz de
   tela, ferramenta ausente), nunca pra uma opção que o produto ainda não fez. O `settings dump` MUST trazer essas linhas em `dimmed` e o motivo. Os textos
-  ficam em inglês, em `Strings.qml`.
+  ficam em inglês, em `Strings.qml`. **Emenda da 017 (junção, contradição 3 de lá):** o motivo tem dois tipos, o que falta na
+  máquina e "outra ferramenta já faz" (`hypridle is handling idle time.`, `swayidle is handling idle time.`, 017 FR-054); mesmo
+  visual, outro texto. No catálogo, `"otherTool": "idle"`.
 - **FR-005**: O card de uma linha `sys.*` MUST mostrar só NOW. A linha DEFAULT não existe pra um valor que é
   do sistema.
 - **FR-006**: `settings reset` MUST NOT mudar volume, mudo, microfone, saída nem luz de tela. Ele limpa o que
-  o produto guarda (teclado e aparência). Desde a 018, também não mexe no arranjo de monitores (018 FR-037).
+  o produto guarda (teclado e aparência). Desde a 018, também não mexe no arranjo de monitores (018 FR-037). **Emenda da
+  017 (junção):** o reset volta ao padrão as seis linhas do produto da 017 (Screen off after, Lock after, Suspend after, Lock
+  before suspend, Lock clock, Lock information; Suspend after volta ao valor gravado na primeira subida, 017 FR-066). Não mexe
+  no sistema: Lid closed é leitura, e o modo de sono e o `logind.conf` nunca mudam.
 - **FR-007**: Na subida, os valores `settings.<cat>.<opt>` de linhas que viraram reais MUST ser ignorados e
   removidos, de forma idempotente (princípio III). Um valor falso antigo nunca é aplicado ao sistema.
 - **FR-008**: MUST existir `fixtures/settings-showroom.json`, cópia do catálogo de hoje. A check-003, a 008 e
@@ -479,7 +488,9 @@ O SYSTEM não supõe o Hyprland. Num compositor sem suporte, a linha não aparec
 - **FR-041**: Todo valor salvo pelo menu com uma chave no `shell.json` MUST ter a base no valor dessa chave no arquivo da
   pessoa (ausente também é um valor), comparada na subida do shell e quando o arquivo muda. Diferente: vale o arquivo, e
   o salvo daquela chave é esquecido. Vale pra `uiScale`, `barHeight`, `reduceMotion`, `vignette`, `wallpaperMotion`,
-  `barContrast`, `menuPresentation`, `sound.*`, `kbLayouts`, `updates.*` e `notifications.*`.
+  `barContrast`, `menuPresentation`, `sound.*`, `kbLayouts`, `updates.*` e `notifications.*`. **Emenda da 017 (junção, FR-065
+  de lá):** e também `power.screenOff`, `power.lockAfter`, `power.suspendAfter`, `power.lockBeforeSuspend`, `lock.clock` e
+  `lock.info`.
 - **FR-042**: Com `shell.json` ilegível ou JSON inválido, ou com erro de config no compositor, o produto MUST NOT
   comparar nem esquecer nada. Um valor inválido numa chave de um arquivo legível é uma edição: o salvo é esquecido, e a
   chave cai no padrão, como hoje.
@@ -494,6 +505,8 @@ O SYSTEM não supõe o Hyprland. Num compositor sem suporte, a linha não aparec
   **Nota da 018 (junção):** exceção da 018 FR-061: as garantias sem shell (a volta dos 15 s, a comparação com o arquivo e a restauração
   dos monitores, 018 FR-022, FR-036, FR-046) moram no compositor, então cada backend tem o seu lado de lá. No Hyprland é o
   `system/hypr/yorha-displays.lua`; a aba fala com ele pelo adaptador, com a capacidade `monitorSet`.
+  **Nota da 017 (junção, contradição 2 de lá):** apagar e acender a embutida pela tampa também roda no lado de lá (a seção da
+  tampa no `yorha-displays.lua`), sem o shell; o shell só lê o estado, pela capacidade `lidSwitch` (017 FR-070).
 - **FR-045**: Uma linha que o compositor atual não consegue fazer MUST sumir nesse compositor, e o `settings dump` a lista em
   `hidden`, conforme as `capabilities` do backend. Uma categoria sem nenhuma linha some também. O estado apagado da FR-004
   fica pro que falta na máquina.

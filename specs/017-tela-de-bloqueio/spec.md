@@ -434,8 +434,8 @@ screenshots saem iguais a cada vez.
 **A senha**
 
 - **FR-014**: A senha MUST ser conferida pelo PAM do sistema, com o serviço que o plano escolher (B5). As tentativas travadas MUST ser as
-  do sistema (`faillock`), com o tempo que falta. Se a B5 mostrar que o `faillock` não alcança o shell, o shell MUST contar com os números
-  do `faillock.conf` da pessoa (no Arch, 3 erros e 10 min), e a conta MUST sobreviver a um reinício do shell.
+  do sistema (`faillock`), com o tempo que falta, lido do `faillock` e do `faillock.conf` da pessoa (no Arch, 3 erros e 10 min). O produto
+  MUST NOT ter conta própria de tentativas: a B5 provou que o `faillock` alcança o shell (reescrita na junção, contradição 12 do plano).
 - **FR-015**: A senha MUST ficar só na memória, durante a conferência, e ser apagada depois. Ela MUST NOT ir pra log, dump, arquivo, linha
   de comando de processo nem variável de ambiente.
 - **FR-016**: A senha errada MUST mostrar a interferência do boot na tela do cartão (faixas escuras paradas, de 1 a 8 quadros, com o
@@ -448,10 +448,14 @@ screenshots saem iguais a cada vez.
 
 - **FR-018**: Se o shell cair com a sessão trancada, ela MUST continuar trancada. O compositor garante: o protocolo proíbe destravar quando
   o cliente morre. Entre a queda e a volta, aparece a tela vermelha do Hyprland, que não é do produto.
-- **FR-019**: O arquivo do produto (`yorha-shell.lua`) MUST ligar `misc:allow_session_lock_restore`, pra o shell poder trancar de novo. Se o
-  arquivo da pessoa disser o contrário, vale o dela (D2), e só o caminho do TTY resolve.
+- **FR-019**: O arquivo do produto (`yorha-shell.lua`) MUST ligar `misc:allow_session_lock_restore`, pra o shell poder trancar de novo (Q1,
+  aceita). Se o arquivo da pessoa disser o contrário, vale o dela (D2), e só o caminho do TTY resolve. O valor que vale é o efetivo, lido
+  pelo adaptador (`getoption`, `Compositor.lockRestore`) na subida e a cada reload, antes de qualquer bloqueio (reescrita na junção,
+  contradição 10 do plano).
 - **FR-020**: Ao subir, o shell MUST trancar de novo, com o corte, se a sessão estava trancada por ele ou se havia um pedido de trancar que
-  ele não completou. A marca fica na pasta de execução do produto, que some no logout. O campo volta vazio.
+  ele não completou, **só** se o valor efetivo da opção de restaurar for verdadeiro. Com ele falso (o arquivo da pessoa), o shell MUST NOT
+  tentar: morreria em laço (B2); a tela morta do Hyprland segura a sessão, e o caminho é o do TTY (FR-021). A marca fica na pasta de
+  execução do produto, que some no logout. O campo volta vazio.
 - **FR-021**: O produto MUST NOT ter comando que destrave a sessão sem a senha (D14). Com o shell no ar, `loginctl unlock-session`
   destrava (o shell ouve o `Unlock` do logind); com o shell morto, não faz nada (B2b), e o produto não promete o contrário. O
   README MUST dizer o caminho do TTY:
@@ -469,8 +473,10 @@ screenshots saem iguais a cada vez.
   - Suspend after: 5, 10, 15, 30 e 60 min, e Never; padrão 15 min, ou Never numa máquina sem bateria interna (a de um mouse não conta);
   - Lock before suspend: ligado.
 - **FR-031**: O tempo sem uso MUST ser contado pelo monitor de ociosidade embutido no Quickshell, sem programa novo e sem depender do
-  hypridle. Os pedidos de programas pra tela não apagar MUST valer pras quatro coisas (escurecer, bloquear, apagar, suspender). A B6
-  lista quais pedidos o produto vê.
+  hypridle. Os pedidos de programas pra tela não apagar MUST valer pras quatro coisas (escurecer, bloquear, apagar, suspender): os do
+  Wayland (`zwp_idle_inhibit`, que o monitor respeita) e os do logind (`systemd-inhibit --what=idle` em modo `block`, lidos da lista). Os
+  pedidos só por D-Bus (`org.freedesktop.ScreenSaver`) ficam de fora na 0.1.0, com nota na release (Q3; reescrita na junção,
+  contradição 11 do plano).
 - **FR-032**: Uma linha mudada MUST valer na hora, e o tempo MUST recomeçar do zero.
 - **FR-033**: 10 s antes de bloquear por tempo, com a tela acesa, a tela MUST escurecer pra 60% em 1,5 s, sem desfoque, com a transmissão
   "Locking in N s." e "Move the mouse or press a key to stay." e a linha de tempo de 3 px. Qualquer movimento ou tecla MUST cancelar (o
@@ -534,9 +540,11 @@ screenshots saem iguais a cada vez.
   deles.
 - **FR-054**: Com o hypridle ou o swayidle rodando, Screen off after, Lock after e Suspend after MUST ficar apagadas, com o motivo
   ("hypridle is handling idle time."), e o produto MUST NOT contar tempo. Elas voltam a valer quando ele para.
-- **FR-055**: Se outro bloqueador já tranca a sessão, o compositor recusa o segundo pedido (o protocolo prevê isso). O produto MUST aceitar
-  a recusa: não mostra nada, não tenta de novo enquanto o outro tranca, e escreve no log. Se o produto tranca primeiro, o outro é que é
-  recusado. Sempre fica uma tela de bloqueio só (B4).
+- **FR-055**: O Hyprland 0.57 **não** recusa um segundo bloqueador (B4; reescrita na junção, contradição 8 do plano). O produto MUST
+  conferir antes de trancar (um `hyprlock`, `swaylock`, `gtklock` ou `waylock` vivo, ou o `LockedHint` da sessão ligado por outro) e
+  MUST NOT trancar por cima de outro: fica em `heldByOther`, não mostra nada, não tenta de novo enquanto o outro tranca, e escreve no log.
+  Com a opção de restaurar ligada (FR-019), um segundo bloqueador aberto depois do produto toma a tela sem matar ninguém; com ela falsa, o
+  shell morreria. Se os dois pedirem no mesmo instante, fica o último, com uma tela de bloqueio só; esse limite vai pras notas da release.
 - **FR-056**: Lock before suspend MUST continuar valendo com outro bloqueador: se ele tranca primeiro, o produto solta o sono na hora.
 
 **Duas telas**

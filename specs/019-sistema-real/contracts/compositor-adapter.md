@@ -14,6 +14,13 @@ Soma-se a `specs/007-menu-de-pausa/contracts/compositor.md`. Tudo que depende do
 
 Etapas 2 e 3 acrescentam `monitorSet`, `cursorSize` e `lidSwitch`.
 
+**Emenda da 017 (junção, T043):** a 017 acrescenta `sessionLock` (o `Lock`; sem ela, POWER › Lock fica com `loginctl
+lock-session` e Lock clock/information somem), `screenPower` (o `Idle`; sem ela, Screen off after some) e `lidSwitch` (o `Lid`;
+verdadeira quando o lado de lá escreveu o `lid.json` desta sessão), todas falsas no `none`, e na fachada `lockRestore`,
+`lockRestoreKnown`, `signal lockRestoreRead()`, `focusedScreen` (no lugar do `focusedMonitorInfo`, que saiu na 018),
+`setScreenPower(on, screens)`, `screenPowerStates` e `lidState`. O detalhe está em
+`specs/017-tela-de-bloqueio/contracts/adaptador.md`.
+
 **`monitorSet` (018):** o backend tem um lado de lá no compositor que guarda e aplica o arranjo de monitores (no
 Hyprland, `system/hypr/yorha-displays.lua`); é do backend, não da resposta: `HyprlandBackend` sim, `NullBackend` não. Sem
 ela, a aba DISPLAYS e Arrange displays… somem (018 FR-061). Se o lado de lá responde, na versão certa, é
