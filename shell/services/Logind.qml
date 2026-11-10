@@ -56,7 +56,7 @@ Singleton {
     property int delayMaxMs: 5000
 
     // /sys/power/suspend_stats/success: readable by everyone; a number that went up means the machine
-    // slept (B3b). Read by `cat` when needed (a FileView may not have loaded yet when the shell starts).
+    // slept (B3b). Read when the shell starts (start()) and by `cat` after every wake.
     property int sleepCount: 0
     function readSleepCount(): void {
         countRead("read");
@@ -393,6 +393,24 @@ Singleton {
         }
         writeSleepCount();
     }
+    FileView {
+        id: startSys
+        path: "/sys/power/suspend_stats/success"
+        blockLoading: true
+        printErrors: false
+    }
+    FileView {
+        id: startLast
+        path: root.runDir + "/sleep.count"
+        blockLoading: true
+        printErrors: false
+    }
+    FileView {
+        id: startMarker
+        path: root.runDir + "/lock.state"
+        blockLoading: true
+        printErrors: false
+    }
     function writeSleepCount(): void {
         if (Fixtures.active)
             return;
@@ -413,8 +431,16 @@ Singleton {
         propsQuery.running = true;
         readLockedHint();
         // Right away, from the files alone: with Lock's marker there, Lock restores (and only it knows whether
-        // the compositor allows that); without one, no dead lock is held, so asking is safe.
-        countRead("start");
+        // the compositor allows that); without one, no dead lock is held, so asking is safe. Read synchronously
+        // while the shell is being built (blockLoading: text() waits for the file); `cat` if that gave nothing.
+        const cur = String(startSys.text()).trim();
+        if (/^[0-9]+$/.test(cur)) {
+            const last = String(startLast.text()).trim();
+            const locked = /(^|\n)locked=1(\n|$)/.test(String(startMarker.text()));
+            countsRead("start", `${cur}\n${/^[0-9]+$/.test(last) ? last : -1}\n${locked ? 1 : 0}`);
+        } else {
+            countRead("start");
+        }
         syncHold();
     }
     function stop(): void {
