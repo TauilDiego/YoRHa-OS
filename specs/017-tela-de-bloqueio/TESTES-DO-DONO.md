@@ -41,6 +41,10 @@ after 5 min, Lock after 5 min, Suspend after 15 min com bateria, Lock before sus
   tampa. O primeiro quadro tem que ser a tela de bloqueio, nunca o desktop, nem por um instante. A VM não mostra a imagem
   depois de acordar (research B11), então só o notebook prova. Repetir umas 3 vezes, e uma vez com `systemctl suspend` num
   terminal.
+- [ ] **As teclas depois de acordar (FR-078).** Com a tela trancada (SUPER+L), fechar a tampa, esperar uns 10 s, abrir e
+  digitar a senha, sem mexer o mouse antes: os quadrados aparecem e a senha destrava. Repetir 3 vezes, e uma vez com o Lock
+  before suspend trancando sozinho (fechar a tampa com a sessão aberta). No `shell.log`, cada volta tem uma linha "the keys
+  taken back". *(Antes da FR-078, a NVIDIA trocava de VT a cada suspensão e as teclas paravam de chegar.)*
 - [ ] **O vídeo no navegador.** Um vídeo tocando em tela cheia no navegador por mais de 5 min: a tela não pode escurecer,
   trancar nem apagar. Se escurecer, o navegador só pede por D-Bus (`org.freedesktop.ScreenSaver`), que a 0.1.0 não atende
   (Q3, nota da release abaixo); vale anotar qual navegador. Repetir com o `mpv`.

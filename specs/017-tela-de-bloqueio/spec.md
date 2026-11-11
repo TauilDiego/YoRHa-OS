@@ -110,6 +110,7 @@ bateria nem luz de tela, e o lab ainda não suspende uma VM (nenhum comando no R
 | Tempo sem uso, aviso, apagar a tela (FR-030 a FR-036) | **De verdade**, com os tempos encurtados por uma opção de teste | — | A sensação, e os seus programas pedindo pra tela não apagar |
 | Pedidos de programas pra tela não apagar (FR-031) | **De verdade**, com um cliente de teste e `systemd-inhibit` | — | Vídeo no navegador, mpv |
 | Antes de suspender e ao acordar (FR-037 a FR-040) | **Se a B11 provar** que a VM suspende e acorda | O sinal de "vai dormir" fingido, se não | Suspender e acordar de verdade |
+| As teclas depois de acordar (FR-078) | **De verdade**: a troca de VT da NVIDIA (`chvt 63` e a volta) com a sessão trancada, sem suspender e com suspensões de verdade na VGA padrão (`lab/check-017 --only vt,vt-sono`) | — | Fechar a tampa trancada, abrir e digitar a senha, 3 vezes |
 | A tampa (FR-041 a FR-048) | **Se a B8 provar** uma tampa falsa por `uinput`, a lógica toda | O estado da tampa, se não | Fechar e abrir, com o Dell e sem, desplugar com a tampa fechada, ligar com a tampa fechada |
 | Sono profundo e o aviso (FR-049 a FR-052) | O texto e o comando, pelo modo que a VM mostrar | Os modos (`[s2idle] deep`, só `s2idle`, só `deep`) e a medida do sono | Se a máquina dorme de verdade, a mochila fria, a NVIDIA acordando no `deep` |
 | Bateria e o padrão Never (FR-030) | O caso sem bateria é real | O caso com bateria | O seu notebook |
@@ -391,6 +392,9 @@ screenshots saem iguais a cada vez.
   dormiu enquanto ele estava fora (B3). Até lá, o desktop pode aparecer.
 - **Limite: um pedido pra tela não apagar que o produto não vê** (B6): a tela pode apagar com o vídeo tocando. As notas da release dizem
   quais pedidos valem.
+- **A NVIDIA troca de VT a cada suspensão** (11.11, notebook do dono): o `nvidia-suspend.service` vai pro VT 63 antes de
+  dormir e volta depois. O Hyprland tira o teclado da sessão e devolve, e o Qt deixa a janela da tela de bloqueio inativa: sem
+  a FR-078, a tela aparecia e nenhuma tecla chegava nela.
 - **Limite: o bloqueio que não confirma em 5 s antes de dormir:** a máquina dorme assim mesmo, e ao acordar o desktop pode aparecer até a
   tela de bloqueio cobrir. O log diz.
 
@@ -499,6 +503,15 @@ screenshots saem iguais a cada vez.
 - **FR-038**: O primeiro quadro depois de acordar MUST ser a tela de bloqueio, pra todo caminho de suspender e de hibernar.
 - **FR-039**: Com a sessão já trancada, o shell MUST soltar o sono na hora.
 - **FR-040**: Se a máquina dormiu com o shell fora do ar e Lock before suspend ligado, o shell MUST trancar ao subir (B3).
+
+**As teclas depois de acordar** (emenda de 11.11, `fix-teclas-acordar`: no notebook do dono, com a NVIDIA, a tela de bloqueio
+aparecia depois de acordar e nenhuma tecla chegava nela; só o `loginctl unlock-session` abria a sessão)
+
+- **FR-078**: Quando a sessão perde o teclado e o recebe de volta com a tela trancada (a troca de VT que o `nvidia-sleep.sh` faz a
+  cada suspensão, ou um Ctrl+Alt+F3 e a volta), as teclas MUST voltar a chegar no cartão, sem clique e sem mexer o ponteiro. O
+  Hyprland entrega o teclado novo e as teclas pra superfície do bloqueio, mas o Qt deixa a janela inativa e sem item em foco;
+  por isso o item das teclas retoma o foco assim que o perde, enquanto a sessão está trancada (como faz a tela de bloqueio do
+  Serpantinum), e o log diz "the keys taken back". Nada disso destrava (Q2).
 
 **A tampa**
 
