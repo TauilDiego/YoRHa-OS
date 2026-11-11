@@ -15,6 +15,8 @@ import Quickshell.Io
 //   logind's own deadline (InhibitDelayMaxUSec, 5 s on Arch) if the lock never confirms: the machine
 //   sleeps anyway, and the log says so. The child is `cat` on a pipe from the shell, so it ends with the
 //   shell even on a kill -9 (no orphan holding every later sleep).
+// - Tells Lock about the sleep and the wake (Lock.sleepStarting(), Lock.woke()): its wake guard and the
+//   watch over the lock surfaces' frames (FR-075 to FR-077).
 // - The machine slept with the shell down (FR-040, B3b): /sys/power/suspend_stats/success is kept in
 //   $XDG_RUNTIME_DIR/yorha-shell/sleep.count; at start, a bigger number, no lock marker of Lock's own
 //   (Lock restores those itself, and only when the compositor allows it) and Lock before suspend → lock.
@@ -121,15 +123,18 @@ Singleton {
             console.info(`logind: PrepareForSleep(true) at ${sleepAt}`);
             if (!lockBeforeSuspend || !canLock) {
                 console.info(`logind: PrepareForSleep(true); Lock before suspend ${lockBeforeSuspend ? "on, but the compositor can't lock" : "off"}: not locking`);
+                Lock.sleepStarting();      // a session locked already still gets its wake guard
                 return;
             }
             if (sessionSafe) {
                 console.info(`logind: PrepareForSleep(true); already ${Lock.state === "heldByOther" ? "held by another locker" : "locked"}: nothing to wait for`);
+                Lock.sleepStarting();
                 syncHold();
                 return;
             }
             console.info("logind: PrepareForSleep(true); locking before the sleep");
             Lock.lock("sleep");
+            Lock.sleepStarting();
             giveUpTimer.interval = Math.max(1000, delayMaxMs - 500);
             giveUpTimer.restart();
             syncHold();
@@ -140,6 +145,8 @@ Singleton {
             gaveUp = false;
             countRead("wake");
             syncHold();
+            // The lock's wake watch (its surfaces' frames, the guard, the key hint).
+            Lock.woke();
         }
     }
     Timer {

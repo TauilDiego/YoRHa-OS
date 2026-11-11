@@ -39,7 +39,9 @@ Scope {
             // After a crash (source restore) the compositor shows the desktop between the new lock's request and
             // its surfaces' first frame (seen on 0.57: one frame, with the new shell's bar and wallpaper). The
             // view is then made asynchronously, so the first frame is the paper's color alone and comes at once.
+            readonly property string screenName: String(info?.name ?? "")
             Loader {
+                id: surfaceView
                 anchors.fill: parent
                 focus: true
                 asynchronous: Lock.source === "restore"
@@ -47,11 +49,48 @@ Scope {
                 sourceComponent: Component {
                     LockView {
                         focus: true
-                        screenName: String(surface.info?.name ?? "")
+                        screenName: surface.screenName
                         takesKeys: true
                     }
                 }
             }
+
+            // After a wake (FR-075): the frames this surface's window really presents are counted, a frame is asked
+            // for, and the view is made again when Lock says so (the surface and the lock stay).
+            readonly property var win: surfaceView.Window.window
+            Connections {
+                target: surface.win
+                enabled: Lock.wakeWatching
+                ignoreUnknownSignals: true
+                function onFrameSwapped(): void {
+                    Lock.surfaceFrame(surface.screenName);
+                }
+            }
+            Connections {
+                target: Lock
+                function onWakeFrameWanted(): void {
+                    surface.win?.update();
+                }
+                function onViewsRebuildWanted(): void {
+                    surfaceView.active = false;
+                    surface.win?.releaseResources();
+                    surfaceView.active = true;
+                }
+            }
+            // Known to Lock by screen name (the screen comes after the surface is made).
+            property string registered: ""
+            function register(): void {
+                if (registered === screenName)
+                    return;
+                if (registered !== "")
+                    Lock.surfaceDown(registered);
+                registered = screenName;
+                if (registered !== "")
+                    Lock.surfaceUp(registered);
+            }
+            onScreenNameChanged: register()
+            Component.onCompleted: register()
+            Component.onDestruction: if (registered !== "") Lock.surfaceDown(registered)
         }
     }
 
@@ -307,7 +346,8 @@ Scope {
                 width: parent.width - 2 * view.u(65.28)
                 height: view.u(40)
                 delay: 0
-                visible: view.hasCard
+                // No key since a wake (FR-077): the way out from a TTY, on every screen.
+                visible: view.hasCard || Lock.noKeysHint
                 LockLabel {
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
@@ -316,10 +356,12 @@ Scope {
                     spacing: 1.536
                     weight: Font.Normal
                     color: Tokens.color.mediumGray
-                    text: Lock.card === "checking" ? Strings.lock.hintChecking
+                    text: Lock.noKeysHint ? Strings.lock.noKeys.arg(Product.cmd)
+                        : Lock.card === "checking" ? Strings.lock.hintChecking
                         : Lock.card === "lockedOut" ? Strings.lock.hintLockedOut : Strings.lock.hint
                 }
                 Row {
+                    visible: view.hasCard
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: view.u(30)
@@ -360,6 +402,7 @@ Scope {
             Component.onCompleted: if (view.takesKeys) forceActiveFocus()
             Keys.onPressed: event => {
                 event.accepted = true;
+                Lock.keyArrived();
                 if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
                     Lock.submit();
                 else if (event.key === Qt.Key_Escape)

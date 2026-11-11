@@ -250,6 +250,8 @@ Singleton {
         readonly property string hint: "Enter your password to unlock."
         readonly property string hintChecking: "Checking your password…"
         readonly property string hintLockedOut: "Attempts are locked for now."
+        // no key reached the lock screen for 60 s after a wake (FR-077); %1 = the command
+        readonly property string noKeys: "No keyboard input? Ctrl+Alt+F3 → %1 shell restart"
         readonly property string checking: "Checking…"                  // beside the ring while PAM checks
         // the cards' titles
         readonly property string status: "Status"

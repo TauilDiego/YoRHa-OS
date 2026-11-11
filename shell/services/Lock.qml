@@ -118,6 +118,18 @@ Singleton {
         if (overlay === "cover")
             overlayDone.restart();
         lockConfirmed();
+        if (wakePending) {
+            // The machine woke before this lock was confirmed: watch its surfaces now.
+            wakePending = false;
+            wakeBegin("woke before the lock was confirmed");
+        } else if (liveSource === "restore" && restoredAfterGuard) {
+            // The wake guard restarted the last shell: the key hint still counts from here.
+            restoredAfterGuard = false;
+            wakeAt = Date.now();
+            wakeKeys = 0;
+            hintTimer.restart();
+            console.info("lock: locked again after the wake guard's restart; counting keys for the hint");
+        }
     }
     Timer {
         // The lock surfaces are up: the entry overlay can go (one more frame or two, B13).
@@ -324,6 +336,7 @@ Singleton {
             return;
         startDecided = true;
         startGuard.stop();
+        readGuardLog();
         markerFile.reload();
         const text = markerFile.loaded ? markerFile.text() : "";
         let marker = /(^|\n)locked=1/.test(text);
@@ -671,6 +684,8 @@ Singleton {
         onTriggered: root.exitDone()
     }
     function finishUnlock(): void {
+        wakeStop();
+        guardSay("ok");
         overlay = "";
         markerRemove.running = true;
         Logind.setLockedHint(false);
@@ -727,6 +742,308 @@ Singleton {
         }
     }
 
+    // --- after a wake (spec 017, FR-075 to FR-077, fix-bloqueio-acordar) --------------------------------
+    // On the owner's notebook (11.11: NVIDIA, s2idle) the lock surfaces drew nothing after a wake; only a new
+    // shell, with fresh surfaces and the marker's restore, drew again. So, with the session locked:
+    //   - At PrepareForSleep(true) a guard starts: a child `sh`, outside the GUI thread (a GUI thread stuck on
+    //     the GPU's fences can't watch itself, as the lab's VM shows after its wake, research B11). After the
+    //     wake it waits for this shell's word, and restarts the shell when none comes (TERM, then KILL, as
+    //     `yorha shell restart` does). The supervisor starts a new one and the marker locks it again (FR-020).
+    //   - At PrepareForSleep(false) every surface is asked for a frame, and the frames each one presents are
+    //     counted (frameSwapped of the surface's window). All drew within 2 s: the guard is told "ok".
+    //     Otherwise the views are made again inside the same surfaces (Quickshell 0.3.2 can't replace a lock
+    //     surface while locked: setSurfaceComponent refuses, and WlSessionLock only adds surfaces for new
+    //     screens), and if 2 s later some surface is still silent, the guard restarts the shell.
+    //   - Both restarts only where the compositor allows the restore (misc:allow_session_lock_restore): with it
+    //     off a new shell would die in a loop (B2); one log line, and the way out is the TTY (FR-021).
+    //   - Nothing here ever unlocks (Q2): a restart leaves the session locked by the compositor.
+    //   - The log gets each surface's frames and time to its first frame, and the keys that reached the card
+    //     (a count, never what they were). 60 s after the wake with no key, the key bar says how to restart
+    //     the shell from a TTY (noKeysHint); it unlocks nothing.
+    // A screen that is off (Idle's screen off, dpms) isn't expected to draw.
+    property var lockSurfaces: []          // the screen names of the lock surfaces alive
+    property var wakeFrames: ({})          // name → { frames, firstMs } since the wake
+    property double wakeAt: 0              // ms; 0 = no wake being counted
+    property string wakeStage: ""          // "" | "watch" | "rebuilt" | "restart" | "done"
+    readonly property bool wakeWatching: wakeStage === "watch" || wakeStage === "rebuilt"
+    property bool wakeTold: false          // the guard heard "ok" for this wake
+    property bool wakePending: false       // woke while the lock was on its way
+    property int wakeKeys: 0
+    property bool noKeysHint: false
+    property bool restoredAfterGuard: false
+    signal wakeFrameWanted()               // every surface: render a frame now
+    signal viewsRebuildWanted()            // every surface: make its view again
+
+    function surfaceUp(name: string): void {
+        lockSurfaces = lockSurfaces.concat([name]);
+    }
+    function surfaceDown(name: string): void {
+        const i = lockSurfaces.indexOf(name);
+        if (i >= 0)
+            lockSurfaces = lockSurfaces.slice(0, i).concat(lockSurfaces.slice(i + 1));
+    }
+    // The surfaces that must draw: their screen is on.
+    function expectedSurfaces(): var {
+        const power = Compositor.screenPowerStates;
+        return lockSurfaces.filter(n => power[n] !== false && !Idle.screenOffByUs.includes(n));
+    }
+    function surfaceFrame(name: string): void {
+        if (!wakeWatching)
+            return;
+        if (testStall === "all" || (testStall === "view" && wakeStage === "watch"))
+            return;
+        const f = wakeFrames[name] ?? { frames: 0, firstMs: -1 };
+        f.frames += 1;
+        if (f.firstMs < 0)
+            f.firstMs = Date.now() - wakeAt;
+        wakeFrames[name] = f;
+        if (!wakeTold) {
+            const want = expectedSurfaces();
+            if (want.length > 0 && want.every(n => (wakeFrames[n]?.frames ?? 0) > 0)) {
+                wakeTold = true;
+                guardSay("ok");
+                console.info(`lock: every lock surface drew after the wake (${Date.now() - wakeAt} ms${wakeStage === "rebuilt" ? ", after making the views again" : ""})`);
+            }
+        }
+    }
+    function framesText(): string {
+        const parts = lockSurfaces.map(n => {
+            const f = wakeFrames[n];
+            const off = !expectedSurfaces().includes(n) ? " (screen off)" : "";
+            return f ? `${n} ${f.frames} frame(s), first at ${f.firstMs} ms${off}` : `${n} no frame${off}`;
+        });
+        return parts.length > 0 ? parts.join("; ") : "no lock surface";
+    }
+
+    // Logind, at PrepareForSleep(true), after asking the lock (or with it held already).
+    function sleepStarting(): void {
+        if (preview || !real)
+            return;
+        wakeStop();
+        wakePending = false;
+        if (!covering && !checkingOther && pendingSource === "")
+            return;
+        if (!restoreAllowed) {
+            console.info("lock: no wake guard: misc:allow_session_lock_restore is off, so a new shell couldn't lock again (B2); the way out is the TTY (FR-021)");
+            return;
+        }
+        guardToken = String(Date.now());
+        guardSay("sleep");
+        if (!guard.running)
+            guardRun();
+    }
+    // Logind, at PrepareForSleep(false).
+    function woke(): void {
+        if (preview || !real)
+            return;
+        if (liveState === "locked" && surfaceSecure) {
+            wakeBegin("wake");
+            return;
+        }
+        if (covering || checkingOther) {
+            wakePending = true;
+            guardSay("awake");
+            console.info(`lock: awake while the lock is ${liveState}; its surfaces are watched once it's confirmed`);
+            return;
+        }
+        guardSay("ok");
+    }
+    function wakeBegin(why: string): void {
+        wakeAt = Date.now();
+        wakeFrames = {};
+        wakeKeys = 0;
+        noKeysHint = false;
+        wakeTold = false;
+        wakeStage = "watch";
+        guardSay("awake");
+        console.info(`lock: awake and locked (${why}); asking ${lockSurfaces.length} lock surface(s) for a frame (screens on: ${expectedSurfaces().join(", ") || "-"})`);
+        wakeFrameWanted();
+        wakeTimer.restart();
+        hintTimer.restart();
+    }
+    function wakeStop(): void {
+        wakeTimer.stop();
+        hintTimer.stop();
+        wakeStage = "";
+        wakeAt = 0;
+        noKeysHint = false;
+        testStall = "";
+    }
+    Timer {
+        id: wakeTimer
+        interval: 2000
+        onTriggered: root.wakeCheck()
+    }
+    function wakeCheck(): void {
+        if (liveState !== "locked") {
+            wakeStop();
+            guardSay("ok");
+            return;
+        }
+        const want = expectedSurfaces();
+        const missing = want.filter(n => (wakeFrames[n]?.frames ?? 0) === 0);
+        console.info(`lock: ${wakeStage === "rebuilt" ? "after making the views again" : "2 s after the wake"}: ${framesText()}; ${wakeKeys} key(s) reached the card`);
+        if (missing.length === 0) {
+            wakeStage = "done";
+            if (!wakeTold) {
+                wakeTold = true;
+                guardSay("ok");
+                if (want.length === 0)
+                    console.info("lock: no screen on to watch after the wake; the guard is let go");
+            }
+            return;
+        }
+        if (wakeStage === "watch") {
+            console.info(`lock: no frame from ${missing.join(", ")} in 2 s after the wake: making the lock views again (the lock stays)`);
+            wakeStage = "rebuilt";
+            viewsRebuildWanted();
+            wakeFrameWanted();
+            wakeTimer.restart();
+            return;
+        }
+        wakeStage = "restart";
+        if (!restoreAllowed) {
+            console.info(`lock: still no frame from ${missing.join(", ")}, and misc:allow_session_lock_restore is off: not restarting (a new shell couldn't lock again, B2); the way out is the TTY (FR-021)`);
+            return;
+        }
+        console.info(`lock: still no frame from ${missing.join(", ")} after making the views again: restarting the shell; the marker locks the new one again (FR-020)`);
+        if (guardToken === "")
+            guardToken = String(Date.now());
+        guardSay("restart");
+        if (!guard.running)
+            guardRun();
+    }
+    // Keys reaching any surface (LockScreen), counted only.
+    function keyArrived(): void {
+        if (wakeAt <= 0 || preview)
+            return;
+        wakeKeys += 1;
+        if (wakeKeys === 1)
+            console.info(`lock: the first key since the wake reached the card ${Date.now() - wakeAt} ms after it (keys are counted, never kept)`);
+        if (noKeysHint) {
+            noKeysHint = false;
+            console.info("lock: a key arrived; the key hint is gone");
+        }
+        hintTimer.stop();
+    }
+    Timer {
+        id: hintTimer
+        interval: Math.round(60000 / Idle.scale)
+        onTriggered: {
+            if (root.liveState !== "locked" || root.wakeKeys > 0)
+                return;
+            root.noKeysHint = true;
+            console.info(`lock: no key reached the card in ${Math.round(interval / 1000)} s since the wake: the key bar shows the way out from a TTY`);
+        }
+    }
+
+    // The guard (a child of this shell; it ends with it, and checks that the shell it watches is alive). The
+    // shell talks to it through $XDG_RUNTIME_DIR/<name>/wake-guard: "<word> <token>", the token one per sleep:
+    //   sleep    a new sleep: wait for the wake again
+    //   awake    this shell saw the wake: it has GUARD_AFTER s to say ok or restart
+    //   ok       every surface drew (or the session isn't locked): the guard ends
+    //   restart  restart now
+    // The wake is the kernel's suspend count going up, or "awake"; with no word GUARD_BASE s after the
+    // count went up, or none GUARD_AFTER s after "awake", it restarts the shell. Its lines go to wake-guard.log,
+    // which the next shell prints into its log.
+    readonly property string guardPath: markerDir + "/wake-guard"
+    readonly property int guardBase: 15
+    readonly property int guardAfter: 6
+    property string guardToken: ""
+    FileView {
+        id: guardFile
+        path: root.guardPath
+        printErrors: false
+    }
+    function guardSay(word: string): void {
+        if (guardToken === "" || preview || !real)
+            return;
+        if (word === "ok" && !guard.running)
+            return;
+        guardFile.setText(`${word} ${guardToken}\n`);
+    }
+    function guardRun(): void {
+        guard.command = ["sh", "-c", guardScript, "sh", guardPath, String(Quickshell.processId), guardToken, String(guardBase), String(guardAfter)];
+        guard.running = true;
+    }
+    readonly property string guardScript: 'f=$1; qs=$2; tok=$3; base=$4; after=$5\n'
+        + 'say() { printf "%s %s\\n" "$(date +%s%3N)" "$*" >> "$f.log"; }\n'
+        + 'count() { cat /sys/power/suspend_stats/success 2>/dev/null || echo 0; }\n'
+        + 'n0=$(count); woke=0; left=0; seen=""\n'
+        + 'say "wake guard up for shell $qs (suspend count $n0)"\n'
+        + 'while kill -0 "$qs" 2>/dev/null; do\n'
+        + '  s=$(head -c 80 "$f" 2>/dev/null); w=${s%% *}; t=${s#* }; t=${t%%[!0-9]*}\n'
+        + '  if [ "$w" = sleep ] && [ "$t" != "$tok" ]; then tok=$t; woke=0; n0=$(count); say "another sleep (suspend count $n0)"; fi\n'
+        + '  if [ "$t" = "$tok" ]; then\n'
+        + '    case $w in\n'
+        + '      ok) say "the shell drew after the wake (or isn\'t locked): guard done"; exit 0 ;;\n'
+        + '      restart) say "the shell asked for its restart"; break ;;\n'
+        + '    esac\n'
+        + '  else w=""; fi\n'
+        + '  if [ "$w" = awake ] && [ "$seen" != "$s" ]; then woke=1; left=$((after * 2)); say "the shell saw the wake: $after s for its frames"; fi\n'
+        + '  seen=$s\n'
+        + '  if [ $woke = 0 ] && [ "$(count)" != "$n0" ]; then woke=1; left=$((base * 2)); say "the kernel woke (suspend count $n0 -> $(count)); $base s for the shell\'s word"; fi\n'
+        + '  if [ $woke = 1 ]; then left=$((left - 1)); [ $left -le 0 ] && { say "no word from the shell after the wake: restarting it"; break; }; fi\n'
+        + '  sleep 0.5\n'
+        + 'done\n'
+        + 'kill -0 "$qs" 2>/dev/null || { say "shell $qs is gone"; exit 0; }\n'
+        + 'kill -TERM "$qs" 2>/dev/null; kill -CONT "$qs" 2>/dev/null\n'
+        + 'i=0; while kill -0 "$qs" 2>/dev/null && [ $i -lt 30 ]; do sleep 0.1; i=$((i + 1)); done\n'
+        + 'kill -0 "$qs" 2>/dev/null && { say "shell $qs did not end on TERM: KILL"; kill -KILL "$qs" 2>/dev/null; }\n'
+        + 'say "shell $qs ended; its supervisor starts a new one, and the marker locks it again"\n'
+    Process {
+        id: guard
+        onRunningChanged: console.info(`lock: wake guard ${running ? "up" : "down"}`)
+    }
+    // At start: the last guard's lines, into this shell's log (the restart it caused is explained here).
+    FileView {
+        id: guardLog
+        path: root.guardPath + ".log"
+        blockLoading: true
+        printErrors: false
+    }
+    function readGuardLog(): void {
+        guardLog.reload();
+        const text = guardLog.loaded ? String(guardLog.text()).trim() : "";
+        if (text === "")
+            return;
+        for (const line of text.split("\n").slice(-20))
+            console.info(`lock: wake guard (last shell): ${line}`);
+        restoredAfterGuard = /restarting it|asked for its restart/.test(text) && /ended; its supervisor/.test(text);
+        guardLogRemove.running = true;
+    }
+    Process {
+        id: guardLogRemove
+        command: ["rm", "-f", root.guardPath + ".log", root.guardPath]
+    }
+
+    // Tests (YORHA_LOCK_TEST=1 in the environment only, never in the catalog, like YORHA_IDLE_SCALE): the
+    // wake path with the session really locked, without a suspend (the lab's VM draws nothing after one, B11).
+    //   ok        the wake as it is
+    //   stall     the surfaces' frames are ignored until the views are made again
+    //   stallAll  ignored always: the restart
+    //   freeze    the shell says it saw the wake and stops itself (kill -STOP): the guard's own restart
+    readonly property bool testHooks: Quickshell.env("YORHA_LOCK_TEST") === "1"
+    property string testStall: ""
+    function testWake(mode: string): string {
+        if (!testHooks)
+            return "error: only with YORHA_LOCK_TEST=1";
+        if (!["ok", "stall", "stallAll", "freeze"].includes(mode))
+            return "error: testWake takes ok, stall, stallAll or freeze";
+        if (preview || !real || liveState !== "locked" || !surfaceSecure)
+            return "error: only with the session locked for real";
+        console.info(`lock: test wake (${mode})`);
+        sleepStarting();
+        if (mode === "freeze") {
+            guardSay("awake");
+            Quickshell.execDetached(["sh", "-c", "sleep 1; kill -STOP \"$1\"", "sh", String(Quickshell.processId)]);
+            return "ok";
+        }
+        wakeBegin(`test ${mode}`);
+        testStall = mode === "stall" ? "view" : mode === "stallAll" ? "all" : "";
+        return "ok";
+    }
+
     // --- tests (contracts/ipc.md) ---------------------------------------------------------------------
     // Under a fixture only: the screen in `state` (a lock state or a card state).
     function setFixtureState(name: string): string {
@@ -771,6 +1088,15 @@ Singleton {
             trianglesOk: trianglesOk,
             lockedHint: Logind.lockedHint,
             holdingSleep: Logind.holdingSleep,
+            wake: {
+                stage: wakeStage,
+                surfaces: lockSurfaces,
+                frames: wakeFrames,
+                keys: wakeKeys,
+                noKeysHint: noKeysHint,
+                guard: guard.running,
+                testHooks: testHooks
+            },
             capabilities: { sessionLock: Compositor.supports("sessionLock"), screenPower: Compositor.supports("screenPower"), lidSwitch: Compositor.supports("lidSwitch") },
             idle: Idle.dump(),
             lid: Lid.dump(),

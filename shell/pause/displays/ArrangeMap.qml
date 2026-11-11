@@ -161,7 +161,8 @@ Item {
 
         // The paper's dots, every 40 game px.
         Repeater {
-            model: Math.ceil(pane.width / root.u(40)) * Math.ceil(pane.height / root.u(40))
+            // Never negative: before the page is laid out its width can be (a "Model size of -12" warning at start).
+            model: Math.max(0, Math.ceil(pane.width / root.u(40))) * Math.max(0, Math.ceil(pane.height / root.u(40)))
             Rectangle {
                 required property int index
                 readonly property int cols: Math.ceil(pane.width / root.u(40))

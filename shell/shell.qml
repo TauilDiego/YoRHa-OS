@@ -906,6 +906,9 @@ ShellRoot {
         function dump(): string { return JSON.stringify(Lock.dump()); }
         // Under a fixture only (US10): the screen in that state.
         function fixture(state: string): string { return Lock.setFixtureState(state); }
+        // Only with YORHA_LOCK_TEST=1 and the session locked for real: the wake path without a suspend
+        // (ok | stall | stallAll | freeze, Lock.testWake).
+        function testWake(mode: string): string { return Lock.testWake(mode); }
     }
     IpcHandler {
         target: "idle"
