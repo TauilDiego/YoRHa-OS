@@ -514,7 +514,9 @@ bloqueio ficou preta depois de acordar, e só `yorha shell restart` fez ela dese
   placa de vídeo não consegue se vigiar). Os dois reinícios só valem com a opção de restaurar ligada (FR-019); com ela
   desligada, uma linha no log, e o caminho é o do TTY (FR-021). Nada disso destrava (Q2). O Quickshell 0.3.2 não troca a
   superfície de bloqueio de uma tela enquanto tranca; por isso o segundo passo é o reinício, e não superfícies novas no
-  mesmo processo.
+  mesmo processo. Ao acordar, toda tela apagada (pelo Screen off after ou não) MUST acender na hora, e o tempo sem uso recomeça do
+  zero; uma tela que segue apagada conta como "sem quadro", e o shell pede de novo pra acender antes de julgar (11.11 14:22:
+  a tela apagada antes do Suspend after ficou preta depois de acordar). Uma tela que não acende não é motivo de reinício.
 - **FR-076**: Ao acordar, o shell MUST escrever no log, por superfície, quantos quadros ela desenhou e em quanto tempo veio o
   primeiro, e quantas teclas chegaram na tela de bloqueio (só a contagem, nunca o conteúdo). O vigia de fora escreve as linhas
   dele num arquivo que o shell seguinte põe no log.

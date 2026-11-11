@@ -109,6 +109,9 @@ vigia instalada.
     N key(s) reached the card`: o primeiro quadro de cada tela;
   - se aparecer `making the lock views again` ou `wake guard (last shell): … restarting it`, o vigia agiu: anotar e me
     mandar o log (a tela ficou preta e voltou sozinha em uns 4 a 8 s, com a tela de bloqueio pedindo a senha de novo).
+- [ ] **A tela apagada antes de suspender.** Trancar e deixar parado até a tela apagar (Screen off after) e o notebook
+  suspender sozinho (Suspend after). Acordar: a tela acende sozinha na tela de bloqueio, e o `shell.log` tem
+  `idle: on ["eDP-1"] (wake)`. Depois de acordar, deixar apagar de novo e mexer no touchpad: a tela acende.
 - [ ] **A dica sem teclado.** Depois de uma volta, não tocar em nada por 1 min: o rodapé diz "No keyboard input?
   Ctrl+Alt+F3 → yorha shell restart". A primeira tecla tira a dica.
 
