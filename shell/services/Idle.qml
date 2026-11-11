@@ -246,6 +246,34 @@ Singleton {
         screenOffByUs = [];
         saveOff();
     }
+    // After a wake (FR-075, 11.11 on the owner's notebook: the screen this shell turned off before the idle suspend
+    // stayed off after the wake, with the session locked): every screen off, ours or not, comes back on at once, and
+    // the monitors start over (the idle time counts from the wake). Returns the screens it asked on.
+    property double litAtWake: 0
+    function lightAll(why: string): var {
+        const st = Compositor.screenPowerStates;
+        const off = Object.keys(st).filter(n => st[n] === false);
+        const names = screenOffByUs.concat(off.filter(n => !screenOffByUs.includes(n)));
+        pendingOff = false;
+        offAfterLockTimer.stop();
+        if (names.length === 0)
+            return [];
+        const r = Compositor.setScreenPower(true, names);
+        record(`on ${JSON.stringify(names)} (${why}): ${r}`);
+        screenOffByUs = [];
+        saveOff();
+        return names;
+    }
+    Connections {
+        target: Logind
+        function onPrepareForSleep(start: bool): void {
+            if (start || Fixtures.active)
+                return;
+            if (root.lightAll("wake").length > 0)
+                root.litAtWake = Date.now();
+            root.rebuild();
+        }
+    }
     // Kept in $XDG_RUNTIME_DIR, so a shell that starts again turns on what the last one turned off.
     readonly property string runDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/yorha-shell"
     FileView {

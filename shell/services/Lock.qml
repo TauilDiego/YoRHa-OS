@@ -782,10 +782,13 @@ Singleton {
         if (i >= 0)
             lockSurfaces = lockSurfaces.slice(0, i).concat(lockSurfaces.slice(i + 1));
     }
-    // The surfaces that must draw: their screen is on.
+    // The surfaces that must draw: all of them. A screen that is off (dpms) doesn't present, so it counts as silent;
+    // the wake turns every screen on first (Idle.lightAll) and the watch asks again before judging.
     function expectedSurfaces(): var {
-        const power = Compositor.screenPowerStates;
-        return lockSurfaces.filter(n => power[n] !== false && !Idle.screenOffByUs.includes(n));
+        return lockSurfaces;
+    }
+    function screenOff(name: string): bool {
+        return Compositor.screenPowerStates[name] === false || Idle.screenOffByUs.includes(name);
     }
     function surfaceFrame(name: string): void {
         if (!wakeWatching)
@@ -809,7 +812,7 @@ Singleton {
     function framesText(): string {
         const parts = lockSurfaces.map(n => {
             const f = wakeFrames[n];
-            const off = !expectedSurfaces().includes(n) ? " (screen off)" : "";
+            const off = screenOff(n) ? " (screen off)" : "";
             return f ? `${n} ${f.frames} frame(s), first at ${f.firstMs} ms${off}` : `${n} no frame${off}`;
         });
         return parts.length > 0 ? parts.join("; ") : "no lock surface";
@@ -856,8 +859,14 @@ Singleton {
         wakeTold = false;
         wakeStage = "watch";
         guardSay("awake");
-        console.info(`lock: awake and locked (${why}); asking ${lockSurfaces.length} lock surface(s) for a frame (screens on: ${expectedSurfaces().join(", ") || "-"})`);
+        // Idle turned the screens on at this wake already (its Connections run first); anything still off is asked again.
+        const justLit = Date.now() - Idle.litAtWake < 2000;
+        const lit = justLit ? [] : Idle.lightAll("wake, lock");
+        const slow = justLit || lit.length > 0;
+        console.info(`lock: awake and locked (${why}); asking ${lockSurfaces.length} lock surface(s) for a frame${slow ? " (screens just turned on)" : ""}`);
         wakeFrameWanted();
+        // A screen coming back from dpms off takes its time: the first look waits longer then.
+        wakeTimer.interval = slow ? 3500 : 2000;
         wakeTimer.restart();
         hintTimer.restart();
     }
@@ -894,11 +903,24 @@ Singleton {
             return;
         }
         if (wakeStage === "watch") {
-            console.info(`lock: no frame from ${missing.join(", ")} in 2 s after the wake: making the lock views again (the lock stays)`);
+            console.info(`lock: no frame from ${missing.join(", ")} in ${Math.round(wakeTimer.interval / 1000)} s after the wake: making the lock views again (the lock stays)`);
             wakeStage = "rebuilt";
+            Idle.lightAll("wake, no frame");
             viewsRebuildWanted();
             wakeFrameWanted();
+            wakeTimer.interval = 2000;
             wakeTimer.restart();
+            return;
+        }
+        // A screen still off after being asked on can't be fixed by a new shell: not a reason to restart.
+        const lit = missing.filter(n => !screenOff(n));
+        if (lit.length === 0) {
+            wakeStage = "done";
+            console.info(`lock: ${missing.join(", ")} still off (dpms) after being asked on: not restarting for a screen that is off`);
+            if (!wakeTold) {
+                wakeTold = true;
+                guardSay("ok");
+            }
             return;
         }
         wakeStage = "restart";
