@@ -97,6 +97,21 @@ máquina em 06.11).
   dormir), o card de Lid closed mostra LAST SLEEP. Anotar se existe e o valor depois de uma noite fechada (é o que decide se o
   produto pode avisar "não chegou ao sono do hardware", FR-051).
 
+## Depois de acordar (fix-bloqueio-acordar, 11.11)
+
+Em modo seguro (o sshd ligado, pra entrar pelo celular, e um teclado USB à mão; eu lendo o log ao vivo). A versão com o
+vigia instalada.
+
+- [ ] **3 suspensões com o vigia.** Trancar e suspender (POWER › Suspend, fechar a tampa, ou `systemctl suspend`), 3 vezes.
+  A cada volta: a tela de bloqueio desenhada, nunca preta nem o desktop, e a sua senha destrava. Depois, no `shell.log`
+  (`grep -a "lock:" ~/.local/state/yorha-shell/shell.log | tail -20`):
+  - `lock: every lock surface drew after the wake (N ms)` e `lock: 2 s after the wake: eDP-1 N frame(s), first at N ms;
+    N key(s) reached the card`: o primeiro quadro de cada tela;
+  - se aparecer `making the lock views again` ou `wake guard (last shell): … restarting it`, o vigia agiu: anotar e me
+    mandar o log (a tela ficou preta e voltou sozinha em uns 4 a 8 s, com a tela de bloqueio pedindo a senha de novo).
+- [ ] **A dica sem teclado.** Depois de uma volta, não tocar em nada por 1 min: o rodapé diz "No keyboard input?
+  Ctrl+Alt+F3 → yorha shell restart". A primeira tecla tira a dica.
+
 ## Notas da release (rascunho pra junção, T045)
 
 ### Entrega A

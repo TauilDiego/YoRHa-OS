@@ -7,6 +7,7 @@
 | `lock lock menu\|cut` | `ok`; `menu` com os triângulos (o atalho do dono pode usar); `cut` entra como o `loginctl lock-session` entraria (`source = logind`). O argumento é obrigatório (o `qs ipc call` não tem argumento opcional) |
 | `lock dump` | JSON (abaixo); nunca a senha |
 | `lock fixture <estado>` | Só com fixture: põe a tela num estado de `Lock.state` (US10); sem fixture, `error: only under a fixture` |
+| `lock testWake ok\|stall\|stallAll\|freeze` | Só com `YORHA_LOCK_TEST=1` no ambiente (nunca no catálogo) e a sessão trancada de verdade: o caminho de acordar sem suspender (FR-075). `stall` ignora os quadros até refazer as vistas; `stallAll`, sempre (o reinício); `freeze` diz que acordou e para o shell (`kill -STOP`), pro vigia de fora reiniciar. Sem a variável: `error: only with YORHA_LOCK_TEST=1` (emenda de 11.11) |
 | `idle dump` | `Idle.dump()` |
 | `lid dump` | `Lid.dump()` |
 
@@ -16,7 +17,8 @@ warnLeft, screenOffByUs, toolRunning }, lid: { hasLid, closed, otherScreenOn, ac
 lastHwSleep, sleepCount } }` (FR-073). A frente 0 acrescenta `restoreKnown` (o `getoption` já respondeu), `preview` (as
 superfícies estão nas janelas `yorha-lock-preview` do fixture) e `capabilities` (`sessionLock`, `screenPower`, `lidSwitch`); o
 `idle` vem de `Idle.dump()` (com `scale`, `generation` e `fixture`) e o `sleep` de `Lid.sleepDump()` (com `didNotSleep`).
-`lid dump` é `Lid.dump()` com `sleep` dentro.
+`lid dump` é `Lid.dump()` com `sleep` dentro. Emenda de 11.11 (FR-075 a FR-077): `wake: { stage, surfaces, frames: { <tela>: { frames, firstMs } }, keys, noKeysHint, guard,
+testHooks }` (`stage`: `""`, `watch`, `rebuilt`, `restart` ou `done`; `guard`: o vigia de fora está vivo).
 
 ## Nada destrava sem a senha
 

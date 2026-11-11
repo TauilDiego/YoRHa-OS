@@ -19,6 +19,9 @@ Congelado na frente 0 (T014). Mudar depois é parar as frentes e avisar quem coo
 | `setSecure(secure: bool)` | Do `LockScreen` (o `secure` do `WlSessionLock`); emite `lockConfirmed` |
 | `setFixtureState(name): string` | O `lock fixture <estado>` |
 | `dump(): var` | `contracts/ipc.md` |
+| `sleepStarting()`, `woke()` | Emenda de 11.11 (FR-075): o `Logind` chama no `PrepareForSleep(true)` (depois de pedir o bloqueio) e no `(false)`. Ligam o vigia de fora e a conferência dos quadros |
+| `surfaceUp(name)`, `surfaceDown(name)`, `surfaceFrame(name)`, `keyArrived()`, `signal wakeFrameWanted()`, `signal viewsRebuildWanted()`, `noKeysHint` | Do e pro `LockScreen` (FR-075 a FR-077): as superfícies vivas, os quadros que cada uma apresenta, as teclas contadas, o pedido de quadro, refazer as vistas e a dica do rodapé |
+| `testWake(mode): string` | O `lock testWake` (só com `YORHA_LOCK_TEST=1`) |
 
 ## `Idle`
 

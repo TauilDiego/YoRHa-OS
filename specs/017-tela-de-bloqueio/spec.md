@@ -110,6 +110,7 @@ bateria nem luz de tela, e o lab ainda não suspende uma VM (nenhum comando no R
 | Tempo sem uso, aviso, apagar a tela (FR-030 a FR-036) | **De verdade**, com os tempos encurtados por uma opção de teste | — | A sensação, e os seus programas pedindo pra tela não apagar |
 | Pedidos de programas pra tela não apagar (FR-031) | **De verdade**, com um cliente de teste e `systemd-inhibit` | — | Vídeo no navegador, mpv |
 | Antes de suspender e ao acordar (FR-037 a FR-040) | **Se a B11 provar** que a VM suspende e acorda | O sinal de "vai dormir" fingido, se não | Suspender e acordar de verdade |
+| Depois de acordar (FR-075 a FR-077) | **De verdade** com a VGA padrão na VM (a B11 resolvida em 11.11), e a superfície que não desenha pelo gancho de teste (`lock testWake`, só com `YORHA_LOCK_TEST=1`) | — | 3 suspensões com o vigia, o primeiro quadro no `shell.log` |
 | A tampa (FR-041 a FR-048) | **Se a B8 provar** uma tampa falsa por `uinput`, a lógica toda | O estado da tampa, se não | Fechar e abrir, com o Dell e sem, desplugar com a tampa fechada, ligar com a tampa fechada |
 | Sono profundo e o aviso (FR-049 a FR-052) | O texto e o comando, pelo modo que a VM mostrar | Os modos (`[s2idle] deep`, só `s2idle`, só `deep`) e a medida do sono | Se a máquina dorme de verdade, a mochila fria, a NVIDIA acordando no `deep` |
 | Bateria e o padrão Never (FR-030) | O caso sem bateria é real | O caso com bateria | O seu notebook |
@@ -391,6 +392,9 @@ screenshots saem iguais a cada vez.
   dormiu enquanto ele estava fora (B3). Até lá, o desktop pode aparecer.
 - **Limite: um pedido pra tela não apagar que o produto não vê** (B6): a tela pode apagar com o vídeo tocando. As notas da release dizem
   quais pedidos valem.
+- **A tela de bloqueio que não desenha depois de acordar** (11.11, NVIDIA): o vigia refaz as vistas em 2 s, e reinicia o
+  shell em mais 2 s (ou em 6 s, pelo vigia de fora, se o shell travou), sem destravar (FR-075). Se o teclado não chegar
+  (o teclado embutido que morre no kernel), o rodapé diz o caminho do TTY depois de 60 s (FR-077).
 - **Limite: o bloqueio que não confirma em 5 s antes de dormir:** a máquina dorme assim mesmo, e ao acordar o desktop pode aparecer até a
   tela de bloqueio cobrir. O log diz.
 
@@ -499,6 +503,24 @@ screenshots saem iguais a cada vez.
 - **FR-038**: O primeiro quadro depois de acordar MUST ser a tela de bloqueio, pra todo caminho de suspender e de hibernar.
 - **FR-039**: Com a sessão já trancada, o shell MUST soltar o sono na hora.
 - **FR-040**: Se a máquina dormiu com o shell fora do ar e Lock before suspend ligado, o shell MUST trancar ao subir (B3).
+
+**Depois de acordar** (emenda de 11.11, `fix-bloqueio-acordar`: no notebook do dono, com a NVIDIA e o s2idle, a tela de
+bloqueio ficou preta depois de acordar, e só `yorha shell restart` fez ela desenhar de novo)
+
+- **FR-075**: Ao acordar com a sessão trancada, o shell MUST conferir que cada superfície do bloqueio de uma tela ligada
+  desenha um quadro em até 2 s. Se alguma não desenhar, MUST refazer o conteúdo das superfícies sem soltar o bloqueio; se
+  2 s depois ainda faltar quadro, o shell MUST se reiniciar, e a marca tranca o novo (FR-020). Um vigia fora do processo do
+  shell, ligado antes de dormir, MUST reiniciar também o shell que não dá notícia depois de acordar (o que trava esperando a
+  placa de vídeo não consegue se vigiar). Os dois reinícios só valem com a opção de restaurar ligada (FR-019); com ela
+  desligada, uma linha no log, e o caminho é o do TTY (FR-021). Nada disso destrava (Q2). O Quickshell 0.3.2 não troca a
+  superfície de bloqueio de uma tela enquanto tranca; por isso o segundo passo é o reinício, e não superfícies novas no
+  mesmo processo.
+- **FR-076**: Ao acordar, o shell MUST escrever no log, por superfície, quantos quadros ela desenhou e em quanto tempo veio o
+  primeiro, e quantas teclas chegaram na tela de bloqueio (só a contagem, nunca o conteúdo). O vigia de fora escreve as linhas
+  dele num arquivo que o shell seguinte põe no log.
+- **FR-077**: Se a sessão continuar trancada 60 s depois de acordar (ou depois do reinício do vigia) sem nenhuma tecla chegar,
+  o rodapé MUST mostrar, discreto, "No keyboard input? Ctrl+Alt+F3 → yorha shell restart". Não destrava nada; some na primeira
+  tecla. O tempo encurta com a mesma opção de teste da FR-072.
 
 **A tampa**
 
