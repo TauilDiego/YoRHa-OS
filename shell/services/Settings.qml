@@ -201,6 +201,8 @@ Singleton {
         "power.lockAfter": { type: "choice", values: ["1m", "2m", "5m", "10m", "15m", "30m", "never"], fallback: "5m", config: ["power", "lockAfter"] },
         "power.suspendAfter": { type: "choice", values: ["5m", "10m", "15m", "30m", "60m", "never"], fallback: "15m", firstRun: "firstRun.power.suspendAfter", config: ["power", "suspendAfter"] },
         "power.lockBeforeSuspend": { type: "bool", fallback: true, config: ["power", "lockBeforeSuspend"] },
+        // amendment of 12.11 (FR-079): Never sleep; idle time and the lid never suspend while it is on
+        "power.neverSleep": { type: "bool", fallback: false, config: ["power", "neverSleep"] },
         "lock.clock": { type: "choice", values: ["big", "small", "none"], fallback: "big", config: ["lock", "clock"] },
         "lock.info": { type: "choice", values: ["recommended", "minimum", "none"], fallback: "recommended", config: ["lock", "info"] }
     })
@@ -283,6 +285,7 @@ Singleton {
     readonly property string powerLockAfter: valueOf("power.lockAfter")
     readonly property string powerSuspendAfter: valueOf("power.suspendAfter")
     readonly property bool powerLockBeforeSuspend: valueOf("power.lockBeforeSuspend")
+    readonly property bool powerNeverSleep: valueOf("power.neverSleep")
     readonly property string lockClock: valueOf("lock.clock")
     readonly property string lockInfo: valueOf("lock.info")
     // --- end spec 013 --------------------------------------------------------------------------------

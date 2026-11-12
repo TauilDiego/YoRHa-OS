@@ -132,6 +132,12 @@ Singleton {
         return backend && typeof backend.setScreenPower === "function" ? backend.setScreenPower(on, screens) : "error: no compositor";
     }
     readonly property var screenPowerStates: backend?.screenPowerStates ?? ({})
+    // Read the screens' power again (Never sleep's guard over a closed lid: Hyprland turns a screen on by itself
+    // on a key or motion, amendment of 12.11, FR-082).
+    function refreshScreenPower(): void {
+        if (!Fixtures.active && backend && typeof backend.refreshScreenPower === "function")
+            backend.refreshScreenPower();
+    }
     // { closed, offByLid, personBind, device, hasLid, inner, otherOn, registered, last } from the compositor side of
     // the lid (front C: the lid file yorha-displays.lua writes), or null without it.
     readonly property var lidState: backend?.lidState ?? null

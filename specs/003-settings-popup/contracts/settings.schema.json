@@ -150,6 +150,10 @@
           ],
           "description": "Spec 017 (FR-054; emenda da 019 FR-004): a linha fica apagada, com o nome da ferramenta, enquanto outra ferramenta já faz isso (idle: o hypridle ou o swayidle contando o tempo sem uso)"
         },
+        "overriddenBy": {
+          "type": "string",
+          "description": "Spec 017, emenda de 12.11 (FR-080): só em choice; a chave bool de Settings que, ligada, esmaece a linha mostrando o último valor (Never) sem gravá-lo (Never sleep)"
+        },
         "action": {
           "enum": [
             "pause-tab"

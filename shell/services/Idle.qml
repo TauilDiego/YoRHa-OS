@@ -22,6 +22,8 @@ import Quickshell.Wayland
 // With the session locked the warning and the lock rest; screen off and suspend keep their time (FR-034).
 // YORHA_IDLE_SCALE (environment only, never in the catalog, FR-072) divides every limit, for the lab; the
 // warning's lead stays 10 s (at most half the lock's time), so the countdown reads the same.
+// Never sleep (amendment of 12.11, FR-080, FR-082): while it is on there is no suspend limit (the saved Suspend
+// after stays as it was), and the screens Lid keeps off under a closed lid (keepOff) are never turned on here.
 Singleton {
     id: root
 
@@ -37,6 +39,8 @@ Singleton {
         const m = /^([0-9]+)m$/.exec(String(id));
         return m ? Number(m[1]) * 60 / scale : null;
     }
+    // Never sleep is on: no suspend by idle time (FR-080).
+    readonly property bool suspendOverridden: Settings.powerNeverSleep
     // { warn, lock, off, suspend } in seconds (null = never).
     readonly property var limits: {
         const lock = secondsOf(Settings.powerLockAfter);
@@ -44,7 +48,7 @@ Singleton {
             warn: lock === null ? null : lock - Math.min(10, lock / 2),
             lock: lock,
             off: secondsOf(Settings.powerScreenOff),
-            suspend: secondsOf(Settings.powerSuspendAfter)
+            suspend: suspendOverridden ? null : secondsOf(Settings.powerSuspendAfter)
         };
     }
     // The warning's length, in s.
@@ -71,6 +75,17 @@ Singleton {
     readonly property bool warning: fixed ? warnLeft > 0 : liveWarning
     // The screens the shell turned off (it turns them on at the next motion, and when it starts, FR-035).
     property var screenOffByUs: []
+    // The screens Lid keeps off under a closed lid with Never sleep on (FR-082, FR-044): never turned on here.
+    property var keptOff: []
+    function keepOff(name: string): void {
+        if (name !== "" && !keptOff.includes(name))
+            keptOff = keptOff.concat([name]);
+    }
+    function releaseOff(): void {
+        keptOff = [];
+    }
+    // Lid's guard: a key or motion while a screen is kept off (Hyprland may have turned it on).
+    signal motion()
     // Goes up each time the monitors are made again (B6).
     property int generation: 0
 
@@ -165,6 +180,7 @@ Singleton {
     }
     // Any key or motion: the warning goes, the screens the shell turned off come back.
     function resumed(): void {
+        motion();
         pendingOff = false;
         offAfterLockTimer.stop();
         if (liveWarning)
@@ -240,7 +256,12 @@ Singleton {
         }
     }
     function turnOn(why: string): void {
-        const names = screenOffByUs;
+        const names = screenOffByUs.filter(n => !keptOff.includes(n));
+        if (names.length === 0) {                // an empty list would mean every screen
+            screenOffByUs = [];
+            saveOff();
+            return;
+        }
         const r = Compositor.setScreenPower(true, names);
         record(`on ${JSON.stringify(names)} (${why}): ${r}`);
         screenOffByUs = [];
@@ -253,7 +274,7 @@ Singleton {
     function lightAll(why: string): var {
         const st = Compositor.screenPowerStates;
         const off = Object.keys(st).filter(n => st[n] === false);
-        const names = screenOffByUs.concat(off.filter(n => !screenOffByUs.includes(n)));
+        const names = screenOffByUs.concat(off.filter(n => !screenOffByUs.includes(n))).filter(n => !keptOff.includes(n));
         pendingOff = false;
         offAfterLockTimer.stop();
         if (names.length === 0)
@@ -363,6 +384,8 @@ Singleton {
             warning: warning,
             warnLeft: warnLeft,
             screenOffByUs: screenOffByUs,
+            keptOff: keptOff,
+            suspendOverridden: suspendOverridden,
             toolRunning: toolRunning,
             generation: generation,
             events: events,

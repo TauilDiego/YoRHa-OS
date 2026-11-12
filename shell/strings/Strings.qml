@@ -182,6 +182,7 @@ Singleton {
             "power.lockAfter": "Lock after",
             "power.suspendAfter": "Suspend after",
             "power.lockBeforeSuspend": "Lock before suspend",
+            "power.neverSleep": "Never sleep",
             "sys.power.lid": "Lid closed",
             "lock.clock": "Lock clock",
             "lock.info": "Lock information"
@@ -191,6 +192,7 @@ Singleton {
             "power.lockAfter": "Idle time before the session locks. The screen dims 10 seconds before, and moving the mouse or pressing a key stays.",
             "power.suspendAfter": "Idle time before the computer suspends. Programs that ask the system to stay awake still hold it.",
             "power.lockBeforeSuspend": "Locks the session before the computer sleeps, so it wakes up locked.",
+            "power.neverSleep": "The computer never sleeps on its own. Idle time only locks and turns the screen off; on a laptop, closing the lid locks and turns the built-in screen off. It stays awake with the lid closed, so don't carry it in a bag like this. POWER › Suspend and a critical battery still put it to sleep.",
             "sys.power.lid": "What closing the laptop lid does now. It follows the system's rule; YoRHa-Shell only turns off the built-in screen when another screen is on.",
             "lock.clock": "The clock in the middle of the lock screen.",
             "lock.info": "What the lock screen shows beside the password. Recommended: the battery, unread transmissions and when it locked. Minimum: only the battery."
@@ -220,6 +222,10 @@ Singleton {
         readonly property var sleepModeNames: ({ s2idle: "s2idle (light)", deep: "deep", shallow: "shallow" })
         readonly property string staysAwake: "With the lid closed and no other screen, this machine stays awake."
         readonly property string deepOffer: "This machine can sleep deeper (deep) but uses s2idle. Enter copies the command that changes it; test it on this machine first, because some machines don't wake well from deep sleep."
+        // Never sleep (amendment of 12.11, FR-080, FR-081, FR-084)
+        readonly property string neverSleepOn: "Never sleep is on."
+        readonly property string neverSleepNote: "Never sleep is on: with the lid closed and no other screen, this machine locks and stays awake."
+        readonly property string lidHoldRefused: "The system didn't let YoRHa-Shell hold the lid: closing it still follows the system's rule."
         readonly property string deepCopied: "Command copied. Run it in a terminal, then close the lid to test."
         // why the three idle rows are dimmed while another tool counts idle time (FR-054; 019 FR-004 amended)
         readonly property var toolHandles: ({

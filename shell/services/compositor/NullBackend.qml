@@ -65,6 +65,8 @@ Item {
     function setScreenPower(on: bool, screens: var): string {
         return "error: no compositor";
     }
+    function refreshScreenPower(): void {
+    }
 
     // spec 018 (contracts/adaptador.md): nothing to arrange; every request answers that.
     readonly property var displays: DisplaysJs.empty("none")

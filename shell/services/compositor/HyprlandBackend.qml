@@ -587,6 +587,10 @@ Item {
         scaleQuery.restart();
         return "ok";
     }
+    // spec 017, amendment of 12.11 (FR-082): dpmsStatus read again now (Lid's guard over a closed lid).
+    function refreshScreenPower(): void {
+        scaleQuery.restart();
+    }
     // The lid as the compositor's side keeps it (front C; YORHA_DISPLAYS.status().lid, spec 017
     // contracts/lado-do-compositor.md): { closed, offByLid, personBind, device, hasLid, inner, otherOn,
     // registered, last }, or null when that side isn't there (no include, another version, another

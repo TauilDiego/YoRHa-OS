@@ -80,6 +80,11 @@ bash <(curl -fsSL https://github.com/TauilDiego/YoRHa-Shell/releases/latest/down
   tranca por cima. Troque o `hyprlock` dos seus atalhos por `loginctl lock-session`.
 - **Senha errada demais:** vale a trava do sistema (`faillock`, no Arch 3 erros e 10 minutos). A tela
   mostra quanto falta.
+- **Never sleep** (SYSTEM › Power, desligado por padrão): o tempo sem uso só tranca e apaga a tela, e
+  fechar a tampa tranca e apaga a tela do notebook, sem suspender; tudo continua rodando. A máquina fica
+  acordada com a tampa fechada: não guarde na mochila assim. O Suspend do menu e a bateria crítica
+  continuam suspendendo. O YoRHa-Shell usa o inibidor de tampa do logind (o mesmo do GNOME e do KDE) e
+  não edita o `logind.conf`.
 
 **Se o shell cair com a sessão trancada,** ela continua trancada; nada destrava sem a senha, e não
 existe comando do YoRHa-Shell que destrave.

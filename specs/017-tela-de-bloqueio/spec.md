@@ -633,7 +633,8 @@ dormir, com tudo rodando por baixo do bloqueio; o desenho foi aprovado por ele e
 - **FR-085**: Com Never sleep ligado, continuam suspendendo: POWER › Suspend e Hibernate, um `systemctl suspend` de qualquer
   programa, o bind da pessoa que suspende e a ação da bateria crítica do sistema (o UPower, que chama o logind direto). O
   inibidor é só da tampa, então nada disso passa por ele, e o shell não precisa soltar nada; Lock before suspend continua trancando
-  antes (FR-037). O produto não tem suspensão de bateria própria (o "3%" do texto de exemplo é a regra do sistema).
+  antes (FR-037). O produto não tem suspensão de bateria própria: quem age é o UPower, pelo `upower.conf` da pessoa (na máquina do dono, lido
+  em 12.11: `PercentageAction=2.0`, `CriticalPowerAction=Auto`). O "3%" da transmissão de exemplo é só texto de exemplo.
 - **FR-086**: A emenda convive com a FR-047 assim: o produto continua sem editar o `logind.conf` ou qualquer arquivo de `/etc`; o
   inibidor é a interface que o logind oferece pra um ambiente gráfico cuidar da tampa (o GNOME e o KDE seguram o mesmo
   `handle-lid-switch` o tempo todo e aplicam a política deles), e o logind sempre respeita esse tipo de inibidor, com qualquer

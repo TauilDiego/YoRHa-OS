@@ -15,6 +15,12 @@ import Quickshell.Io
 //   logind's own deadline (InhibitDelayMaxUSec, 5 s on Arch) if the lock never confirms: the machine
 //   sleeps anyway, and the log says so. The child is `cat` on a pipe from the shell, so it ends with the
 //   shell even on a kill -9 (no orphan holding every later sleep).
+// - Never sleep (amendment of 12.11, FR-081, FR-086, FR-087): while it is on, a second child holds logind's
+//   lid handling, `systemd-inhibit --what=handle-lid-switch --mode=block`, the same way (cat on a pipe, and
+//   setpriv's death signal), so closing the lid never suspends and Lid locks instead. It is the product's only
+//   `block`, and never `sleep`: POWER › Suspend, `systemctl suspend` and UPower's critical battery action still
+//   put the machine to sleep. Taken first thing at start; asked again 1 s after it ends on its own; a refusal at
+//   birth (polkit) is kept in lidHoldRefused and not retried until the row is turned off and on again.
 // - Tells Lock about the sleep and the wake (Lock.sleepStarting(), Lock.woke()): its wake guard and the
 //   watch over the lock surfaces' frames (FR-075 to FR-077).
 // - The machine slept with the shell down (FR-040, B3b): /sys/power/suspend_stats/success is kept in
@@ -112,6 +118,58 @@ Singleton {
         id: holdAgain
         interval: 1000
         onTriggered: root.syncHold()
+    }
+
+    // --- the lid hold (Never sleep, FR-081) --------------------------------------------------------------
+    readonly property bool lidHoldWanted: !Fixtures.active && Settings.powerNeverSleep
+    readonly property bool holdingLid: lidHold.running
+    // logind's refusal (polkit), or "": not asked again until the mode goes off.
+    property string lidHoldRefused: ""
+    property double lidHoldAt: 0
+    property bool lidLetGo: false
+    onLidHoldWantedChanged: {
+        if (!lidHoldWanted)
+            lidHoldRefused = "";
+        syncLidHold();
+    }
+    function syncLidHold(): void {
+        if (lidHoldWanted && !lidHold.running && lidHoldRefused === "") {
+            lidLetGo = false;
+            lidHoldAt = Date.now();
+            lidHold.running = true;
+        } else if (!lidHoldWanted && lidHold.running) {
+            lidLetGo = true;
+            lidHold.running = false;
+        }
+    }
+    Process {
+        id: lidHold
+        command: ["setpriv", "--pdeathsig", "TERM", "systemd-inhibit", "--what=handle-lid-switch", "--mode=block", "--who=YoRHa-Shell",
+                  "--why=Never sleep is on: closing the lid locks", "cat"]
+        stdinEnabled: true
+        stderr: StdioCollector {
+            id: lidHoldErr
+        }
+        onRunningChanged: console.info(`logind: lid hold (Never sleep) ${running ? "held" : "let go"}`)
+        onExited: code => {
+            const asked = root.lidLetGo;
+            root.lidLetGo = false;
+            if (asked || !root.lidHoldWanted)
+                return;
+            // Ended at birth with an error: logind (polkit) said no. Kept, not retried in a loop.
+            if (code !== 0 && Date.now() - root.lidHoldAt < 1500) {
+                root.lidHoldRefused = String(lidHoldErr.text).trim() || `systemd-inhibit exited ${code}`;
+                console.info(`logind: the lid hold was refused: ${root.lidHoldRefused}`);
+                return;
+            }
+            console.info(`logind: the lid hold ended on its own (${code}); holding it again`);
+            lidHoldAgain.restart();
+        }
+    }
+    Timer {
+        id: lidHoldAgain
+        interval: 1000
+        onTriggered: root.syncLidHold()
     }
 
     property double sleepAt: 0
@@ -432,6 +490,7 @@ Singleton {
     function start(): void {
         if (Fixtures.active)
             return;
+        syncLidHold();                           // first thing (FR-087)
         if (sessionId === "")
             sessionQuery.running = true;
         monitor.running = true;
@@ -453,9 +512,14 @@ Singleton {
     function stop(): void {
         monitorAgain.stop();
         holdAgain.stop();
+        lidHoldAgain.stop();
         giveUpTimer.stop();
         monitor.running = false;
         delay.running = false;
+        if (lidHold.running) {
+            lidLetGo = true;
+            lidHold.running = false;
+        }
     }
     Component.onCompleted: start()
     Connections {
@@ -478,6 +542,7 @@ Singleton {
             sleepCount: sleepCount,
             savedSleepCount: savedSleepCount,
             holdingSleep: holdingSleep,
+            neverSleep: { on: Settings.powerNeverSleep, holding: holdingLid, refused: lidHoldRefused },
             holdWanted: holdWanted,
             sleeping: sleeping,
             gaveUp: gaveUp,

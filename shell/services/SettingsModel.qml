@@ -119,6 +119,15 @@ Singleton {
             return "";
         return String(Strings.settings.power.toolHandles[Idle.toolRunning] ?? "");
     }
+    // Amendment of 12.11 (FR-080): "overriddenBy": "<bool key>" dims a choice while that key is on, showing
+    // its last value (Never) and "Never sleep is on."; the saved value stays as it was. FR-054's reason first.
+    function overridden(opt: var): bool {
+        const k = String(opt?.overriddenBy ?? "");
+        return k !== "" && opt?.type === "choice" && Settings.keys[k]?.type === "bool" && Settings.valueOf(k) === true;
+    }
+    function overrideReason(opt: var): string {
+        return overridden(opt) ? Strings.settings.power.neverSleepOn : "";
+    }
     function resolve(given: var): var {
         const opt = powerTexts(given);
         // spec 019: what the provider says, never the catalog (FR-002). No values yet: one dash.
@@ -218,7 +227,7 @@ Singleton {
         for (const c of visibleCategories)
             for (const o of c.options) {
                 const l = sysSource(o);
-                const tool = toolReason(o);              // spec 017 (FR-054)
+                const tool = toolReason(o) || overrideReason(o);     // spec 017 (FR-054, FR-080)
                 if (tool !== "")
                     out[c.id + "." + o.id] = tool;
                 else if (l && !l.src.available(l.key))
@@ -237,6 +246,8 @@ Singleton {
             const r = rangeOf(l);
             return Math.max(r.min, Math.min(r.max, Number(l.src.levelOf(l.key)) || 0));
         }
+        if (overridden(opt))                         // FR-080: shown as its last value (Never), not saved
+            return opt.values.length - 1;
         if (l && opt.type === "toggle")
             return l.src.levelOf(l.key) === true;
         if (l && opt.type === "multi")
@@ -355,7 +366,7 @@ Singleton {
         const opt = find(catId, optId);
         if (opt?.updates === "now")                  // spec 014: only with a newer version
             return !Updater.available;
-        if (toolReason(opt) !== "")                  // spec 017 (FR-054): another tool already does it
+        if (toolReason(opt) !== "" || overridden(opt))     // spec 017 (FR-054, FR-080)
             return true;
         const sys = sysSource(opt);                  // spec 019 (FR-004): what this machine lacks
         if (sys && !sys.src.available(sys.key))
@@ -392,7 +403,7 @@ Singleton {
         const opt = find(catId, optId);
         if (opt?.updates === "now")
             return Updater.installed ? Strings.updates.noNewer : Strings.updates.notInstalled;
-        const tool = toolReason(opt);                // spec 017 (FR-054)
+        const tool = toolReason(opt) || overrideReason(opt);     // spec 017 (FR-054, FR-080)
         if (tool !== "")
             return tool;
         const sys = sysSource(opt);
@@ -589,6 +600,8 @@ Singleton {
                     return `${where}: requires names a capability`;
                 if (o.otherTool !== undefined && o.otherTool !== "idle")
                     return `${where}: otherTool is "idle"`;
+                if (o.overriddenBy !== undefined && !(o.type === "choice" && Settings.keys[String(o.overriddenBy)]?.type === "bool"))
+                    return `${where}: overriddenBy is a choice's bool key`;
                 if (isLevels(o))
                     continue;
                 if (o.type === "toggle" && typeof o.value !== "boolean")

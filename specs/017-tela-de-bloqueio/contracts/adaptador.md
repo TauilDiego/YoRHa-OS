@@ -30,3 +30,7 @@ As três capacidades falsas, `lockRestore` falso, `setScreenPower` responde `err
 
 **Frente C (09.11):** `lidSwitch` é verdadeira quando o lado de lá escreveu o `lid.json` desta sessão; `lidState` traz, além de
 `{ closed, offByLid, personBind }`, `device`, `hasLid`, `inner`, `otherOn`, `registered`, `last` e `seq`, lidos do arquivo.
+
+**Emenda de 12.11 (Never sleep, FR-082):** `refreshScreenPower(): void` relê o `dpmsStatus` agora (no Hyprland, o mesmo
+`hyprctl monitors -j` de sempre). O `Lid` chama a cada 1 s e a cada movimento só enquanto segura a embutida apagada sob a
+tampa fechada, porque o Hyprland acende a tela sozinho com uma tecla ou o mouse. No `NullBackend`, não faz nada.

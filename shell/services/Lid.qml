@@ -19,6 +19,12 @@ import "../strings"
 //     /sys/power/suspend_stats/last_hw_sleep, only where the kernel has it (B12). The product never changes
 //     the sleep mode (D6, FR-047): Enter on the row copies the deep sleep command, which it never runs.
 //   * Under the "lid" and "sleep" fixtures nothing reaches the system: no suspend is asked (FR-071).
+//   * Never sleep (amendment of 12.11, FR-082 to FR-084): Logind holds logind's lid handling, so closing the
+//     lid with no other screen doesn't suspend; here the session locks (Lock.lock("lid")) and, once locked,
+//     the built-in screen goes off (DPMS) and is kept off while the lid stays closed (FR-044: Hyprland turns
+//     it on by itself on a key or motion, so a guard turns it off again within 1 s). No FR-043 request and no
+//     FR-052 transmission then. With another screen on nothing changes (FR-042); with the person's lid bind,
+//     the product does nothing on the lid (their bind runs, FR-083).
 Singleton {
     id: root
 
@@ -65,9 +71,12 @@ Singleton {
         return "nothing";
     }
     readonly property string ruleLid: String(Logind.rule?.lid ?? "suspend")
-    readonly property string action: personBind ? "personConfig" : otherScreenOn ? "turnOff" : actionOfRule(ruleLid)
-    // The machine stays awake with the lid closed and no other screen (FR-047).
-    readonly property bool staysAwake: !personBind && ["lockOnly", "nothing"].includes(actionOfRule(ruleLid))
+    // Never sleep is on (FR-079): without another screen, closing the lid only locks (FR-084).
+    readonly property bool neverSleep: Settings.powerNeverSleep
+    readonly property string aloneAction: neverSleep ? "lockOnly" : actionOfRule(ruleLid)
+    readonly property string action: personBind ? "personConfig" : otherScreenOn ? "turnOff" : aloneAction
+    // The machine stays awake with the lid closed and no other screen (FR-047, FR-084).
+    readonly property bool staysAwake: !personBind && ["lockOnly", "nothing"].includes(aloneAction)
 
     // --- FR-043: asking for the sleep that didn't come ---------------------------------------------------
     // Only when both of logind's rules that could apply (on battery and on external power) say to sleep:
@@ -84,13 +93,17 @@ Singleton {
     property bool sleptWhileAlone: false
     property var lastAsk: null
     property var lastDidNotSleep: null
+    // Never sleep was on at some moment of this closure: not sleeping was the point (no FR-052).
+    property bool neverDuringClosure: false
     onAloneClosedChanged: {
         if (aloneClosed) {
+            neverDuringClosure = neverSleep;
             aloneAt = Date.now();
             aloneCount = readCount();
             sleptWhileAlone = false;
-            console.info(`lid: closed with no other screen (rule ${ruleLid}${ruleExternal !== "" ? ", on external power " + ruleExternal : ""}); sleep count ${aloneCount}`);
-            askTimer.restart();
+            console.info(`lid: closed with no other screen (rule ${ruleLid}${ruleExternal !== "" ? ", on external power " + ruleExternal : ""}${neverSleep ? ", Never sleep on" : ""}); sleep count ${aloneCount}`);
+            if (!neverSleep)
+                askTimer.restart();
             return;
         }
         askTimer.stop();
@@ -98,8 +111,8 @@ Singleton {
         const count = readCount();
         const slept = sleptWhileAlone || (aloneCount >= 0 && count > aloneCount);
         console.info(`lid: ${closed ? "another screen came" : "opened"} after ${Math.round(ms / 1000)} s closed with no other screen; ${slept ? "the machine slept" : "it didn't sleep"} (count ${aloneCount} → ${count})`);
-        // FR-052: it should have slept (the rule says so) and had the time to.
-        if (!slept && canAsk && ms >= didNotSleepAfter)
+        // FR-052: it should have slept (the rule says so) and had the time to. Not with Never sleep (FR-082).
+        if (!slept && canAsk && ms >= didNotSleepAfter && !neverDuringClosure && !neverSleep)
             whoHeld.start();
     }
     // A machine that sleeps goes within a couple of seconds (logind), or after the product asked (5 s).
@@ -120,8 +133,19 @@ Singleton {
             }
         }
     }
+    onNeverSleepChanged: {
+        if (neverSleep) {
+            neverDuringClosure = neverDuringClosure || aloneClosed;
+            askTimer.stop();
+        } else if (aloneClosed) {
+            // Turned off with the lid closed: the system's rule again (FR-086); the request of FR-043 if it doesn't come.
+            aloneAt = Date.now();
+            aloneCount = readCount();
+            askTimer.restart();
+        }
+    }
     function askForSleep(): void {
-        if (!aloneClosed)
+        if (!aloneClosed || neverSleep)
             return;
         // A timer late by much more than 5 s: the machine slept in between (timers stop with it).
         if (Date.now() - aloneAt > askAfter + 10000 || sleptWhileAlone || readCount() > aloneCount) {
@@ -190,6 +214,98 @@ Singleton {
         }
     }
 
+    // --- Never sleep on the lid (FR-082) ------------------------------------------------------------------
+    readonly property bool lockOnLid: neverSleep && aloneClosed
+    // The built-in screen: the compositor side's; without it, the only screen there is.
+    function innerName(): string {
+        const n = String(comp?.inner ?? "");
+        if (n !== "")
+            return n;
+        const all = Quickshell.screens.map(x => String(x.name));
+        return all.length === 1 ? all[0] : "";
+    }
+    // The screen this turned off and keeps off, or "".
+    property string innerOff: ""
+    property bool pendingInnerOff: false
+    onLockOnLidChanged: {
+        if (lockOnLid) {
+            console.info("lid: closed with Never sleep on: locking, built-in off, no sleep");
+            pendingInnerOff = true;
+            if (Compositor.supports("sessionLock") && !(Lock.locked && Lock.confirmed)) {
+                Lock.lock("lid");
+                innerOffTimer.restart();     // if the lock never confirms, off anyway
+            } else {
+                turnInnerOff();
+            }
+            return;
+        }
+        pendingInnerOff = false;
+        innerOffTimer.stop();
+        const name = innerOff;
+        innerOff = "";
+        Idle.releaseOff();
+        // Opened: the built-in screen back on, on the lock screen. Still closed (another screen came, or the mode went
+        // off): stays off (FR-044; the compositor side or the system's rule take it from here).
+        if (name !== "" && !closed) {
+            const r = Compositor.setScreenPower(true, [name]);
+            console.info(`lid: opened with Never sleep on: ${name} on (${r})`);
+        }
+    }
+    function turnInnerOff(): void {
+        pendingInnerOff = false;
+        innerOffTimer.stop();
+        if (!lockOnLid)
+            return;
+        const name = innerName();
+        if (name === "") {
+            console.info("lid: Never sleep: no built-in screen known to turn off");
+            return;
+        }
+        Idle.keepOff(name);
+        innerOff = name;
+        const r = Compositor.setScreenPower(false, [name]);
+        console.info(`lid: Never sleep: ${name} off (${r})`);
+    }
+    Timer {
+        id: innerOffTimer
+        interval: 1500
+        onTriggered: if (root.pendingInnerOff) root.turnInnerOff()
+    }
+    Connections {
+        target: Lock
+        function onLockConfirmed(): void {
+            if (root.pendingInnerOff)
+                root.turnInnerOff();
+        }
+    }
+    // The guard (FR-044): Hyprland turns a screen on by itself on a key or motion (yorha-shell.lua's dpms options),
+    // and a wake turns everything on. While the built-in is kept off, its power is read every second and on each
+    // motion, and it goes off again when it came on.
+    Timer {
+        id: innerGuard
+        interval: 1000
+        repeat: true
+        running: root.innerOff !== ""
+        onTriggered: Compositor.refreshScreenPower()
+    }
+    Connections {
+        target: Idle
+        function onMotion(): void {
+            if (root.innerOff !== "")
+                Compositor.refreshScreenPower();
+        }
+    }
+    Connections {
+        target: Compositor
+        function onScreenPowerStatesChanged(): void {
+            const n = root.innerOff;
+            if (n === "" || Compositor.screenPowerStates[n] !== true)
+                return;
+            const r = Compositor.setScreenPower(false, [n]);
+            console.info(`lid: Never sleep: ${n} came on under the closed lid; off again (${r})`);
+        }
+    }
+
     // --- sleep modes (FR-049 to FR-051) ------------------------------------------------------------------
     // /sys/power/mem_sleep: "s2idle [deep]" → { available: ["s2idle", "deep"], inUse: "deep" }
     function parseModes(text: string): var {
@@ -224,7 +340,7 @@ Singleton {
         const P = Strings.settings.power;
         const rows = [
             { label: P.withScreen, value: personBind ? P.lidActions.personConfig : P.lidActions.turnOff },
-            { label: P.withoutScreen, value: personBind ? P.lidActions.personConfig : P.lidActions[actionOfRule(ruleLid)] }
+            { label: P.withoutScreen, value: personBind ? P.lidActions.personConfig : P.lidActions[aloneAction] }
         ];
         if (sleepModes.inUse !== "")
             rows.push({ label: P.sleepMode, value: String(P.sleepModeNames[sleepModes.inUse] ?? sleepModes.inUse) });
@@ -238,6 +354,10 @@ Singleton {
             return "";
         if (copiedShown && deepOffer)
             return Strings.settings.power.deepCopied;
+        if (neverSleep && Logind.lidHoldRefused !== "")
+            return Strings.settings.power.lidHoldRefused;
+        if (neverSleep && !personBind)
+            return Strings.settings.power.neverSleepNote;
         if (staysAwake)
             return Strings.settings.power.staysAwake;
         return deepOffer ? Strings.settings.power.deepOffer : "";
@@ -286,6 +406,7 @@ Singleton {
             action: action,
             rule: Logind.rule,
             staysAwake: staysAwake,
+            neverSleep: { on: neverSleep, holding: Logind.holdingLid, refused: Logind.lidHoldRefused, lockOnLid: lockOnLid, innerOff: innerOff },
             canAsk: canAsk,
             aloneClosed: aloneClosed,
             lastAsk: lastAsk,

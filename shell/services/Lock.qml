@@ -785,7 +785,8 @@ Singleton {
     // The surfaces that must draw: all of them. A screen that is off (dpms) doesn't present, so it counts as silent;
     // the wake turns every screen on first (Idle.lightAll) and the watch asks again before judging.
     function expectedSurfaces(): var {
-        return lockSurfaces;
+        // Never sleep keeps the built-in screen off under a closed lid (FR-082): no frame is expected from it.
+        return lockSurfaces.filter(n => !Idle.keptOff.includes(n));
     }
     function screenOff(name: string): bool {
         return Compositor.screenPowerStates[name] === false || Idle.screenOffByUs.includes(name);
@@ -1110,6 +1111,7 @@ Singleton {
             trianglesOk: trianglesOk,
             lockedHint: Logind.lockedHint,
             holdingSleep: Logind.holdingSleep,
+            neverSleep: { on: Settings.powerNeverSleep, holding: Logind.holdingLid, refused: Logind.lidHoldRefused },
             wake: {
                 stage: wakeStage,
                 surfaces: lockSurfaces,
