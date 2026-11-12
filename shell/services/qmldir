@@ -33,3 +33,4 @@ singleton Lid 1.0 Lid.qml
 singleton SysNight 1.0 SysNight.qml
 UiSound 1.0 UiSound.qml
 singleton Displays 1.0 Displays.qml
+singleton Thermal 1.0 Thermal.qml

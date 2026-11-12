@@ -192,7 +192,7 @@ Singleton {
             "power.lockAfter": "Idle time before the session locks. The screen dims 10 seconds before, and moving the mouse or pressing a key stays.",
             "power.suspendAfter": "Idle time before the computer suspends. Programs that ask the system to stay awake still hold it.",
             "power.lockBeforeSuspend": "Locks the session before the computer sleeps, so it wakes up locked.",
-            "power.neverSleep": "The computer never sleeps on its own. Idle time only locks and turns the screen off; on a laptop, closing the lid locks and turns the built-in screen off. It stays awake with the lid closed, so don't carry it in a bag like this. POWER › Suspend and a critical battery still put it to sleep.",
+            "power.neverSleep": "The computer never sleeps on its own: idle time only locks and turns the screen off. On a laptop, closing the lid locks and turns the built-in screen off. Only on AC power: on battery, closing the lid still suspends. Plugged in it stays awake with the lid closed, so don't bag it like this. POWER › Suspend, a critical battery and overheating still put it to sleep.",
             "sys.power.lid": "What closing the laptop lid does now. It follows the system's rule; YoRHa-Shell only turns off the built-in screen when another screen is on.",
             "lock.clock": "The clock in the middle of the lock screen.",
             "lock.info": "What the lock screen shows beside the password. Recommended: the battery, unread transmissions and when it locked. Minimum: only the battery."
@@ -213,6 +213,9 @@ Singleton {
             nothing: "Nothing",
             personConfig: "Your config handles the lid."
         })
+        // with Never sleep on, where the power comes from (FR-090)
+        readonly property string lockOnlyOnAC: "Lock only (on AC)"
+        readonly property string onBattery: "%1 (on battery)"     // %1 = what the system's rule does (lidActions)
         readonly property string noLid: "No lid on this machine."
         // Lid closed's card (FR-046, FR-047, FR-049)
         readonly property string withScreen: "WITH ANOTHER SCREEN"
@@ -224,7 +227,8 @@ Singleton {
         readonly property string deepOffer: "This machine can sleep deeper (deep) but uses s2idle. Enter copies the command that changes it; test it on this machine first, because some machines don't wake well from deep sleep."
         // Never sleep (amendment of 12.11, FR-080, FR-081, FR-084)
         readonly property string neverSleepOn: "Never sleep is on."
-        readonly property string neverSleepNote: "Never sleep is on: with the lid closed and no other screen, this machine locks and stays awake."
+        readonly property string neverSleepNote: "Never sleep is on: on AC power, with the lid closed and no other screen, this machine locks and stays awake. On battery it follows the system's rule."
+        readonly property string neverSleepBattery: "Never sleep is on, but this machine is on battery: closing the lid follows the system's rule. On AC power it locks and stays awake."
         readonly property string lidHoldRefused: "The system didn't let YoRHa-Shell hold the lid: closing it still follows the system's rule."
         readonly property string deepCopied: "Command copied. Run it in a terminal, then close the lid to test."
         // why the three idle rows are dimmed while another tool counts idle time (FR-054; 019 FR-004 amended)
@@ -248,6 +252,7 @@ Singleton {
         readonly property string lockingIn: "Locking in %1 s."          // the idle warning
         readonly property string stay: "Move the mouse or press a key to stay."
         readonly property string didNotSleep: "The computer didn't sleep: %1 held it."     // %1 = who
+        readonly property string tooHot: "The computer got too hot with the lid closed (%1 °C) and went to sleep."     // %1 = °C (FR-090)
         readonly property string keyEnter: "Enter"
         readonly property string unlock: "Unlock"
         readonly property string keyEsc: "Esc"

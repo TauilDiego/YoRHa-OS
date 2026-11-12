@@ -103,7 +103,7 @@ Singleton {
     }
     function levelOf(key: string): var {
         if (key === "lid")                       // spec 017
-            return Lid.hasLid ? String(Strings.settings.power.lidActions[Lid.action] ?? "") : "";
+            return Lid.hasLid ? Lid.actionLabel() : "";     // FR-090: "Lock only (on AC)", "Suspend (on battery)"
         if (key === "profile")
             return !hasDaemon ? null : asked !== "" ? asked : realProfile;
         const bat = Battery.bat;

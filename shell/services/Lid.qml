@@ -25,6 +25,11 @@ import "../strings"
 //     it on by itself on a key or motion, so a guard turns it off again within 1 s). No FR-043 request and no
 //     FR-052 transmission then. With another screen on nothing changes (FR-042); with the person's lid bind,
 //     the product does nothing on the lid (their bind runs, FR-083).
+//   * Never sleep is safe in a bag (amendment of 12.11, FR-090): the lid is held only on AC power (Battery.onAC).
+//     On battery, closing the lid follows the system's rule (it suspends); going on battery with the lid already
+//     closed lets go of the hold and asks for the sleep within 5 s by FR-043's path (which asks logind once more
+//     whether the lid is closed). And with the lid closed, Thermal reads the temperatures every 15 s: one over its
+//     limit suspends, on AC too.
 Singleton {
     id: root
 
@@ -90,9 +95,15 @@ Singleton {
         return "nothing";
     }
     readonly property string ruleLid: String(Logind.rule?.lid ?? "suspend")
-    // Never sleep is on (FR-079): without another screen, closing the lid only locks (FR-084).
+    // Never sleep is on (FR-079): without another screen, closing the lid only locks (FR-084), on AC (FR-090).
     readonly property bool neverSleep: Settings.powerNeverSleep
-    readonly property string aloneAction: neverSleep ? "lockOnly" : actionOfRule(ruleLid)
+    readonly property bool onAC: Battery.onAC
+    // The mode holds the lid now: on, and on AC (FR-090). On battery the system's rule, as with the mode off.
+    readonly property bool neverHolds: neverSleep && onAC
+    // Why the lid is (or isn't) held: off, fixture, battery, refused, held, pending (asked, not in logind's list yet).
+    readonly property string holdReason: !neverSleep ? "off" : Fixtures.active ? "fixture" : !onAC ? "battery"
+        : Logind.lidHoldRefused !== "" ? "refused" : Logind.holdingLid ? "held" : "pending"
+    readonly property string aloneAction: neverHolds ? "lockOnly" : actionOfRule(ruleLid)
     readonly property string action: personBind ? "personConfig" : otherScreenOn ? "turnOff" : aloneAction
     // The machine stays awake with the lid closed and no other screen (FR-047, FR-084).
     readonly property bool staysAwake: !personBind && ["lockOnly", "nothing"].includes(aloneAction)
@@ -116,12 +127,12 @@ Singleton {
     property bool neverDuringClosure: false
     onAloneClosedChanged: {
         if (aloneClosed) {
-            neverDuringClosure = neverSleep;
+            neverDuringClosure = neverHolds;
             aloneAt = Date.now();
             aloneCount = readCount();
             sleptWhileAlone = false;
-            console.info(`lid: closed with no other screen (rule ${ruleLid}${ruleExternal !== "" ? ", on external power " + ruleExternal : ""}${neverSleep ? ", Never sleep on" : ""}); sleep count ${aloneCount}`);
-            if (!neverSleep)
+            console.info(`lid: closed with no other screen (rule ${ruleLid}${ruleExternal !== "" ? ", on external power " + ruleExternal : ""}${neverSleep ? ", Never sleep on, " + (onAC ? "on AC" : "on battery") : ""}); sleep count ${aloneCount}`);
+            if (!neverHolds)
                 askTimer.restart();
             return;
         }
@@ -131,7 +142,7 @@ Singleton {
         const slept = sleptWhileAlone || (aloneCount >= 0 && count > aloneCount);
         console.info(`lid: ${closed ? "another screen came" : "opened"} after ${Math.round(ms / 1000)} s closed with no other screen; ${slept ? "the machine slept" : "it didn't sleep"} (count ${aloneCount} → ${count})`);
         // FR-052: it should have slept (the rule says so) and had the time to. Not with Never sleep (FR-082).
-        if (!slept && canAsk && ms >= didNotSleepAfter && !neverDuringClosure && !neverSleep)
+        if (!slept && canAsk && ms >= didNotSleepAfter && !neverDuringClosure && !neverHolds)
             whoHeld.start();
     }
     // A machine that sleeps goes within a couple of seconds (logind), or after the product asked (5 s).
@@ -152,19 +163,22 @@ Singleton {
             }
         }
     }
-    onNeverSleepChanged: {
-        if (neverSleep) {
+    onNeverHoldsChanged: {
+        if (neverHolds) {
             neverDuringClosure = neverDuringClosure || aloneClosed;
             askTimer.stop();
         } else if (aloneClosed) {
-            // Turned off with the lid closed: the system's rule again (FR-086); the request of FR-043 if it doesn't come.
+            // Turned off, or on battery now (FR-090), with the lid closed: the system's rule again (FR-086); Logind lets go
+            // of the hold, and the request of FR-043 comes in 5 s if logind doesn't put it to sleep first.
+            console.info(`lid: ${neverSleep ? "on battery with the lid closed and Never sleep on: the lid is let go; asking for the sleep in " + askAfter / 1000 + " s if it doesn't come (FR-090)" : "Never sleep went off with the lid closed: the system's rule again"}`);
             aloneAt = Date.now();
             aloneCount = readCount();
+            sleptWhileAlone = false;
             askTimer.restart();
         }
     }
     function askForSleep(): void {
-        if (!aloneClosed || neverSleep)
+        if (!aloneClosed || neverHolds)
             return;
         // FR-089: never with logind saying open (aloneClosed already follows it; this says so in the log).
         if (!Logind.lidClosed) {
@@ -183,11 +197,38 @@ Singleton {
             return;
         }
         const verb = actionOfRule(ruleLid) === "hibernate" ? "hibernate" : "suspend";
-        lastAsk = { at: Date.now(), verb: verb, rule: ruleLid, exit: null };
+        lastAsk = { at: Date.now(), verb: verb, rule: ruleLid, why: "lid", exit: null };
         console.info(`lid: closed with no other screen and still awake after ${askAfter / 1000} s; asking logind to ${verb} (FR-043)`);
+        runAsk(verb);
+    }
+    function runAsk(verb: string): void {
         // logind asked once more right before (FR-089): a lid opened a moment ago never gets a suspend.
         sleepAsk.command = ["sh", "-c", 'busctl --system get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager LidClosed | grep -qx "b true" || { echo "logind says the lid is open; not asked" >&2; exit 3; }; exec systemctl --no-ask-password "$1"', "sh", verb];
         sleepAsk.running = true;
+    }
+    // --- the thermal guard (FR-090) ------------------------------------------------------------------------
+    // Too hot with the lid closed and Never sleep on (on AC; on battery the machine is already going to sleep): the
+    // system is asked to suspend, whatever its rule for the lid (the mode is the product's), and a transmission says
+    // why when the machine comes back. Not again while a request is running; after a wake, the next reading decides.
+    property var lastThermal: null
+    Connections {
+        target: Thermal
+        function onTooHot(s: var): void {
+            root.askForHeat(s);
+        }
+    }
+    function askForHeat(s: var): void {
+        if (!aloneClosed || !neverSleep || sleepAsk.running)
+            return;
+        if (!Logind.lidClosed) {
+            console.info("lid: too hot, but logind says the lid is open: not asking (FR-089)");
+            return;
+        }
+        lastThermal = { at: Date.now(), sensor: String(s.name), id: String(s.id), temp: s.temp, limit: s.limit };
+        lastAsk = { at: Date.now(), verb: "suspend", rule: ruleLid, why: "thermal", exit: null };
+        console.info(`lid: too hot with the lid closed: ${s.name} at ${Number(s.temp).toFixed(1)} °C (limit ${Number(s.limit).toFixed(1)} °C); asking logind to suspend (FR-090)`);
+        NotifyStore.system(Product.pretty, Strings.lock.tooHot.arg(Math.round(Number(s.temp))), "normal", false);
+        runAsk("suspend");
     }
     Process {
         id: sleepAsk
@@ -240,7 +281,7 @@ Singleton {
     }
 
     // --- Never sleep on the lid (FR-082) ------------------------------------------------------------------
-    readonly property bool lockOnLid: neverSleep && aloneClosed
+    readonly property bool lockOnLid: neverHolds && aloneClosed
     // The built-in screen: the compositor side's; without it, the only screen there is.
     function innerName(): string {
         const n = String(comp?.inner ?? "");
@@ -365,13 +406,28 @@ Singleton {
         const P = Strings.settings.power;
         const rows = [
             { label: P.withScreen, value: personBind ? P.lidActions.personConfig : P.lidActions.turnOff },
-            { label: P.withoutScreen, value: personBind ? P.lidActions.personConfig : P.lidActions[aloneAction] }
+            { label: P.withoutScreen, value: personBind ? P.lidActions.personConfig : aloneLabel() }
         ];
         if (sleepModes.inUse !== "")
             rows.push({ label: P.sleepMode, value: String(P.sleepModeNames[sleepModes.inUse] ?? sleepModes.inUse) });
         if (lastHwSleep !== null)
             rows.push({ label: P.lastSleep, value: `${Math.round(Number(lastHwSleep) / 1e6)} s` });
         return rows;
+    }
+    // What closing the lid with no other screen does, in words: with Never sleep on, where the power comes from says
+    // (FR-090): "Lock only (on AC)", "Suspend (on battery)".
+    function aloneLabel(): string {
+        const P = Strings.settings.power;
+        if (!neverSleep)
+            return String(P.lidActions[aloneAction] ?? "");
+        return onAC ? P.lockOnlyOnAC : P.onBattery.arg(String(P.lidActions[aloneAction] ?? ""));
+    }
+    // The value of the row (SysPower): the action, in the words of the card.
+    function actionLabel(): string {
+        const P = Strings.settings.power;
+        if (personBind || otherScreenOn)
+            return String(P.lidActions[action] ?? "");
+        return aloneLabel();
     }
     // The card's note: just copied; the machine stays awake (FR-047); deep is there and not in use (FR-049).
     function note(): string {
@@ -382,7 +438,7 @@ Singleton {
         if (neverSleep && Logind.lidHoldRefused !== "")
             return Strings.settings.power.lidHoldRefused;
         if (neverSleep && !personBind)
-            return Strings.settings.power.neverSleepNote;
+            return onAC ? Strings.settings.power.neverSleepNote : Strings.settings.power.neverSleepBattery;
         if (staysAwake)
             return Strings.settings.power.staysAwake;
         return deepOffer ? Strings.settings.power.deepOffer : "";
@@ -431,7 +487,11 @@ Singleton {
             action: action,
             rule: Logind.rule,
             staysAwake: staysAwake,
-            neverSleep: { on: neverSleep, holding: Logind.holdingLid, refused: Logind.lidHoldRefused, lockOnLid: lockOnLid, innerOff: innerOff },
+            neverSleep: { on: neverSleep, holding: Logind.holdingLid, refused: Logind.lidHoldRefused, lockOnLid: lockOnLid, innerOff: innerOff,
+                          holds: neverHolds, lidHoldReason: holdReason },
+            power: { onAC: onAC, source: Battery.acSource },
+            thermal: Thermal.dump(),
+            lastThermal: lastThermal,
             canAsk: canAsk,
             aloneClosed: aloneClosed,
             lastAsk: lastAsk,

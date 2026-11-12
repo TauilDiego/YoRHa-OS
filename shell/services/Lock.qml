@@ -1111,7 +1111,7 @@ Singleton {
             trianglesOk: trianglesOk,
             lockedHint: Logind.lockedHint,
             holdingSleep: Logind.holdingSleep,
-            neverSleep: { on: Settings.powerNeverSleep, holding: Logind.holdingLid, refused: Logind.lidHoldRefused },
+            neverSleep: { on: Settings.powerNeverSleep, holding: Logind.holdingLid, refused: Logind.lidHoldRefused, onAC: Battery.onAC },
             wake: {
                 stage: wakeStage,
                 surfaces: lockSurfaces,

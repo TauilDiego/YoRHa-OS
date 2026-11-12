@@ -21,6 +21,7 @@ import Quickshell.Io
 //   `block`, and never `sleep`: POWER › Suspend, `systemctl suspend` and UPower's critical battery action still
 //   put the machine to sleep. Taken first thing at start; asked again 1 s after it ends on its own; a refusal at
 //   birth (polkit) is kept in lidHoldRefused and not retried until the row is turned off and on again.
+//   Only on AC power (FR-090, Battery.onAC): on battery nothing is held, so the lid suspends as the system says.
 // - Tells Lock about the sleep and the wake (Lock.sleepStarting(), Lock.woke()): its wake guard and the
 //   watch over the lock surfaces' frames (FR-075 to FR-077).
 // - The machine slept with the shell down (FR-040, B3b): /sys/power/suspend_stats/success is kept in
@@ -123,7 +124,8 @@ Singleton {
     }
 
     // --- the lid hold (Never sleep, FR-081) --------------------------------------------------------------
-    readonly property bool lidHoldWanted: !Fixtures.active && Settings.powerNeverSleep
+    // Only on AC power (FR-090): on battery the lid follows the system's rule, and going on battery lets it go.
+    readonly property bool lidHoldWanted: !Fixtures.active && Settings.powerNeverSleep && Battery.onAC
     readonly property bool holdingLid: lidHold.running
     // logind's refusal (polkit), or "": not asked again until the mode goes off.
     property string lidHoldRefused: ""
@@ -555,7 +557,7 @@ Singleton {
             sleepCount: sleepCount,
             savedSleepCount: savedSleepCount,
             holdingSleep: holdingSleep,
-            neverSleep: { on: Settings.powerNeverSleep, holding: holdingLid, refused: lidHoldRefused },
+            neverSleep: { on: Settings.powerNeverSleep, holding: holdingLid, refused: lidHoldRefused, onAC: Battery.onAC },
             holdWanted: holdWanted,
             sleeping: sleeping,
             gaveUp: gaveUp,

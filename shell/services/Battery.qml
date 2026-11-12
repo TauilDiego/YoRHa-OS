@@ -8,6 +8,11 @@ import "../strings"
 
 // Battery Reading of UPower's display device (research R2), or the "battery" fixture
 // (null = no battery, or { percent, charging }). No battery → available false.
+// The power source (spec 017, FR-090): onAC, which Never sleep's lid hold depends on. UPower's OnBattery when its
+// daemon is there; without it, the Mains supplies of /sys/class/power_supply (type Mains, online), read every 3 s
+// while Never sleep is on; a machine with neither counts as on AC (a desktop). YORHA_POWER_SOURCE (environment only,
+// never in the catalog, like FR-072's YORHA_IDLE_SCALE) names a file whose text is "ac" or "battery": the lab's VM
+// has no battery, and this is how it goes on and off AC.
 Singleton {
     id: root
 
@@ -44,6 +49,52 @@ Singleton {
     FileView {
         id: upowerService
         path: "/usr/share/dbus-1/system-services/org.freedesktop.UPower.service"
+        blockLoading: true     // known before the first lid hold (FR-087): never a moment "on AC" by default
         printErrors: false
+    }
+
+    // --- the power source (FR-090) -------------------------------------------------------------------------
+    readonly property string testFile: String(Quickshell.env("YORHA_POWER_SOURCE") ?? "")
+    readonly property string acSource: testFile !== "" ? "test" : upowerInstalled ? "upower" : sysMains ? "sysfs" : "none"
+    readonly property bool onAC: {
+        switch (acSource) {
+        case "test":
+            return String(testSource.text() ?? "").trim() !== "battery";
+        case "upower":
+            return !UPower.onBattery;
+        case "sysfs":
+            return sysOnline;
+        }
+        return true;
+    }
+    onOnACChanged: console.info(`battery: ${onAC ? "on AC power" : "on battery"} (${acSource})`)
+    FileView {
+        id: testSource
+        path: root.testFile
+        blockLoading: true
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+    }
+    // Without UPower: a Mains supply in /sys/class/power_supply, and whether one is online.
+    property bool sysMains: false
+    property bool sysOnline: true
+    Process {
+        id: sysRead
+        command: ["sh", "-c", 'for s in /sys/class/power_supply/*; do [ "$(cat "$s/type" 2>/dev/null)" = Mains ] && echo "m $(cat "$s/online" 2>/dev/null)"; done; true']
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const lines = String(text).split("\n").filter(l => l.startsWith("m "));
+                root.sysMains = lines.length > 0;
+                root.sysOnline = lines.length === 0 || lines.some(l => l.trim() === "m 1");
+            }
+        }
+    }
+    Timer {
+        interval: 3000
+        repeat: true
+        triggeredOnStart: true
+        running: root.testFile === "" && !root.upowerInstalled && Settings.powerNeverSleep && !Fixtures.active
+        onTriggered: if (!sysRead.running) sysRead.running = true
     }
 }
