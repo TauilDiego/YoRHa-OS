@@ -400,6 +400,19 @@ Scope {
             anchors.fill: parent
             focus: view.takesKeys
             Component.onCompleted: if (view.takesKeys) forceActiveFocus()
+            // FR-078: when the seat loses its keyboard and gets it back (a VT switch; nvidia-sleep.sh does one
+            // around every suspend), Qt deactivates this window and never activates it again, though the
+            // compositor gives the surface the new keyboard and sends it the keys: with no active focus item they
+            // reach nothing (11.11, the owner's notebook; reproduced in the VM with chvt, in any Quickshell lock).
+            // So the focus comes back as soon as it goes while the session is locked: the keys then reach this
+            // item even in an inactive window (Serpantinum's lock screen does the same).
+            onActiveFocusChanged: if (!activeFocus && view.takesKeys && Lock.sessionLocked) Qt.callLater(keys.takeBack)
+            function takeBack(): void {
+                if (activeFocus || !view.takesKeys || !Lock.sessionLocked)
+                    return;
+                forceActiveFocus();
+                console.info("lock: the keys taken back on " + view.screenName + " (its window lost the focus)");
+            }
             Keys.onPressed: event => {
                 event.accepted = true;
                 Lock.keyArrived();
