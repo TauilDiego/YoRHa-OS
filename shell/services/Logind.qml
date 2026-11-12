@@ -55,6 +55,8 @@ Singleton {
     // The lid's properties (B12); with the fixture, its values.
     readonly property bool lidClosed: lidFixed ? lidFixture.closed === true : liveLidClosed
     property bool liveLidClosed: false
+    // The manager's properties came in once (until then LidClosed is only the default: open).
+    property bool propsRead: false
     readonly property bool docked: lidFixed ? lidFixture.otherScreenOn === true : liveDocked
     property bool liveDocked: false
     // { lid, docked, external }: HandleLidSwitch, HandleLidSwitchDocked, HandleLidSwitchExternalPower
@@ -202,6 +204,9 @@ Singleton {
             sleeping = false;
             gaveUp = false;
             countRead("wake");
+            // FR-089: the lid's state read again after every wake (a change while asleep reaches the monitor late, if at all).
+            if (!propsQuery.running)
+                propsQuery.running = true;
             syncHold();
             // The lock's wake watch (its surfaces' frames, the guard, the key hint).
             Lock.woke();
@@ -286,7 +291,14 @@ Singleton {
     Timer {
         id: monitorAgain
         interval: 2000
-        onTriggered: if (!Fixtures.active && !monitor.running) monitor.running = true
+        onTriggered: {
+            if (!Fixtures.active && !monitor.running) {
+                monitor.running = true;
+                // what changed while no monitor ran (LidClosed above all, FR-089)
+                if (!propsQuery.running)
+                    propsQuery.running = true;
+            }
+        }
     }
 
     // "auto" (no XDG_SESSION_ID) resolved to the session's real path, for the signals.
@@ -324,6 +336,7 @@ Singleton {
         try {
             const v = lines.map(l => JSON.parse(l).data);
             liveLidClosed = v[0] === true;
+            propsRead = true;
             liveDocked = v[1] === true;
             liveRule = { lid: String(v[2]), docked: String(v[3]), external: String(v[4]) };
             const us = Number(v[5]);

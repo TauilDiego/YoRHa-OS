@@ -10,6 +10,9 @@
 #                 adds, after those four: `hyprctl devices -j` (the lid switch's name, where the Lua has no
 #                 hl.get_devices) and logind's LidClosed (busctl), so a session that starts with the lid
 #                 closed follows the lid's rule from the start (FR-045).
+#   lid [token]   logind's LidClosed alone, in $XDG_RUNTIME_DIR/<name>/lid-logind.lua (by mv): the compositor side
+#                 asks for it every few seconds while it thinks the lid is closed, so a lid opened while the seat
+#                 was off (the switch event lost, spec 017 FR-089) is seen. Read only; no hyprctl at all.
 #   forget        sets the saved arrangements aside (displays.lua → displays.lua.bak), with no compositor
 #                 and no shell, e.g. from a TTY; the person's rules hold from the next login or reload (FR-028).
 #   dump          the compositor side's status(), as JSON, for tests with the shell down.
@@ -104,6 +107,19 @@ cmd_displays_sync() {
     mv -f -- "$tmp" "$file"
 }
 
+cmd_displays_lid() {
+    local token=${1:-} session=${HYPRLAND_INSTANCE_SIGNATURE:-} file dir tmp
+    [[ -z $token || $token =~ ^[A-Za-z0-9_-]{1,64}$ ]] || yorha_fail "displays lid: a token is letters, digits, - and _"
+    [[ $session =~ ^[A-Za-z0-9_]+$ ]] || yorha_fail "displays lid: not in a Hyprland session"
+    file="${XDG_RUNTIME_DIR:-/tmp}/$YORHA_NAME/lid-logind.lua"
+    dir=${file%/*}
+    mkdir -p -m 700 "$dir"
+    tmp=$(mktemp "$dir/.lid-logind.XXXXXX")
+    printf 'return { session = "%s", token = "%s", t = %s, lid_closed = %s }\n' \
+        "$session" "$token" "$(date +%s)" "$(displays_lid_closed)" > "$tmp"
+    mv -f -- "$tmp" "$file"
+}
+
 cmd_displays_forget() {
     local f
     f=$(displays_state_file)
@@ -131,6 +147,7 @@ cmd_displays_dump() {
 cmd_displays() {
     case ${1:-} in
         sync) shift; cmd_displays_sync "$@" ;;
+        lid) shift; cmd_displays_lid "$@" ;;
         forget) cmd_displays_forget ;;
         dump) cmd_displays_dump ;;
         *) usage ;;

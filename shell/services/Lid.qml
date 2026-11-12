@@ -48,9 +48,28 @@ Singleton {
     // A lid switch in the compositor, a lid logind saw closing, or the fixture's.
     readonly property bool hasLid: lidFixed ? lidFixture.hasLid !== false : ((comp?.hasLid === true) || logindSawLid)
     readonly property bool personBind: lidFixed ? lidFixture.personBind === true : (comp?.personBind === true)
-    // Closed: the compositor side's own switch binds; with the person's bind (or without that side), logind's.
-    readonly property bool closed: lidFixed ? lidFixture.closed === true
-        : (comp && !personBind && (comp.registered ?? []).length > 0 ? comp.closed === true : Logind.lidClosed)
+    // Closed (FR-089, fix of 12.11): logind's LidClosed, which logind reads from the switch itself, is the truth. The
+    // compositor side's word (its own switch binds) can go stale: a switch event lost while the seat was off (the
+    // owner's nvidia-suspend switches to VT 63 around every suspend, and an "open" while there never reaches
+    // Hyprland) left it "closed" for hours with the lid open, and the shell asked for a suspend, or locked on every
+    // unlock with Never sleep. That side still says which switch, the person's bind and the built-in screen; when its
+    // closed disagrees with logind for a while, a line in the log, and logind wins.
+    readonly property bool compSays: !!comp && !personBind && (comp.registered ?? []).length > 0
+    readonly property bool compClosed: compSays && comp.closed === true
+    readonly property bool closed: lidFixed ? lidFixture.closed === true : Logind.lidClosed
+    readonly property bool disagree: !lidFixed && compSays && Logind.propsRead && compClosed !== Logind.lidClosed
+    property int disagreements: 0
+    onDisagreeChanged: disagree ? disagreeTimer.restart() : disagreeTimer.stop()
+    Timer {
+        id: disagreeTimer
+        interval: 2000     // the two hear the same switch: apart for a moment on every change, never for 2 s
+        onTriggered: {
+            if (!root.disagree)
+                return;
+            root.disagreements++;
+            console.info(`lid: the compositor side says ${root.compClosed ? "closed" : "open"}, logind says ${Logind.lidClosed ? "closed" : "open"}; following logind (FR-089)`);
+        }
+    }
     // Another screen on besides the built-in one, in the arrangement in effect (FR-041), as that side sees it.
     readonly property bool otherScreenOn: lidFixed ? lidFixture.otherScreenOn === true : (comp?.otherOn === true)
 
@@ -147,6 +166,11 @@ Singleton {
     function askForSleep(): void {
         if (!aloneClosed || neverSleep)
             return;
+        // FR-089: never with logind saying open (aloneClosed already follows it; this says so in the log).
+        if (!Logind.lidClosed) {
+            console.info("lid: logind says the lid is open: not asking (FR-089)");
+            return;
+        }
         // A timer late by much more than 5 s: the machine slept in between (timers stop with it).
         if (Date.now() - aloneAt > askAfter + 10000 || sleptWhileAlone || readCount() > aloneCount) {
             sleptWhileAlone = true;
@@ -161,7 +185,8 @@ Singleton {
         const verb = actionOfRule(ruleLid) === "hibernate" ? "hibernate" : "suspend";
         lastAsk = { at: Date.now(), verb: verb, rule: ruleLid, exit: null };
         console.info(`lid: closed with no other screen and still awake after ${askAfter / 1000} s; asking logind to ${verb} (FR-043)`);
-        sleepAsk.command = ["systemctl", "--no-ask-password", verb];
+        // logind asked once more right before (FR-089): a lid opened a moment ago never gets a suspend.
+        sleepAsk.command = ["sh", "-c", 'busctl --system get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager LidClosed | grep -qx "b true" || { echo "logind says the lid is open; not asked" >&2; exit 3; }; exec systemctl --no-ask-password "$1"', "sh", verb];
         sleepAsk.running = true;
     }
     Process {
@@ -412,6 +437,10 @@ Singleton {
             lastAsk: lastAsk,
             compositor: Compositor.lidState,
             logindClosed: Logind.lidClosed,
+            logindRead: Logind.propsRead,
+            compositorClosed: compClosed,
+            disagree: disagree,
+            disagreements: disagreements,
             fixture: lidFixed
         };
     }

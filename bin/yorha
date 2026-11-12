@@ -22,7 +22,7 @@ usage() {
     cat >&2 <<USAGE
 usage: $YORHA_CMD version | status | channel [stable|testing] | update [--check [--json]] | rollback | migrate
        $YORHA_CMD shell start|restart | ipc <args…> | boot-login install|uninstall|status | uninstall
-       $YORHA_CMD displays sync|forget|dump
+       $YORHA_CMD displays sync|lid|forget|dump
 USAGE
     exit 2
 }

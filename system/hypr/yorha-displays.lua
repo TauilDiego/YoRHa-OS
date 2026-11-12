@@ -1548,6 +1548,12 @@ end
 --     reads it back after a reload, which resets every Lua global. Never in the 018 state file.
 --   * YORHA_LID_OUTPUT, a global set before the include, names the built-in screen (tests: a VM has no
 --     eDP); YORHA_LID_SWITCH names the switch.
+--   * logind's LidClosed is the truth (FR-089, fix of 12.11): a switch event can be lost while the seat is off
+--     (the owner's nvidia-suspend switches to VT 63 around every suspend; the lid opened while there, and
+--     Hyprland, given its devices back, never heard it), and the memory then said "closed" for hours with the
+--     lid open. So it is checked against logind after the read (start, reload: the helper's LidClosed) and,
+--     while this side thinks the lid is closed, every few seconds by `yorha displays lid` (one busctl, no
+--     hyprctl): logind saying open is the lid opening (the built-in screen back on, as on the real event).
 Y.lid = { closed = false, offByLid = "", personBind = false, personBinds = {}, device = "", registered = {},
           seen = false, otherOn = false, ws = {}, active = nil, unmirrored = {}, seq = 0 }
 local LID = Y.lid
@@ -1653,7 +1659,7 @@ function Y.lid_status()
     session = Y.session, version = Y.version, seq = LID.seq,
     hasLid = has or LID.seen, closed = LID.closed, offByLid = LID.offByLid, personBind = LID.personBind,
     personBinds = arr(LID.personBinds), device = dev, inner = inner and inner.name or "", otherOn = LID.otherOn,
-    registered = reg, last = LID.last, at = os.time(),
+    registered = reg, last = LID.last, at = os.time(), check = LID.check, reconciled = LID.reconciled,
     memory = string.format("closed=%s;off=%s;ws=%s;active=%s;mirror=%s", tostring(LID.closed), LID.offByLid,
                            table.concat(ws, ","), tostring(LID.active or ""), table.concat(um, ",")),
   }
@@ -1777,11 +1783,57 @@ local function lid_event(closed)
     if closed then
       LID.closed = true
       Y.lid_apply("lid")
+      Y.lid_watch()
     else
       Y.lid_open("lid")
     end
   end
 end
+-- FR-089: while the lid is closed here, logind is asked every LID_CHECK_MS (a chain of oneshot timers, one
+-- chain at a time; a reload resets the Lua and the read starts it again). The helper writes lid-logind.lua;
+-- this side looks for its token every 100 ms, up to 2 s. logind saying open: the lid opened (Y.lid_open, as
+-- the real event); closed or no answer: nothing changes.
+local LID_CHECK_MS = 3000
+Y.lid_check_path = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/" .. NAME .. "/lid-logind.lua"
+do
+  local cmd, n = Y.helper:gsub(" displays sync$", " displays lid")
+  Y.lid_helper = YORHA_DISPLAYS_LID_HELPER or (n == 1 and cmd or nil)
+end
+LID.checks = 0
+local function lid_check_poll(token, n)
+  hl.timer(function()
+    local text = read_file(Y.lid_check_path)
+    if not (text and text:find('token = "' .. token .. '"', 1, true)) then
+      if n < 20 then lid_check_poll(token, n + 1) else LID.check = { status = "timeout", at = os.time() } end
+      return
+    end
+    local f = sandboxed(text, "lid-logind")
+    if not f or f.session ~= Y.session then LID.check = { status = "unreadable", at = os.time() }; return end
+    LID.check = { status = "ok", at = os.time(), logind = f.lid_closed }
+    if f.lid_closed == false and LID.closed and not LID.personBind then
+      LID.reconciled = { at = os.time(), why = "check" }
+      Y.lid_open("logind")
+    end
+  end, { timeout = 100, type = "oneshot" })
+end
+function Y.lid_check()
+  if not Y.lid_helper or not LID.closed or LID.personBind then return end
+  LID.checks = LID.checks + 1
+  local token = string.format("l%d-%d", os.time(), LID.checks)
+  if pcall(hl.exec_cmd, Y.lid_helper .. " " .. token) then lid_check_poll(token, 0) end
+end
+LID.watch_gen = 0
+function Y.lid_watch()
+  LID.watch_gen = LID.watch_gen + 1
+  local gen = LID.watch_gen
+  local function tick()
+    if gen ~= LID.watch_gen or not LID.closed or LID.personBind then return end
+    Y.lid_check()
+    hl.timer(tick, { timeout = LID_CHECK_MS, type = "oneshot" })
+  end
+  hl.timer(tick, { timeout = LID_CHECK_MS, type = "oneshot" })
+end
+
 -- After the read: the binds, unless the person's file has its own.
 local function lid_register()
   local dev = lid_device()
@@ -1813,7 +1865,8 @@ function Y.restore(why)
     if f and type(f.lid_closed) == "boolean" then
       if f.lid_closed and not LID.closed then LID.closed = true; LID.seen = true end
       if not f.lid_closed and LID.closed then
-        Y.lid_open(why)          -- opened while the config was read again
+        LID.reconciled = { at = os.time(), why = why }
+        Y.lid_open(why)          -- opened while the config was read again, or the memory was stale (FR-089)
         return n
       end
     end
@@ -1822,6 +1875,7 @@ function Y.restore(why)
   if why ~= "lid" then
     if LID.closed then Y.lid_apply(why) else write_lid() end
   end
+  if LID.closed and (why == "start" or why == "reload") then Y.lid_watch() end
   return n
 end
 -- status() carries the lid too.
