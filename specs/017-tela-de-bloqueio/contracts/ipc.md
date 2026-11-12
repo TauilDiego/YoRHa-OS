@@ -37,3 +37,11 @@ restart` (que já existe) e a senha na tela de bloqueio, ou encerrar a sessão.
   modo está ligado; o valor gravado aparece onde já aparece (o `settings.json`).
 - Nenhum comando novo: o modo liga e desliga pela linha, pelo `shell.json` ou por `yorha ipc settings set power.neverSleep
   true|false` (o `settings set` da 013, que já pega toda chave de `Settings.keys`).
+
+## Emenda de 12.11: o estado da tampa (FR-089)
+
+- `lid dump`: `closed` é o `LidClosed` do logind; ganha `logindRead` (as propriedades do logind já chegaram), `compositorClosed`
+  (o "fechada" do `lid.json`, quando o lado do compositor tem o switch), `disagree` e `disagreements` (quantas vezes os dois
+  discordaram por mais de 2 s).
+- CLI: `yorha displays lid [token]` escreve só o `LidClosed` em `$XDG_RUNTIME_DIR/yorha-shell/lid-logind.lua` (o lado do
+  compositor pede, enquanto acha a tampa fechada). Só leitura.

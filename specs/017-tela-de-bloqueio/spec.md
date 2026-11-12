@@ -2,7 +2,7 @@
 
 **Feature Branch**: `017-tela-de-bloqueio` (hoje sai da `main` antiga, 070ea6c; o plano parte da `019-sistema-real`)
 
-**Created**: 2026-11-02 · **Revisada**: 2026-11-06 · **Emenda**: 2026-11-12 (Never sleep, FR-079 a FR-088)
+**Created**: 2026-11-02 · **Revisada**: 2026-11-06 · **Emenda**: 2026-11-12 (Never sleep, FR-079 a FR-088; o estado da tampa, FR-089)
 
 **Status**: Rascunho 2, com as decisões do dono de 09.11 (D11 a D14). O dono respondeu as perguntas Q1 a Q4 do `plan.md` em
 09.11 (D14). As sondagens de 09.11 mudaram FR-014, FR-019 a FR-021, FR-031 e FR-055: a FR-021 já está reescrita aqui (Q2); a
@@ -116,6 +116,7 @@ bateria nem luz de tela, e o lab ainda não suspende uma VM (nenhum comando no R
 | A tampa (FR-041 a FR-048) | **Se a B8 provar** uma tampa falsa por `uinput`, a lógica toda | O estado da tampa, se não | Fechar e abrir, com o Dell e sem, desplugar com a tampa fechada, ligar com a tampa fechada |
 | Sono profundo e o aviso (FR-049 a FR-052) | O texto e o comando, pelo modo que a VM mostrar | Os modos (`[s2idle] deep`, só `s2idle`, só `deep`) e a medida do sono | Se a máquina dorme de verdade, a mochila fria, a NVIDIA acordando no `deep` |
 | Never sleep (FR-079 a FR-088, emenda de 12.11) | **De verdade**: a tampa falsa (`uinput`) com o modo ligado, o inibidor na lista do logind, o tempo sem uso encurtado, o shell reiniciado, a `suspend_stats/success` que não muda (`lab/check-017 --only nunca-dormir`, VGA padrão) | — | A tampa fechada 1 min com o modo ligado, no modo seguro (TESTES-DO-DONO) |
+| O estado da tampa (FR-089, emenda de 12.11) | **De verdade**: a tampa falsa fechada e aberta durante a troca de VT da NVIDIA (sem suspender e com uma suspensão de verdade na VGA padrão), o `lid.json` forjado, o shell reiniciado, com Never sleep ligado e desligado (`lab/check-017 --only tampa-presa`) | — | Usar a máquina depois de abrir a tampa: nada suspende, nada tranca sozinho |
 | Bateria e o padrão Never (FR-030) | O caso sem bateria é real | O caso com bateria | O seu notebook |
 | hypridle, hyprlock (FR-053 a FR-056) | **De verdade**, instalados numa camada descartável | — | — |
 | Visual e movimento (FR-008 a FR-013, FR-064) | **De verdade**: `lab/burst`, screenshots, `lab/diffshot` | Os estados, pelas fixtures | Olhar no notebook e no Dell |
@@ -648,6 +649,27 @@ dormir, com tudo rodando por baixo do bloqueio; o desenho foi aprovado por ele e
 - **FR-088**: O `lock dump` e o `lid dump` MUST ganhar `neverSleep: { on, holding, refused }`; o `idle dump`, `suspendOverridden`
   (o modo esmaece Suspend after) com `limits.suspend` nulo; o log MUST escrever quando o inibidor é segurado, solto, recusado e
   pedido de novo, e cada tampa tratada pelo modo ("lid: closed with Never sleep on: locking, built-in off, no sleep").
+
+**O estado da tampa** (emenda de 12.11, `fix-tampa-estado`: no notebook do dono, na 0.0.9, o shell achou a tampa fechada com
+ela aberta. Com Never sleep desligado ele pediu a suspensão com o dono usando a máquina; ligado, trancava e apagava a embutida
+a cada destrave. A causa: o `nvidia-sleep.sh` troca pro VT 63 em toda suspensão, o Hyprland desliga o seat e devolve os
+dispositivos depois, e o libinput não manda nada pra um switch de tampa que volta aberto. A tampa aberta com a máquina
+dormindo nunca chegou ao Hyprland, e o `lid.json` ficou "fechada" das 08:51 até a tarde.)
+
+- **FR-089**: A verdade da tampa MUST ser o `LidClosed` do logind (que o logind lê do próprio switch, como o ACPI). O lado do
+  compositor continua dizendo qual é o switch, o bind da pessoa e a tela embutida, mas o "fechada" dele MUST NOT contrariar o
+  logind:
+  - no shell, a tampa conta como fechada só quando o logind diz fechada. Se o lado do compositor discordar por mais de 2 s, o
+    log escreve uma linha ("lid: the compositor side says closed, logind says open; following logind"), e o `lid dump` ganha
+    `logindRead`, `compositorClosed`, `disagree` e `disagreements`. O shell relê o `LidClosed` depois de cada volta de sono e
+    quando o monitor do logind recomeça;
+  - o pedido de suspensão da FR-043 e a tranca da FR-082 MUST NOT acontecer com o logind dizendo aberta. O pedido confere o
+    `LidClosed` mais uma vez logo antes de chamar o `systemctl`;
+  - o lado do compositor MUST conferir a memória com o logind ao subir e a cada reload (o `LidClosed` do ajudante, FR-045) e,
+    enquanto achar a tampa fechada, a cada 3 s (`yorha displays lid`, um `busctl`, sem `hyprctl`). Fechada na memória e aberta
+    no logind é a tampa abrindo: a embutida apagada pela tampa volta como no evento de verdade, e o `lid.json` diz
+    `last.why = "logind"` e `reconciled`. A tampa fechada sem o evento (o caminho contrário) é vista no reload seguinte;
+  - num lugar onde o logind não vê a tampa, ela não conta como fechada pro shell (o logind também não suspenderia por ela).
 
 **A tampa**
 

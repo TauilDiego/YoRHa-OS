@@ -136,6 +136,20 @@ lendo o `shell.log` ao vivo. Sem o Dell. A versão com o Never sleep instalada p
   trancado.
 - [ ] **(Opcional) O Suspend do menu com o modo ligado.** Never sleep: On, POWER › Suspend: suspende e volta trancado.
 
+## O estado da tampa (fix-tampa-estado, 12.11)
+
+No modo seguro, como o Never sleep. A versão com a FR-089 instalada pelo `yorha update`.
+
+- [ ] **Depois de abrir, nada age sozinho.** Never sleep: Off. Fechar a tampa, deixar suspender, abrir e destravar. Usar a
+  máquina por uns 2 min: nada suspende. `cat $XDG_RUNTIME_DIR/yorha-shell/lid.json` diz `"closed":false` e
+  `busctl get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager LidClosed` diz
+  `b false`. Se o `lid.json` disser `"last":{… "why":"logind"}`, o "abriu" se perdeu na troca de VT e o produto corrigiu
+  sozinho (anotar).
+- [ ] **O mesmo com Never sleep.** Never sleep: On. Fechar, esperar uns 30 s, abrir, destravar e usar por 2 min: não
+  tranca de novo e a tela não apaga. No `shell.log`, nenhum `lid: closed with Never sleep on` depois do destrave.
+- [ ] **A linha de discordância.** `grep -a "following logind" ~/.local/state/yorha-shell/shell.log`: se aparecer, me
+  mandar (é a prova de que a memória do compositor errou e o shell seguiu o logind).
+
 ## Notas da release (rascunho pra junção, T045)
 
 ### Entrega A
@@ -167,3 +181,9 @@ lendo o `shell.log` ao vivo. Sem o Dell. A versão com o Never sleep instalada p
   (`handle-lid-switch`), o mesmo do GNOME e do KDE, e não edita o `logind.conf`. Com o shell fora do ar (um reinício, uma
   queda), vale a regra do sistema por esses segundos: a máquina pode suspender, e volta trancada. A bateria crítica e o
   Suspend do menu continuam suspendendo.
+
+### O estado da tampa (emenda de 12.11)
+
+- **A tampa é a do logind.** Corrigido: depois de uma suspensão com a NVIDIA (que troca de VT), a tampa aberta podia ficar
+  "fechada" pro produto, que então pedia a suspensão com a máquina em uso, ou trancava a cada destrave com Never sleep. Agora
+  vale o que o logind lê do switch, e o lado do compositor confere com ele.

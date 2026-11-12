@@ -34,3 +34,10 @@ traz `hasLid`, `inner` (a embutida), `otherOn`, `registered` e `last`; o estado 
 `$XDG_RUNTIME_DIR/yorha-shell/lid.json` (o shell lê dali, sem `repl`; o Lua relê depois de um reload); os globais de teste
 `YORHA_LID_OUTPUT` e `YORHA_LID_SWITCH`. Na 0.57 o `hl.get_devices()` é uma lista de `HL.Device` (`name`, `type` = `"switch"`);
 o ajudante dá o `hyprctl devices -j` onde ele não existir.
+
+**Emenda de 12.11 (FR-089, `fix-tampa-estado`):** a memória da tampa é conferida com o `LidClosed` do logind ao subir e a cada
+reload (o ajudante) e, enquanto ela diz fechada, a cada 3 s por `yorha displays lid <token>` (`hl.exec_cmd`, o arquivo
+`lid-logind.lua` lido a cada 100 ms até 2 s, como o `displays-sync.lua`). Aberta no logind é `Y.lid_open("logind")`. O
+`lid.json` ganha `check` (`{ status, at, logind }`, a última conferência) e `reconciled` (`{ at, why }`, quando a conferência
+abriu a tampa). Um `YORHA_DISPLAYS_HELPER` de teste desliga a conferência periódica, a menos que `YORHA_DISPLAYS_LID_HELPER`
+também seja posto.
