@@ -93,3 +93,8 @@ suspendido (`/sys/power/suspend_stats/success` igual), e desligar devolve o sono
 - **S3:** com a tampa fechada, mexer o mouse acende a embutida (o `mouse_move_enables_dpms` do Hyprland) e o guarda apaga de novo
   em 0,6 a 0,9 s (4 de 5 movimentos acenderam). **Pisca** por baixo da tampa; vai pro coordenador decidir se fica assim (dentro
   do 1 s da FR-082) ou se a embutida passa a ser desligada pelo lado do compositor.
+- **A recusa do polkit (FR-081):** uma regra de teste negando `org.freedesktop.login1.inhibit-handle-lid-switch` (com o polkit
+  reiniciado) não fez o logind recusar o inibidor do shell na VM, nas duas versões. O caminho da recusa (a nota na linha, sem
+  laço) está no código, mas fica sem prova de lab.
+- **Regressão:** Lid closed passou a ser a 8ª linha de Power; os blocos `contrato`, `deep` e `tampa` da `check-017` (e o
+  `c-lock.sh`) navegavam por 6 setas e foram ajustados pra 7 na `lab-017-sem-suspensao`.
