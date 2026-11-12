@@ -84,3 +84,12 @@ como sempre. Screenshots de Power com o modo ligado e desligado nos dois perfis,
 
 O item "Never sleep" do `TESTES-DO-DONO.md`, no modo seguro: a tampa fechada 1 min com o modo ligado acorda trancada sem ter
 suspendido (`/sys/power/suspend_stats/success` igual), e desligar devolve o sono.
+
+## Resultado das sondagens (12.11, U74, VM `t-u74-56`, Hyprland 0.56.2, `--stdvga`)
+
+- **S1:** o logind aceita o `handle-lid-switch` em `block` do shell (usuário `arch`, sessão gráfica ativa), na lista em ~250 ms.
+- **S2:** com a tampa fechada e o modo ligado, um `kill -9` do shell solta o inibidor, e o logind suspende a VM logo em seguida
+  (contagem 0→1); ao acordar, a sessão volta trancada e o shell novo segura o inibidor de novo. É o limite da FR-087, como previsto.
+- **S3:** com a tampa fechada, mexer o mouse acende a embutida (o `mouse_move_enables_dpms` do Hyprland) e o guarda apaga de novo
+  em 0,6 a 0,9 s (4 de 5 movimentos acenderam). **Pisca** por baixo da tampa; vai pro coordenador decidir se fica assim (dentro
+  do 1 s da FR-082) ou se a embutida passa a ser desligada pelo lado do compositor.
