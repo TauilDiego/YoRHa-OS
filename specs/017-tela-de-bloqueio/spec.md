@@ -2,7 +2,7 @@
 
 **Feature Branch**: `017-tela-de-bloqueio` (hoje sai da `main` antiga, 070ea6c; o plano parte da `019-sistema-real`)
 
-**Created**: 2026-11-02 · **Revisada**: 2026-11-06
+**Created**: 2026-11-02 · **Revisada**: 2026-11-06 · **Emenda**: 2026-11-12 (Never sleep, FR-079 a FR-088)
 
 **Status**: Rascunho 2, com as decisões do dono de 09.11 (D11 a D14). O dono respondeu as perguntas Q1 a Q4 do `plan.md` em
 09.11 (D14). As sondagens de 09.11 mudaram FR-014, FR-019 a FR-021, FR-031 e FR-055: a FR-021 já está reescrita aqui (Q2); a
@@ -89,6 +89,7 @@ Nenhuma com a constituição. Com a 018, a 019 e o que existe:
 - **019, contrato do adaptador:** as capacidades `sessionLock`, `screenPower` e `lidSwitch` (esta já prevista).
 - **018 FR-049, US5.7, SC-006 e FR-031:** ver "Contradições", itens 1 e 5.
 - **007, POWER › Lock:** passa a bloquear de verdade (FR-001).
+- **019, catálogo** *(emenda de 12.11)*: Power ganha Never sleep, e o catálogo do produto ganha mais uma linha.
 - **O rascunho de 02.11:** saem o "depois da 0.1.0", o "nesta semana", o rasgo na senha errada (vira a interferência do boot), a
   entrada "sem glitch" e as duas perguntas FR-002 e FR-010, agora respondidas.
 
@@ -114,6 +115,7 @@ bateria nem luz de tela, e o lab ainda não suspende uma VM (nenhum comando no R
 | As teclas depois de acordar (FR-078) | **De verdade**: a troca de VT da NVIDIA (`chvt 63` e a volta) com a sessão trancada, sem suspender e com suspensões de verdade na VGA padrão (`lab/check-017 --only vt,vt-sono`) | — | Fechar a tampa trancada, abrir e digitar a senha, 3 vezes |
 | A tampa (FR-041 a FR-048) | **Se a B8 provar** uma tampa falsa por `uinput`, a lógica toda | O estado da tampa, se não | Fechar e abrir, com o Dell e sem, desplugar com a tampa fechada, ligar com a tampa fechada |
 | Sono profundo e o aviso (FR-049 a FR-052) | O texto e o comando, pelo modo que a VM mostrar | Os modos (`[s2idle] deep`, só `s2idle`, só `deep`) e a medida do sono | Se a máquina dorme de verdade, a mochila fria, a NVIDIA acordando no `deep` |
+| Never sleep (FR-079 a FR-088, emenda de 12.11) | **De verdade**: a tampa falsa (`uinput`) com o modo ligado, o inibidor na lista do logind, o tempo sem uso encurtado, o shell reiniciado, a `suspend_stats/success` que não muda (`lab/check-017 --only nunca-dormir`, VGA padrão) | — | A tampa fechada 1 min com o modo ligado, no modo seguro (TESTES-DO-DONO) |
 | Bateria e o padrão Never (FR-030) | O caso sem bateria é real | O caso com bateria | O seu notebook |
 | hypridle, hyprlock (FR-053 a FR-056) | **De verdade**, instalados numa camada descartável | — | — |
 | Visual e movimento (FR-008 a FR-013, FR-064) | **De verdade**: `lab/burst`, screenshots, `lab/diffshot` | Os estados, pelas fixtures | Olhar no notebook e no Dell |
@@ -249,7 +251,7 @@ bloqueio.
    ao acordar a tela bloqueia na hora e o log diz o que houve. **Evidência:** log, dump.
 4. **Given** Lock before suspend desligado, **When** o sistema suspende, **Then** não bloqueia. **Evidência:** dump.
 5. **Given** a rodada inteira, **When** `systemd-inhibit --list` é lido de segundo em segundo, **Then** o produto só aparece com
-   `delay`, nunca com `block`. **Evidência:** a lista gravada.
+   `delay`, nunca com `block` (com Never sleep ligado, o `handle-lid-switch` em `block` é a exceção da FR-086). **Evidência:** a lista gravada.
 
 ---
 
@@ -373,6 +375,52 @@ screenshots saem iguais a cada vez.
 3. **Given** o modo de fixtures, **When** ligado, **Then** ele nunca tranca nem destrava a sessão, nunca chama o PAM e nunca suspende.
    **Evidência:** `LockedHint`, `journalctl`, dump.
 
+### User Story 11 - Nunca dormir (Priority: P2) *(emenda de 12.11)*
+
+O dono deixa um download, uma build ou uma sessão de SSH rodando e fecha a tampa sem o Dell. Com SYSTEM › Power › Never sleep
+ligado, a tela tranca e a embutida apaga, mas a máquina não suspende: tudo continua rodando por baixo do bloqueio. Ao abrir, a
+tela de bloqueio pede a senha. O tempo sem uso também só tranca e apaga a tela. Desligando a linha, tudo volta a ser como antes.
+
+**Why this priority**: É um pedido do dono (12.11). O padrão continua sendo dormir (Off), por causa da mochila quente (D2).
+
+**Independent Test**: Na VM com a VGA padrão (`lab/up --stdvga`), a tampa falsa e os tempos encurtados: ligar o modo, fechar a
+tampa, deixar parada; conferir a lista do logind, a `suspend_stats/success` e o dump.
+
+**Acceptance Scenarios**:
+
+1. **Given** Never sleep ligado, nenhuma outra tela e a tampa aberta, **When** a tampa fecha e fica fechada 1 min, **Then** a
+   sessão tranca com o corte, a embutida apaga (`dpmsStatus` 0), nada suspende (`/sys/power/suspend_stats/success` igual), e
+   nenhuma transmissão "didn't sleep" aparece ao abrir; **When** a tampa abre, **Then** a embutida acende na tela de bloqueio, e
+   a senha destrava. **Evidência:** dump, `monitors all -j`, a contagem antes e depois, `lab/burst` ao abrir.
+2. **Given** Never sleep ligado, **When** `systemd-inhibit --list` é lido, **Then** o produto aparece com `handle-lid-switch` em
+   `block` (e o `sleep` em `delay` de sempre, com Lock before suspend), nunca com `sleep` em `block`. **Evidência:** a lista
+   gravada.
+3. **Given** Never sleep ligado, Lock after em 1 min, Screen off after em 2 min e Suspend after em 5 min (encurtados),
+   **When** ninguém mexe por mais de 5 min, **Then** a tela tranca e apaga nos tempos, e nada suspende. **Evidência:** `idle
+   dump` (`events` sem `suspend`), a contagem.
+4. **Given** Never sleep ligado, **When** Power abre, **Then** Suspend after aparece esmaecida com o valor "Never" e o motivo
+   "Never sleep is on."; **When** o modo desliga, **Then** a linha volta com o valor escolhido antes (15 min), sem ter sido
+   gravada como Never. **Evidência:** `settings dump`, o `settings.json`.
+5. **Given** Never sleep ligado e o modo desligado em seguida, **When** a tampa fecha sem outra tela, **Then** volta a regra do
+   sistema (FR-043): tranca com Lock before suspend e suspende; o inibidor `handle-lid-switch` sumiu da lista. **Evidência:** a
+   lista, a contagem, o journal.
+6. **Given** Never sleep ligado, **When** o shell morre (`kill -9`) e o supervisor sobe outro, **Then** o inibidor some com o
+   processo e volta sozinho em até 5 s depois da subida. **Evidência:** a lista gravada a cada segundo, `pgrep`.
+7. **Given** Never sleep ligado, **When** POWER › Suspend (ou `systemctl suspend`), **Then** a máquina suspende como sempre,
+   trancada antes. **Evidência:** a contagem sobe, o journal.
+8. **Given** Never sleep ligado e outra tela ligada, **When** a tampa fecha, **Then** é o caso de hoje (FR-042): só a embutida
+   apaga, nada tranca, nada suspende. **Evidência:** `monitors all -j`, `lock dump`.
+9. **Given** Never sleep ligado e a tampa fechada com outra tela, **When** a última tela de fora sai, **Then** a embutida não
+   acende, a sessão tranca e nada suspende (o pedido da FR-043 não sai). **Evidência:** `monitors all -j` durante a saída, dump,
+   a contagem.
+10. **Given** Never sleep ligado, **When** Power › Lid closed abre, **Then** o valor sem outra tela é "Lock only", e a nota diz
+    que a máquina tranca e fica acordada com a tampa fechada. **Evidência:** `settings dump`, screenshot.
+11. **Given** Never sleep ligado e um bind de tampa no arquivo de teste da pessoa, **When** a tampa fecha, **Then** o produto não
+    tranca nem apaga nada (o bind dela roda), o inibidor continua, e a linha diz que a config da pessoa cuida da tampa.
+    **Evidência:** dump, a lista.
+12. **Given** a VM sem tampa (sem a tampa falsa), **When** o modo liga, **Then** só o tempo sem uso muda; Lid closed continua
+    apagada com "No lid on this machine.". **Evidência:** `settings dump`, `idle dump`.
+
 ### Edge Cases
 
 - **Bloquear duas vezes** (o menu e o tempo juntos): uma tela só, sem animação sobre animação.
@@ -401,6 +449,16 @@ screenshots saem iguais a cada vez.
   a FR-078, a tela aparecia e nenhuma tecla chegava nela.
 - **Limite: o bloqueio que não confirma em 5 s antes de dormir:** a máquina dorme assim mesmo, e ao acordar o desktop pode aparecer até a
   tela de bloqueio cobrir. O log diz.
+- **Never sleep e a mochila** (emenda de 12.11): com o modo ligado, a máquina fica acordada com a tampa fechada, esquentando e
+  gastando bateria. A descrição da linha avisa; o padrão continua Off.
+- **Never sleep com a bateria acabando:** a ação da bateria crítica é do sistema (o UPower, pelo `upower.conf` da pessoa) e
+  chama o logind direto; o inibidor da tampa não segura isso, então a máquina suspende (ou hiberna) como sempre (FR-085).
+- **Never sleep e um mouse mexido com a tampa fechada:** o Hyprland acende a tela apagada com o movimento (as opções do arquivo
+  do produto, B7). O shell apaga de novo a embutida em até 1 s (FR-082); pode piscar por baixo da tampa.
+- **Limite: o shell reiniciando com a tampa fechada e Never sleep ligado.** Entre a morte e a volta (segundos), não há inibidor,
+  e o logind pode aplicar a regra dele (suspender). Ao acordar, a sessão volta trancada (FR-040, FR-020). O shell segura o
+  inibidor de novo antes de qualquer outra coisa ao subir (FR-087).
+- **Never sleep com o hypridle rodando** (FR-054): o tempo sem uso é do hypridle; o modo só muda a tampa.
 
 ## Requirements *(mandatory)*
 
@@ -503,7 +561,8 @@ screenshots saem iguais a cada vez.
 - **FR-037**: Com Lock before suspend ligado, o shell MUST segurar o sono com um atraso do logind (`delay`) até a sessão estar trancada, e
   soltar na hora. O produto MUST NOT segurar o sono com `block`, nem tomar o controle da tampa, do botão de energia ou das teclas de
   suspender: assim ele nunca deixa a máquina acordada. Se o bloqueio não confirmar no prazo do sistema (5 s no Arch), a máquina dorme
-  assim mesmo.
+  assim mesmo. *(Emenda de 12.11: com Never sleep ligado, o produto toma a tampa por um inibidor `handle-lid-switch`; ver FR-081 e
+  FR-086. O sono continua só com `delay`.)*
 - **FR-038**: O primeiro quadro depois de acordar MUST ser a tela de bloqueio, pra todo caminho de suspender e de hibernar.
 - **FR-039**: Com a sessão já trancada, o shell MUST soltar o sono na hora.
 - **FR-040**: Se a máquina dormiu com o shell fora do ar e Lock before suspend ligado, o shell MUST trancar ao subir (B3).
@@ -536,6 +595,58 @@ aparecia depois de acordar e nenhuma tecla chegava nela; só o `loginctl unlock-
   Hyprland entrega o teclado novo e as teclas pra superfície do bloqueio, mas o Qt deixa a janela inativa e sem item em foco;
   por isso o item das teclas retoma o foco assim que o perde, enquanto a sessão está trancada (como faz a tela de bloqueio do
   Serpantinum), e o log diz "the keys taken back". Nada disso destrava (Q2).
+
+**Nunca dormir** (emenda de 12.11, `017-sem-suspensao`: o dono quer poder fechar a tampa e deixar o tempo passar sem a máquina
+dormir, com tudo rodando por baixo do bloqueio; o desenho foi aprovado por ele em 12.11, D15)
+
+- **FR-079**: SYSTEM › Power MUST ter a linha **Never sleep** (On/Off, padrão Off; `power.neverSleep`), logo abaixo de Suspend
+  after, valendo na hora, com chave no `shell.json` e de volta ao padrão no `settings reset` (FR-065). A descrição MUST dizer o
+  que muda e avisar da mochila: "The computer never sleeps on its own. Idle time only locks and turns the screen off; on a
+  laptop, closing the lid locks and turns the built-in screen off. It stays awake with the lid closed, so don't carry it in a
+  bag like this. POWER › Suspend and a critical battery still put it to sleep." A linha vale também sem tampa (só o tempo sem
+  uso muda) e não depende de capacidade do compositor.
+- **FR-080**: Com Never sleep ligado, o tempo sem uso MUST NOT suspender: o monitor de Suspend after não existe enquanto o modo
+  estiver ligado. Lock after e Screen off after continuam valendo (com o aviso e a ordem da FR-033 e da FR-034). A linha Suspend
+  after MUST ficar esmaecida, mostrando "Never", com o motivo "Never sleep is on."; o valor escolhido antes MUST continuar gravado
+  como estava e voltar a valer quando o modo desliga (Never não é gravado). Com o hypridle ou o swayidle rodando, o motivo da
+  FR-054 vem antes.
+- **FR-081**: Com Never sleep ligado, o shell MUST segurar um inibidor do logind `handle-lid-switch` em modo `block` (`systemd-inhibit
+  --what=handle-lid-switch --mode=block --who=YoRHa-Shell --why="Never sleep is on: closing the lid locks" cat`), um filho como o do
+  atraso da FR-037: `cat` num pipe do shell, que termina com ele até num `kill -9`. Se o filho terminar sem ser pedido, o shell MUST
+  pedir de novo em 1 s enquanto o modo estiver ligado. Desligar o modo MUST soltar na hora. Sem fixture nenhuma. Se o logind recusar
+  (o polkit, `org.freedesktop.login1.inhibit-handle-lid-switch`), a linha MUST dizer isso na nota e o log escrever; o tempo sem uso
+  continua sem suspender. O produto MUST NOT segurar `sleep`, `idle`, `shutdown` nem as teclas em `block`.
+- **FR-082**: Com Never sleep ligado, a tampa fechando sem outra tela ligada e sem bind da pessoa MUST trancar a sessão com o corte
+  (`Lock.lock("lid")`, com ou sem Lock before suspend) e, confirmado o bloqueio, apagar a embutida pelo adaptador (DPMS), sem
+  suspender. O pedido de suspensão da FR-043 e a transmissão da FR-052 MUST NOT acontecer. Enquanto a tampa ficar fechada, a
+  embutida MUST continuar apagada (FR-044): o que a acender (um mouse mexido, a volta de um sono, o Screen off after acendendo as
+  telas dele) é desfeito em até 1 s. Abrir MUST acender a embutida, com a tela de bloqueio pedindo a senha. Vale também quando a
+  última tela de fora sai com a tampa fechada e quando a sessão (ou o shell) começa com a tampa fechada (FR-045). Num compositor
+  sem `sessionLock`, só apaga.
+- **FR-083**: Com Never sleep ligado e outra tela ligada, fechar a tampa MUST continuar sendo a FR-042 (só a embutida apaga, nada
+  tranca, nada suspende). Com um bind de tampa da pessoa (FR-048, D2), o shell MUST segurar o inibidor (ele só tira a ação do
+  próprio logind) e MUST NOT trancar nem apagar nada pela tampa: o bind dela roda como sempre, inclusive se ele suspender.
+- **FR-084**: Com Never sleep ligado, Power › Lid closed MUST dizer o que acontece de verdade: sem outra tela, "Lock only" (no valor
+  e na linha WITHOUT do card); com outra tela, "Turn off this screen"; com o bind da pessoa, "Your config handles the lid.". A nota
+  do card MUST ser "Never sleep is on: with the lid closed and no other screen, this machine locks and stays awake." (no lugar da
+  nota da FR-047; o aviso do `deep` da FR-049 continua quando o modo desliga).
+- **FR-085**: Com Never sleep ligado, continuam suspendendo: POWER › Suspend e Hibernate, um `systemctl suspend` de qualquer
+  programa, o bind da pessoa que suspende e a ação da bateria crítica do sistema (o UPower, que chama o logind direto). O
+  inibidor é só da tampa, então nada disso passa por ele, e o shell não precisa soltar nada; Lock before suspend continua trancando
+  antes (FR-037). O produto não tem suspensão de bateria própria (o "3%" do texto de exemplo é a regra do sistema).
+- **FR-086**: A emenda convive com a FR-047 assim: o produto continua sem editar o `logind.conf` ou qualquer arquivo de `/etc`; o
+  inibidor é a interface que o logind oferece pra um ambiente gráfico cuidar da tampa (o GNOME e o KDE seguram o mesmo
+  `handle-lid-switch` o tempo todo e aplicam a política deles), e o logind sempre respeita esse tipo de inibidor, com qualquer
+  `LidSwitchIgnoreInhibited` (que só vale pros inibidores `sleep`, `idle` e `shutdown`). A regra do sistema continua sendo a que vale
+  com o modo desligado (o padrão) e em qualquer instante em que o shell não está no ar. **Revisa a FR-037, a US5.5 e a SC-007:** o
+  produto aparece com `block` na lista do logind só como `handle-lid-switch` e só com Never sleep ligado; nunca segura o sono
+  (`sleep`) com `block`.
+- **FR-087**: Ao subir, com Never sleep ligado, o shell MUST segurar o inibidor antes de qualquer outra coisa (e, com a tampa já
+  fechada e sem outra tela, seguir a FR-082). O que acontece com a tampa fechada nos segundos entre a morte do shell e a volta é
+  do logind (limite, nas notas da release).
+- **FR-088**: O `lock dump` e o `lid dump` MUST ganhar `neverSleep: { on, holding, refused }`; o `idle dump`, `suspendOverridden`
+  (o modo esmaece Suspend after) com `limits.suspend` nulo; o log MUST escrever quando o inibidor é segurado, solto, recusado e
+  pedido de novo, e cada tampa tratada pelo modo ("lid: closed with Never sleep on: locking, built-in off, no sleep").
 
 **A tampa**
 
@@ -631,7 +742,10 @@ aparecia depois de acordar e nenhuma tecla chegava nela; só o `loginctl unlock-
 - **Contador sem uso**: os quatro tempos (aviso, bloquear, apagar, suspender), parados enquanto um programa pede pra tela não apagar.
 - **Tampa**: aberta ou fechada, se a máquina tem uma, e o que a regra do sistema faz com ela em cada caso.
 - **Modo de sono**: os modos que o sistema oferece, o que está em uso, e a última medida, quando confiável.
-- **Linhas do produto**: Screen off after, Lock after, Suspend after, Lock before suspend, Lock clock, Lock information.
+- **Linhas do produto**: Screen off after, Lock after, Suspend after, Never sleep (emenda de 12.11), Lock before suspend, Lock
+  clock, Lock information.
+- **Inibidor da tampa** (emenda de 12.11): o filho `systemd-inhibit --what=handle-lid-switch --mode=block`, vivo enquanto Never
+  sleep está ligado e o shell no ar; se o logind recusou.
 
 ### O que o plano precisa provar antes (sondagens)
 
@@ -672,7 +786,8 @@ Na VM, no Hyprland 0.56.2 e no 0.57, sem o shell quando der, como a `prova-base`
   diferença, e nenhuma acontece com cada pedido de não apagar que a B6 confirmou. **Evidência:** tempos em `results.txt`.
 - **SC-006**: Se a B11 provar, em 10 suspensões da VM com Lock before suspend ligado, nenhuma captura depois de acordar mostra o desktop.
   **Evidência:** `lab/burst`.
-- **SC-007**: Em nenhuma rodada o produto aparece com `block` no `systemd-inhibit --list`. **Evidência:** a lista gravada a cada segundo.
+- **SC-007**: Em nenhuma rodada o produto aparece com `sleep` em `block` no `systemd-inhibit --list`; com `handle-lid-switch` em
+  `block`, só nas rodadas com Never sleep ligado (FR-086). **Evidência:** a lista gravada a cada segundo.
 - **SC-008**: Com duas telas, as duas ficam cobertas, o cartão fica na tela do foco depois de cliques e do ponteiro na outra, e muda de
   tela só quando a dele sai. **Evidência:** dump, screenshots das duas.
 - **SC-009**: Cada caso da tampa da User Story 6 dá a ação certa, na VM (B8) ou por fixture. **Evidência:** `results.txt`.
@@ -682,6 +797,9 @@ Na VM, no Hyprland 0.56.2 e no 0.57, sem o shell quando der, como a `prova-base`
   **Evidência:** `lab/diffshot`, a aprovação.
 - **SC-012**: A lista de hardware fica com o dono, marcada item por item, e nenhum item se diz pronto sem ele (P1). **Evidência:** a lista
   na entrega.
+- **SC-014** *(emenda de 12.11)*: Com Never sleep ligado, em 3 fechamentos da tampa falsa de 1 min sem outra tela, a
+  `suspend_stats/success` não muda, a sessão tranca e a embutida apaga em todos; com o modo desligado, a mesma tampa suspende. Depois
+  de 3 `kill -9` do shell, o inibidor volta em até 5 s cada vez. **Evidência:** `results.txt`, a lista gravada, dump.
 - **SC-013**: A `check-017` e as 003, 007, 008, 018 e 019 passam em 1080 e em 1,25, nas duas versões do Hyprland, com o log sem WARN nem
   ERROR, cada rodada medida. **Evidência:** `results.txt`, log, resumo do `lab/perf`.
 
@@ -697,6 +815,7 @@ Na VM, no Hyprland 0.56.2 e no 0.57, sem o shell quando der, como a `prova-base`
 7. O padrão de Suspend after com a bateria de verdade.
 8. Notebook 1,25 + Dell 1: o cartão fica na tela do foco.
 9. O vídeo no navegador segurando o apagar.
+10. Never sleep: a tampa fechada 1 min sem o Dell, no modo seguro, acorda trancada sem ter suspendido (emenda de 12.11).
 
 ## Assumptions
 
@@ -747,3 +866,8 @@ Na VM, no Hyprland 0.56.2 e no 0.57, sem o shell quando der, como a `prova-base`
   produto não tem comando que destrave sem a senha; o caminho do TTY é a FR-021. Q3: os pedidos de não apagar por D-Bus ficam
   fora da 0.1.0, com uma linha nas notas da release e o vídeo no navegador na lista do dono (aceita). Q4: a frente C espera a
   018 na `main` (aceita).
+- **D15 (12.11, Never sleep).** Pedido do dono, desenho aprovado: uma linha nova em Power, Never sleep, On/Off, padrão Off. Ligada,
+  o tempo sem uso só tranca e apaga a tela, fechar a tampa tranca e apaga a embutida, e tudo continua rodando por baixo. Continuam
+  valendo o Suspend do menu e a suspensão da bateria crítica. O mecanismo da tampa é um inibidor `handle-lid-switch` do logind
+  segurado pelo shell, sem editar a config de ninguém. As escolhas do coordenador (Suspend after esmaecida em Never; com outra tela
+  nada muda; o bind da pessoa vence; o shell não solta nada pela bateria) estão em `plano-sem-suspensao.md`, pro dono revisar.

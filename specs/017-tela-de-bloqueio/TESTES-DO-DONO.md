@@ -119,6 +119,23 @@ vigia instalada.
 - [ ] **A dica sem teclado.** Depois de uma volta, não tocar em nada por 1 min: o rodapé diz "No keyboard input?
   Ctrl+Alt+F3 → yorha shell restart". A primeira tecla tira a dica.
 
+## Never sleep (017-sem-suspensao, emenda de 12.11)
+
+**Só no modo seguro** (a regra de 11.11 pra tranca, suspensão e entrada): antes, eu leio o `pacman.log` da sua máquina e
+confirmo que nada do sistema mudou desde o último teste; o sshd ligado pra entrar pelo celular, um teclado USB à mão, e eu
+lendo o `shell.log` ao vivo. Sem o Dell. A versão com o Never sleep instalada pelo `yorha update`.
+
+- [ ] **A tampa fechada 1 min sem dormir.** Num terminal: `cat /sys/power/suspend_stats/success` e anotar o número. SYSTEM ›
+  Power › Never sleep: On. Conferir que Suspend after ficou esmaecida em "Never" e que Lid closed diz "Lock only".
+  `systemd-inhibit --list | grep YoRHa` mostra `handle-lid-switch` em `block`. Deixar um `ping 1.1.1.1` rodando num
+  terminal. Fechar a tampa, esperar 1 min, abrir: a tela de bloqueio já está lá (nunca o desktop) e a sua senha destrava. O
+  `ping` não tem buraco de 1 min, e o número do `suspend_stats/success` **não mudou**. No `shell.log`: `lid: closed with Never
+  sleep on: locking, built-in off, no sleep`.
+- [ ] **Desligar devolve o normal.** Never sleep: Off. Suspend after volta ao valor de antes (15 min), o inibidor sumiu do
+  `systemd-inhibit --list`, e fechar a tampa por uns 15 s suspende como sempre (o `suspend_stats/success` sobe 1), acordando
+  trancado.
+- [ ] **(Opcional) O Suspend do menu com o modo ligado.** Never sleep: On, POWER › Suspend: suspende e volta trancado.
+
 ## Notas da release (rascunho pra junção, T045)
 
 ### Entrega A
@@ -143,3 +160,10 @@ vigia instalada.
   "Nothing", avisa que a máquina fica acordada com a tampa fechada.
 - **"Não chegou ao sono do hardware" (FR-051) não entra na 0.1.0:** a medida (`last_hw_sleep`) não existe na VM e não foi
   provada confiável (B12). O card só mostra a última medida onde o kernel a dá.
+
+### Never sleep (emenda de 12.11)
+
+- **Never sleep** deixa a máquina acordada com a tampa fechada (tranca e apaga a tela). Ele usa o inibidor de tampa do logind
+  (`handle-lid-switch`), o mesmo do GNOME e do KDE, e não edita o `logind.conf`. Com o shell fora do ar (um reinício, uma
+  queda), vale a regra do sistema por esses segundos: a máquina pode suspender, e volta trancada. A bateria crítica e o
+  Suspend do menu continuam suspendendo.

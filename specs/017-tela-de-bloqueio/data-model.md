@@ -82,11 +82,12 @@ Do lado do compositor (só na memória do Lua, nunca no arquivo de estado da 018
 | `power.lockAfter` | `1m`, `2m`, `5m`, `10m`, `15m`, `30m`, `never` | `5m` | `power.lockAfter` |
 | `power.suspendAfter` | `5m`, `10m`, `15m`, `30m`, `60m`, `never` | `15m`, ou `never` sem bateria interna, decidido na primeira subida | `power.suspendAfter` |
 | `power.lockBeforeSuspend` | bool | `true` | `power.lockBeforeSuspend` |
+| `power.neverSleep` | bool | `false` | `power.neverSleep` (emenda de 12.11, FR-079) |
 | `lock.clock` | `big`, `small`, `none` | `big` | `lock.clock` |
 | `lock.info` | `recommended`, `minimum`, `none` | `recommended` | `lock.info` |
 | `firstRun.power.suspendAfter` | id | gravado uma vez | — (FR-066: um update que mude o padrão não muda quem já instalou) |
 
-`settings reset` volta as seis ao padrão (o de Suspend after volta ao valor de `firstRun`). Saem de `retired`:
+`settings reset` volta as sete ao padrão (com Never sleep, emenda de 12.11) (o de Suspend after volta ao valor de `firstRun`). Saem de `retired`:
 `settings.power.screen-off`, `settings.power.suspend`, `settings.power.lid` (os valores falsos da 019).
 
 ## Fixtures (schema de `specs/001-yorha-base-hud`)

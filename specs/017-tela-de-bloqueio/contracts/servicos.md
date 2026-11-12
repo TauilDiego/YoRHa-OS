@@ -79,3 +79,23 @@ Até a frente A, o esqueleto do `Lock` responde ao `menu` rodando o mesmo `login
 tampa que fecha durante os triângulos chama `Lock.lock("lid")` (na junção; antes, `Lock.entryDone()` por nome). O
 pedido de suspensão da FR-043 usa um `systemctl --no-ask-password suspend|hibernate` do próprio `Lid` (pra ter o código de
 saída no log), e não o `Logind.suspend()`.
+
+## Emenda de 12.11: Never sleep (FR-079 a FR-088)
+
+| Serviço | Membro | Regra |
+|---|---|---|
+| `Settings` | `powerNeverSleep: bool` | A chave `power.neverSleep` (bool, padrão `false`, `shell.json` `power.neverSleep`) |
+| `Logind` | `lidHoldWanted: bool` | `!Fixtures.active && Settings.powerNeverSleep` (com ou sem tampa: o inibidor não custa nada numa máquina sem uma) |
+| `Logind` | `holdingLid: bool` | O filho `systemd-inhibit --what=handle-lid-switch --mode=block --who=YoRHa-Shell … cat` está vivo. Mesma forma do `delay` (pipe do shell, `setpriv --pdeathsig TERM`), pedido de novo 1 s depois de terminar sozinho enquanto `lidHoldWanted`. O único `block` do produto (FR-086) |
+| `Logind` | `lidHoldRefused: string` | O stderr do filho que terminou com erro logo ao nascer (o polkit recusou), ou `""`; enquanto não vazio, não tenta de novo até o modo ser desligado e ligado (sem laço) |
+| `Idle` | `suspendOverridden: bool` | `Settings.powerNeverSleep`; com ele, `limits.suspend` é `null` (o monitor de Suspend after não existe), sem mudar `Settings.powerSuspendAfter` |
+| `Idle` | `keepOff(name: string)`, `releaseOff()` | A tela que o shell segura apagada pela tampa: `resumed()`, `turnOn()` e `lightAll()` a deixam de fora; acendida mesmo assim (o Hyprland, com o mouse), o `Lid` apaga de novo |
+| `Lid` | `neverSleep: bool` | `Settings.powerNeverSleep` |
+| `Lid` | `lockOnLid: bool` | `neverSleep && aloneClosed` (sem outra tela, sem bind da pessoa, sem fixture): tranca (`Lock.lock("lid")`) e, com `lockConfirmed`, `Idle.keepOff(<embutida>)` + `Compositor.setScreenPower(false, [<embutida>])`. Ao abrir: `Idle.releaseOff()` + acender a embutida |
+| `Lid` | `action` | Com `neverSleep`, sem outra tela e sem bind da pessoa: `lockOnly` |
+| `Lid` | `staysAwake`, `note()` | Com `neverSleep`: `staysAwake` verdadeiro, e a nota é `Strings.settings.power.neverSleepNote` |
+| `Lid` | `askForSleep()`, `sayDidNotSleep()` | Não rodam com `neverSleep` (FR-082) |
+| `SettingsModel` | `"overriddenBy": "power.neverSleep"` no catálogo | Uma linha `choice` esmaecida com o motivo `Strings.settings.power.neverSleepOn` e o valor mostrado `Never` (o último dos `values`) enquanto a chave nomeada está ligada; o valor gravado não muda. O motivo da FR-054 (`otherTool`) vem antes |
+
+A embutida (`<embutida>`) é a `inner` do `Compositor.lidState`. Sem o lado do compositor (sem `lidState`), o modo ainda tranca pela
+`Logind.lidClosed` e apaga a única tela ligada.

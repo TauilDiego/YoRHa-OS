@@ -28,3 +28,12 @@ restart` (que já existe) e a senha na tela de bloqueio, ou encerrar a sessão.
 ## `settings dump` (acréscimo)
 
 `reasons` ganha o motivo "outra ferramenta" (`hypridle is handling idle time.`) nas três linhas de tempo.
+
+## Emenda de 12.11: Never sleep (FR-088)
+
+- `lock dump` e `lid dump`: `neverSleep: { on, holding, refused }` (`refused`: o texto da recusa do logind, ou `""`).
+- `idle dump`: `suspendOverridden` (bool); com ele, `limits.suspend` vem `null`.
+- `settings dump`: `reasons` ganha o motivo "Never sleep is on." em Suspend after, e o valor mostrado dela é `Never` enquanto o
+  modo está ligado; o valor gravado aparece onde já aparece (o `settings.json`).
+- Nenhum comando novo: o modo liga e desliga pela linha, pelo `shell.json` ou por `yorha ipc settings set power.neverSleep
+  true|false` (o `settings set` da 013, que já pega toda chave de `Settings.keys`).
