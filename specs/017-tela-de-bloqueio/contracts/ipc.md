@@ -44,7 +44,7 @@ restart` (que já existe) e a senha na tela de bloqueio, ou encerrar a sessão.
 - `lid dump`: `neverSleep` ganha `holds` (o modo segura a tampa agora: ligado e na tomada) e `lidHoldReason` (`off`, `fixture`,
   `battery`, `refused`, `held`, `pending`); novos `power: { onAC, source }` (`upower`, `sysfs`, `test`, `none`), `thermal` (o
   `Thermal.dump()`) e `lastThermal` (`{ at, sensor, id, temp, limit }` do último pedido por calor, ou `null`); `lastAsk.why` é
-  `lid` ou `thermal`.
+  `lid`, `offAC` ou `thermal`.
 - `settings dump`: o valor de Lid closed com o modo ligado é "Lock only (on AC)" ou "<ação> (on battery)".
 - Nenhum comando novo. Pro lab, só ambiente: `YORHA_POWER_SOURCE`, `YORHA_THERMAL_ROOT`, `YORHA_THERMAL_LIMIT`.
 

@@ -707,7 +707,8 @@ temperatura. Aprovado pelo dono em 12.11.)
     como com o modo desligado, e a FR-082 não vale (nem tranca pela tampa, nem apaga a embutida, nem segura o pedido da FR-043). O
     tempo sem uso continua sem suspender (FR-080), na tomada e na bateria: com a tampa aberta a máquina ventila;
   - **tirou da tomada com a tampa já fechada** (sem outra tela): o shell MUST soltar o inibidor na hora e, se o logind não
-    suspender antes, pedir a suspensão pelo caminho da FR-043 em 5 s (o pedido confere o `LidClosed` antes, FR-089), sem
+    suspender antes, pedir a suspensão pelo caminho da FR-043 em 2 s (no lugar dos 5 s, pra máquina estar dormindo em até ~5 s
+    da saída do cabo; o pedido confere o `LidClosed` antes, FR-089), sem
     confiar no recheck do logind. Na bateria, com fonte conhecida, só a `HandleLidSwitch` decide o pedido. Voltar pra tomada com a
     tampa fechada (e a máquina acordada) segura o inibidor de novo e segue a FR-082;
   - **a guarda térmica**: só com o modo ligado e a tampa fechada sem outra tela (`Thermal.watching`), na tomada também, o shell MUST
@@ -725,7 +726,7 @@ temperatura. Aprovado pelo dono em 12.11.)
     `YORHA_THERMAL_LIMIT` (°C) baixa todos os limites;
   - **o dump**: o `lid dump` ganha `neverSleep.holds` e `neverSleep.lidHoldReason` (`off`, `fixture`, `battery`, `refused`,
     `held`, `pending`), `power: { onAC, source }` (`upower`, `sysfs`, `test`, `none`), `thermal` (`watching`, `sensors`, `max`,
-    `nearest`, `limit`, `over`, `list`) e `lastThermal`; o `lastAsk` ganha `why` (`lid` ou `thermal`).
+    `nearest`, `limit`, `over`, `list`) e `lastThermal`; o `lastAsk` ganha `why` (`lid`, `offAC` ou `thermal`).
   Fica de fora (só se o dono pedir): uma opção "permitir na bateria" com limite de carga.
 
 **A tampa**

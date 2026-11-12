@@ -134,8 +134,10 @@ Singleton {
             aloneCount = readCount();
             sleptWhileAlone = false;
             console.info(`lid: closed with no other screen (rule ${ruleLid}${ruleExternal !== "" ? ", on external power " + ruleExternal : ""}${neverSleep ? ", Never sleep on, " + (onAC ? "on AC" : "on battery") : ""}); sleep count ${aloneCount}`);
-            if (!neverHolds)
+            if (!neverHolds) {
+                askTimer.interval = askAfter;
                 askTimer.restart();
+            }
             return;
         }
         askTimer.stop();
@@ -149,6 +151,8 @@ Singleton {
     }
     // A machine that sleeps goes within a couple of seconds (logind), or after the product asked (5 s).
     readonly property int askAfter: 5000
+    // Off AC with the lid already closed (FR-090): sooner, so the machine is asleep within ~5 s of the cable leaving.
+    readonly property int askOffACAfter: 2000
     readonly property int didNotSleepAfter: 10000
     Timer {
         id: askTimer
@@ -172,10 +176,11 @@ Singleton {
         } else if (aloneClosed) {
             // Turned off, or on battery now (FR-090), with the lid closed: the system's rule again (FR-086); Logind lets go
             // of the hold, and the request of FR-043 comes in 5 s if logind doesn't put it to sleep first.
-            console.info(`lid: ${neverSleep ? "on battery with the lid closed and Never sleep on: the lid is let go; asking for the sleep in " + askAfter / 1000 + " s if it doesn't come (FR-090)" : "Never sleep went off with the lid closed: the system's rule again"}`);
+            console.info(`lid: ${neverSleep ? "on battery with the lid closed and Never sleep on: the lid is let go; asking for the sleep in " + askOffACAfter / 1000 + " s if it doesn't come (FR-090)" : "Never sleep went off with the lid closed: the system's rule again"}`);
             aloneAt = Date.now();
             aloneCount = readCount();
             sleptWhileAlone = false;
+            askTimer.interval = neverSleep ? askOffACAfter : askAfter;
             askTimer.restart();
         }
     }
@@ -195,12 +200,12 @@ Singleton {
         }
         Session.refreshInhibitors();
         if (!canAsk) {
-            console.info(`lid: still awake ${askAfter / 1000} s after closing, but the rule for the lid is ${ruleLid}${ruleExternal !== "" ? "/" + ruleExternal : ""}: not asking (FR-047)`);
+            console.info(`lid: still awake ${askTimer.interval / 1000} s after closing, but the rule for the lid is ${ruleLid}${ruleExternal !== "" ? "/" + ruleExternal : ""}: not asking (FR-047)`);
             return;
         }
         const verb = actionOfRule(ruleLid) === "hibernate" ? "hibernate" : "suspend";
-        lastAsk = { at: Date.now(), verb: verb, rule: ruleLid, why: "lid", exit: null };
-        console.info(`lid: closed with no other screen and still awake after ${askAfter / 1000} s; asking logind to ${verb} (FR-043)`);
+        lastAsk = { at: Date.now(), verb: verb, rule: ruleLid, why: askTimer.interval === askOffACAfter ? "offAC" : "lid", exit: null };
+        console.info(`lid: closed with no other screen and still awake after ${askTimer.interval / 1000} s; asking logind to ${verb} (FR-043)`);
         runAsk(verb);
     }
     function runAsk(verb: string): void {

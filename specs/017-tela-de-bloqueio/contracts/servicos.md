@@ -110,7 +110,7 @@ Revisa a tabela acima: onde ela diz `neverSleep` pro comportamento da tampa, val
 | `Logind` | `lidHoldWanted: bool` | `!Fixtures.active && Settings.powerNeverSleep && Battery.onAC`: na bateria nada é segurado, e sair da tomada solta na hora |
 | `Lid` | `onAC`, `neverHolds: bool` | `Battery.onAC`; `neverSleep && onAC`. `aloneAction` (`lockOnly`), `lockOnLid` e a supressão da FR-043/FR-052 passam a usar `neverHolds` |
 | `Lid` | `holdReason: string` | `off`, `fixture`, `battery`, `refused`, `held` ou `pending` |
-| `Lid` | `onNeverHoldsChanged` | Ficou falso com `aloneClosed` (o modo desligou, ou saiu da tomada): `aloneAt`/`aloneCount` de novo e o `askTimer` (5 s) da FR-043, que confere o `LidClosed` antes de pedir |
+| `Lid` | `onNeverHoldsChanged` | Ficou falso com `aloneClosed` (o modo desligou, ou saiu da tomada): `aloneAt`/`aloneCount` de novo e o `askTimer` da FR-043 (5 s com o modo desligado; `askOffACAfter`, 2 s, ao sair da tomada), que confere o `LidClosed` antes de pedir; `lastAsk.why` `offAC` |
 | `Lid` | `canAsk` | Como antes, ou, na bateria com fonte conhecida (`acSource` ≠ `none`), só a `HandleLidSwitch` |
 | `Lid` | `aloneLabel()`, `actionLabel()` | O valor de Lid closed (e da linha WITHOUT do card): com o modo, `Strings.settings.power.lockOnlyOnAC` ("Lock only (on AC)") ou `onBattery.arg(<ação da regra>)` ("Suspend (on battery)"); `SysPower.levelOf("lid")` usa `actionLabel()` |
 | `Lid` | `note()` | Com o modo: `neverSleepNote` na tomada, `neverSleepBattery` na bateria |
