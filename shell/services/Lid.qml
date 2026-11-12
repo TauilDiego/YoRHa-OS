@@ -115,7 +115,9 @@ Singleton {
         return ["suspend", "hibernate"].includes(actionOfRule(r));
     }
     readonly property string ruleExternal: String(Logind.rule?.external ?? "")
-    readonly property bool canAsk: sleepsBy(ruleLid) && (ruleExternal === "" || sleepsBy(ruleExternal))
+    // On battery with a known power source (FR-090) only HandleLidSwitch applies, so only it is asked.
+    readonly property bool canAsk: sleepsBy(ruleLid) && (ruleExternal === "" || sleepsBy(ruleExternal)
+        || (!onAC && Battery.acSource !== "none"))
     // Closed, no other screen, the product's part on: the case where the machine should be going to sleep.
     readonly property bool aloneClosed: !lidFixed && !Fixtures.active && hasLid && closed && !otherScreenOn && !personBind
     property real aloneAt: 0
@@ -224,10 +226,14 @@ Singleton {
             console.info("lid: too hot, but logind says the lid is open: not asking (FR-089)");
             return;
         }
+        // One transmission per closure: a request that fails (another program blocks sleep) is asked again on the next
+        // reading, quietly.
+        const first = !lastThermal || lastThermal.at < aloneAt;
         lastThermal = { at: Date.now(), sensor: String(s.name), id: String(s.id), temp: s.temp, limit: s.limit };
         lastAsk = { at: Date.now(), verb: "suspend", rule: ruleLid, why: "thermal", exit: null };
         console.info(`lid: too hot with the lid closed: ${s.name} at ${Number(s.temp).toFixed(1)} °C (limit ${Number(s.limit).toFixed(1)} °C); asking logind to suspend (FR-090)`);
-        NotifyStore.system(Product.pretty, Strings.lock.tooHot.arg(Math.round(Number(s.temp))), "normal", false);
+        if (first)
+            NotifyStore.system(Product.pretty, Strings.lock.tooHot.arg(Math.round(Number(s.temp))), "normal", false);
         runAsk("suspend");
     }
     Process {

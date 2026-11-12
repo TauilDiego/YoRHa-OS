@@ -38,6 +38,16 @@ restart` (que já existe) e a senha na tela de bloqueio, ou encerrar a sessão.
 - Nenhum comando novo: o modo liga e desliga pela linha, pelo `shell.json` ou por `yorha ipc settings set power.neverSleep
   true|false` (o `settings set` da 013, que já pega toda chave de `Settings.keys`).
 
+## Emenda de 12.11: Never sleep seguro (FR-090)
+
+- `lock dump` e `logind dump`: `neverSleep` ganha `onAC`.
+- `lid dump`: `neverSleep` ganha `holds` (o modo segura a tampa agora: ligado e na tomada) e `lidHoldReason` (`off`, `fixture`,
+  `battery`, `refused`, `held`, `pending`); novos `power: { onAC, source }` (`upower`, `sysfs`, `test`, `none`), `thermal` (o
+  `Thermal.dump()`) e `lastThermal` (`{ at, sensor, id, temp, limit }` do último pedido por calor, ou `null`); `lastAsk.why` é
+  `lid` ou `thermal`.
+- `settings dump`: o valor de Lid closed com o modo ligado é "Lock only (on AC)" ou "<ação> (on battery)".
+- Nenhum comando novo. Pro lab, só ambiente: `YORHA_POWER_SOURCE`, `YORHA_THERMAL_ROOT`, `YORHA_THERMAL_LIMIT`.
+
 ## Emenda de 12.11: o estado da tampa (FR-089)
 
 - `lid dump`: `closed` é o `LidClosed` do logind; ganha `logindRead` (as propriedades do logind já chegaram), `compositorClosed`

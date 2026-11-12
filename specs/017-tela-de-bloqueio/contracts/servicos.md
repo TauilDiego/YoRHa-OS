@@ -99,3 +99,23 @@ saída no log), e não o `Logind.suspend()`.
 
 A embutida (`<embutida>`) é a `inner` do `Compositor.lidState`. Sem o lado do compositor (sem `lidState`), o modo ainda tranca pela
 `Logind.lidClosed` e apaga a única tela ligada.
+
+## Emenda de 12.11: Never sleep seguro (FR-090)
+
+Revisa a tabela acima: onde ela diz `neverSleep` pro comportamento da tampa, vale `neverHolds` (o modo ligado **e** na tomada).
+
+| Serviço | Membro | Regra |
+|---|---|---|
+| `Battery` | `onAC: bool`, `acSource: string` | A fonte: `test` (o arquivo de `YORHA_POWER_SOURCE`, texto `ac`/`battery`, relido quando muda), `upower` (`!UPower.onBattery`, quando o serviço do UPower existe), `sysfs` (alguma fonte `Mains`/`USB*` `online` em `/sys/class/power_supply`, lida a cada 3 s só com o modo ligado), `none` (conta como na tomada). Log a cada troca |
+| `Logind` | `lidHoldWanted: bool` | `!Fixtures.active && Settings.powerNeverSleep && Battery.onAC`: na bateria nada é segurado, e sair da tomada solta na hora |
+| `Lid` | `onAC`, `neverHolds: bool` | `Battery.onAC`; `neverSleep && onAC`. `aloneAction` (`lockOnly`), `lockOnLid` e a supressão da FR-043/FR-052 passam a usar `neverHolds` |
+| `Lid` | `holdReason: string` | `off`, `fixture`, `battery`, `refused`, `held` ou `pending` |
+| `Lid` | `onNeverHoldsChanged` | Ficou falso com `aloneClosed` (o modo desligou, ou saiu da tomada): `aloneAt`/`aloneCount` de novo e o `askTimer` (5 s) da FR-043, que confere o `LidClosed` antes de pedir |
+| `Lid` | `canAsk` | Como antes, ou, na bateria com fonte conhecida (`acSource` ≠ `none`), só a `HandleLidSwitch` |
+| `Lid` | `aloneLabel()`, `actionLabel()` | O valor de Lid closed (e da linha WITHOUT do card): com o modo, `Strings.settings.power.lockOnlyOnAC` ("Lock only (on AC)") ou `onBattery.arg(<ação da regra>)` ("Suspend (on battery)"); `SysPower.levelOf("lid")` usa `actionLabel()` |
+| `Lid` | `note()` | Com o modo: `neverSleepNote` na tomada, `neverSleepBattery` na bateria |
+| `Lid` | `askForHeat(sensor)` | No `Thermal.tooHot`: com `aloneClosed`, o modo ligado, o `LidClosed` do logind e sem pedido rodando, `systemctl suspend` (o mesmo `runAsk` da FR-043, que confere o `LidClosed`), `lastThermal` e `lastAsk.why = "thermal"`; uma transmissão `Strings.lock.tooHot` por fechamento |
+| `Thermal` (novo) | `watching: bool` | `Lid.neverSleep && Lid.aloneClosed`. Lê a cada 15 s (e ao começar) por um `sh -c` só de leitura, com a raiz como argumento (`YORHA_THERMAL_ROOT` ou `/sys`) |
+| `Thermal` | `sensors`, `nearest`, `over`, `lastOver`, `tooHot(sensor)` | Um sensor = `{ id, kind: "zone"\|"hwmon", name, temp, limit }` em °C; `limit` = min(90, trip `hot`/`critical` − 10, `YORHA_THERMAL_LIMIT` se houver). `tooHot` com o sensor mais acima do limite, só com `watching` |
+| `Thermal` | `dump()` | `{ watching, every, ceiling, testLimit, root, reads, readAt, sensors (quantos), max, nearest, limit, over, lastOver, list }` |
+

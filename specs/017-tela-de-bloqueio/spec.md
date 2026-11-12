@@ -2,7 +2,7 @@
 
 **Feature Branch**: `017-tela-de-bloqueio` (hoje sai da `main` antiga, 070ea6c; o plano parte da `019-sistema-real`)
 
-**Created**: 2026-11-02 · **Revisada**: 2026-11-06 · **Emenda**: 2026-11-12 (Never sleep, FR-079 a FR-088; o estado da tampa, FR-089)
+**Created**: 2026-11-02 · **Revisada**: 2026-11-06 · **Emenda**: 2026-11-12 (Never sleep, FR-079 a FR-088; o estado da tampa, FR-089; Never sleep seguro, FR-090)
 
 **Status**: Rascunho 2, com as decisões do dono de 09.11 (D11 a D14). O dono respondeu as perguntas Q1 a Q4 do `plan.md` em
 09.11 (D14). As sondagens de 09.11 mudaram FR-014, FR-019 a FR-021, FR-031 e FR-055: a FR-021 já está reescrita aqui (Q2); a
@@ -116,6 +116,7 @@ bateria nem luz de tela, e o lab ainda não suspende uma VM (nenhum comando no R
 | A tampa (FR-041 a FR-048) | **Se a B8 provar** uma tampa falsa por `uinput`, a lógica toda | O estado da tampa, se não | Fechar e abrir, com o Dell e sem, desplugar com a tampa fechada, ligar com a tampa fechada |
 | Sono profundo e o aviso (FR-049 a FR-052) | O texto e o comando, pelo modo que a VM mostrar | Os modos (`[s2idle] deep`, só `s2idle`, só `deep`) e a medida do sono | Se a máquina dorme de verdade, a mochila fria, a NVIDIA acordando no `deep` |
 | Never sleep (FR-079 a FR-088, emenda de 12.11) | **De verdade**: a tampa falsa (`uinput`) com o modo ligado, o inibidor na lista do logind, o tempo sem uso encurtado, o shell reiniciado, a `suspend_stats/success` que não muda (`lab/check-017 --only nunca-dormir`, VGA padrão) | — | A tampa fechada 1 min com o modo ligado, no modo seguro (TESTES-DO-DONO) |
+| Never sleep seguro (FR-090, emenda de 12.11) | **De verdade**, com a fonte e os sensores de teste (a VM não tem bateria nem thermal zones): `YORHA_POWER_SOURCE` (tomada × bateria, e a troca com a tampa fechada) e `YORHA_THERMAL_ROOT`/`YORHA_THERMAL_LIMIT` (uma pasta no lugar de `/sys`), a suspensão de verdade na VGA padrão (`--only nunca-dormir`) | — | A tampa fechada fora da tomada 1 min, na tomada, e tirar da tomada com a tampa fechada, no modo seguro (TESTES-DO-DONO) |
 | O estado da tampa (FR-089, emenda de 12.11) | **De verdade**: a tampa falsa fechada e aberta durante a troca de VT da NVIDIA (sem suspender e com uma suspensão de verdade na VGA padrão), o `lid.json` forjado, o shell reiniciado, com Never sleep ligado e desligado (`lab/check-017 --only tampa-presa`) | — | Usar a máquina depois de abrir a tampa: nada suspende, nada tranca sozinho |
 | Bateria e o padrão Never (FR-030) | O caso sem bateria é real | O caso com bateria | O seu notebook |
 | hypridle, hyprlock (FR-053 a FR-056) | **De verdade**, instalados numa camada descartável | — | — |
@@ -381,6 +382,8 @@ screenshots saem iguais a cada vez.
 O dono deixa um download, uma build ou uma sessão de SSH rodando e fecha a tampa sem o Dell. Com SYSTEM › Power › Never sleep
 ligado, a tela tranca e a embutida apaga, mas a máquina não suspende: tudo continua rodando por baixo do bloqueio. Ao abrir, a
 tela de bloqueio pede a senha. O tempo sem uso também só tranca e apaga a tela. Desligando a linha, tudo volta a ser como antes.
+*(Emenda de 12.11, FR-090: na 0.0.9 o dono fechou a tampa com o modo ligado, pôs o notebook na mochila e ele superaqueceu. A
+tampa fechada só fica acordada na tomada; na bateria ela suspende, e a temperatura alta suspende mesmo na tomada.)*
 
 **Why this priority**: É um pedido do dono (12.11). O padrão continua sendo dormir (Off), por causa da mochila quente (D2).
 
@@ -421,6 +424,15 @@ tampa, deixar parada; conferir a lista do logind, a `suspend_stats/success` e o 
     **Evidência:** dump, a lista.
 12. **Given** a VM sem tampa (sem a tampa falsa), **When** o modo liga, **Then** só o tempo sem uso muda; Lid closed continua
     apagada com "No lid on this machine.". **Evidência:** `settings dump`, `idle dump`.
+13. *(FR-090)* **Given** Never sleep ligado, nenhuma outra tela e a máquina na bateria, **When** a tampa fecha, **Then** a máquina
+    suspende como com o modo desligado (o inibidor da tampa não está na lista), e Lid closed diz "Suspend (on battery)".
+    **Evidência:** a lista, a contagem sobe, `settings dump`.
+14. *(FR-090)* **Given** Never sleep ligado, a máquina na tomada e a tampa fechada (trancada, acordada), **When** sai da tomada,
+    **Then** o inibidor sai da lista e a máquina suspende em até ~5 s (o pedido da FR-043 se o logind não suspender antes).
+    **Evidência:** a lista, o log (`asking logind`), a contagem sobe, o tempo entre a troca e a suspensão.
+15. *(FR-090)* **Given** Never sleep ligado, a máquina na tomada e a tampa fechada, **When** um sensor passa do limite, **Then** em
+    até 15 s a máquina suspende, e ao voltar uma transmissão diz que esquentou. **Evidência:** `lid dump` (`thermal`,
+    `lastThermal`), o log, a contagem sobe.
 
 ### Edge Cases
 
@@ -450,8 +462,13 @@ tampa, deixar parada; conferir a lista do logind, a `suspend_stats/success` e o 
   a FR-078, a tela aparecia e nenhuma tecla chegava nela.
 - **Limite: o bloqueio que não confirma em 5 s antes de dormir:** a máquina dorme assim mesmo, e ao acordar o desktop pode aparecer até a
   tela de bloqueio cobrir. O log diz.
-- **Never sleep e a mochila** (emenda de 12.11): com o modo ligado, a máquina fica acordada com a tampa fechada, esquentando e
-  gastando bateria. A descrição da linha avisa; o padrão continua Off.
+- **Never sleep e a mochila** (emenda de 12.11, revista pela FR-090): na bateria, a tampa fechada suspende como com o modo
+  desligado; na tomada a máquina fica acordada, e a guarda térmica suspende se ela esquentar demais. Limite: na tomada, numa mochila
+  e ainda frio, ela fica acordada até um sensor passar do limite. O padrão continua Off.
+- **Never sleep sem fonte conhecida** (FR-090): sem o UPower e sem fonte `Mains`/USB em `/sys/class/power_supply` (um desktop), a
+  máquina conta como na tomada. Ao subir com o UPower, o primeiro instante pode contar como na tomada até o UPower responder.
+- **A guarda térmica sem sensores:** sem thermal zone e sem `hwmon` com temperatura, ela não tem o que ler (o `lid dump` diz
+  `sensors: 0`), e só a tomada protege.
 - **Never sleep com a bateria acabando:** a ação da bateria crítica é do sistema (o UPower, pelo `upower.conf` da pessoa) e
   chama o logind direto; o inibidor da tampa não segura isso, então a máquina suspende (ou hiberna) como sempre (FR-085).
 - **Never sleep e um mouse mexido com a tampa fechada:** o Hyprland acende a tela apagada com o movimento (as opções do arquivo
@@ -602,35 +619,39 @@ dormir, com tudo rodando por baixo do bloqueio; o desenho foi aprovado por ele e
 
 - **FR-079**: SYSTEM › Power MUST ter a linha **Never sleep** (On/Off, padrão Off; `power.neverSleep`), logo abaixo de Suspend
   after, valendo na hora, com chave no `shell.json` e de volta ao padrão no `settings reset` (FR-065). A descrição MUST dizer o
-  que muda e avisar da mochila: "The computer never sleeps on its own. Idle time only locks and turns the screen off; on a
-  laptop, closing the lid locks and turns the built-in screen off. It stays awake with the lid closed, so don't carry it in a
-  bag like this. POWER › Suspend and a critical battery still put it to sleep." A linha vale também sem tampa (só o tempo sem
-  uso muda) e não depende de capacidade do compositor.
+  que muda e avisar da mochila: "The computer never sleeps on its own: idle time only locks and turns the screen off. On a
+  laptop, closing the lid locks and turns the built-in screen off. Only on AC power: on battery, closing the lid still suspends.
+  Plugged in it stays awake with the lid closed, so don't bag it like this. POWER › Suspend, a critical battery and overheating
+  still put it to sleep." *(Texto revisto pela FR-090, 12.11.)* A linha vale também sem tampa (só o tempo sem uso muda) e não
+  depende de capacidade do compositor.
 - **FR-080**: Com Never sleep ligado, o tempo sem uso MUST NOT suspender: o monitor de Suspend after não existe enquanto o modo
   estiver ligado. Lock after e Screen off after continuam valendo (com o aviso e a ordem da FR-033 e da FR-034). A linha Suspend
   after MUST ficar esmaecida, mostrando "Never", com o motivo "Never sleep is on."; o valor escolhido antes MUST continuar gravado
   como estava e voltar a valer quando o modo desliga (Never não é gravado). Com o hypridle ou o swayidle rodando, o motivo da
   FR-054 vem antes.
-- **FR-081**: Com Never sleep ligado, o shell MUST segurar um inibidor do logind `handle-lid-switch` em modo `block` (`systemd-inhibit
+- **FR-081**: Com Never sleep ligado (e na tomada, FR-090), o shell MUST segurar um inibidor do logind `handle-lid-switch` em modo `block` (`systemd-inhibit
   --what=handle-lid-switch --mode=block --who=YoRHa-Shell --why="Never sleep is on: closing the lid locks" cat`), um filho como o do
   atraso da FR-037: `cat` num pipe do shell, que termina com ele até num `kill -9`. Se o filho terminar sem ser pedido, o shell MUST
   pedir de novo em 1 s enquanto o modo estiver ligado. Desligar o modo MUST soltar na hora. Sem fixture nenhuma. Se o logind recusar
   (o polkit, `org.freedesktop.login1.inhibit-handle-lid-switch`), a linha MUST dizer isso na nota e o log escrever; o tempo sem uso
   continua sem suspender. O produto MUST NOT segurar `sleep`, `idle`, `shutdown` nem as teclas em `block`.
-- **FR-082**: Com Never sleep ligado, a tampa fechando sem outra tela ligada e sem bind da pessoa MUST trancar a sessão com o corte
+- **FR-082**: Com Never sleep ligado e a máquina na tomada (FR-090), a tampa fechando sem outra tela ligada e sem bind da pessoa MUST trancar a sessão com o corte
   (`Lock.lock("lid")`, com ou sem Lock before suspend) e, confirmado o bloqueio, apagar a embutida pelo adaptador (DPMS), sem
   suspender. O pedido de suspensão da FR-043 e a transmissão da FR-052 MUST NOT acontecer. Enquanto a tampa ficar fechada, a
   embutida MUST continuar apagada (FR-044): o que a acender (um mouse mexido, a volta de um sono, o Screen off after acendendo as
   telas dele) é desfeito em até 1 s. Abrir MUST acender a embutida, com a tela de bloqueio pedindo a senha. Vale também quando a
   última tela de fora sai com a tampa fechada e quando a sessão (ou o shell) começa com a tampa fechada (FR-045). Num compositor
-  sem `sessionLock`, só apaga.
+  sem `sessionLock`, só apaga. Na bateria vale a regra do sistema, como com o modo desligado (FR-090).
 - **FR-083**: Com Never sleep ligado e outra tela ligada, fechar a tampa MUST continuar sendo a FR-042 (só a embutida apaga, nada
   tranca, nada suspende). Com um bind de tampa da pessoa (FR-048, D2), o shell MUST segurar o inibidor (ele só tira a ação do
   próprio logind) e MUST NOT trancar nem apagar nada pela tampa: o bind dela roda como sempre, inclusive se ele suspender.
-- **FR-084**: Com Never sleep ligado, Power › Lid closed MUST dizer o que acontece de verdade: sem outra tela, "Lock only" (no valor
-  e na linha WITHOUT do card); com outra tela, "Turn off this screen"; com o bind da pessoa, "Your config handles the lid.". A nota
-  do card MUST ser "Never sleep is on: with the lid closed and no other screen, this machine locks and stays awake." (no lugar da
-  nota da FR-047; o aviso do `deep` da FR-049 continua quando o modo desliga).
+- **FR-084**: Com Never sleep ligado, Power › Lid closed MUST dizer o que acontece de verdade agora: sem outra tela, na tomada,
+  "Lock only (on AC)", e na bateria a ação da regra do sistema com "(on battery)", ex. "Suspend (on battery)" (no valor e na linha
+  WITHOUT do card); com outra tela, "Turn off this screen"; com o bind da pessoa, "Your config handles the lid.". A nota do card
+  MUST ser, na tomada, "Never sleep is on: on AC power, with the lid closed and no other screen, this machine locks and stays awake.
+  On battery it follows the system's rule." e, na bateria, "Never sleep is on, but this machine is on battery: closing the lid
+  follows the system's rule. On AC power it locks and stays awake." (no lugar da nota da FR-047; o aviso do `deep` da FR-049
+  continua quando o modo desliga). *(Revisto pela FR-090, 12.11: antes, "Lock only" e uma nota só.)*
 - **FR-085**: Com Never sleep ligado, continuam suspendendo: POWER › Suspend e Hibernate, um `systemctl suspend` de qualquer
   programa, o bind da pessoa que suspende e a ação da bateria crítica do sistema (o UPower, que chama o logind direto). O
   inibidor é só da tampa, então nada disso passa por ele, e o shell não precisa soltar nada; Lock before suspend continua trancando
@@ -646,7 +667,8 @@ dormir, com tudo rodando por baixo do bloqueio; o desenho foi aprovado por ele e
 - **FR-087**: Ao subir, com Never sleep ligado, o shell MUST segurar o inibidor antes de qualquer outra coisa (e, com a tampa já
   fechada e sem outra tela, seguir a FR-082). O que acontece com a tampa fechada nos segundos entre a morte do shell e a volta é
   do logind (limite, nas notas da release).
-- **FR-088**: O `lock dump` e o `lid dump` MUST ganhar `neverSleep: { on, holding, refused }`; o `idle dump`, `suspendOverridden`
+- **FR-088**: O `lock dump` e o `lid dump` MUST ganhar `neverSleep: { on, holding, refused }` (e, pela FR-090, `onAC` no `lock dump`
+  e no `logind dump`; `holds`, `lidHoldReason`, `power` e `thermal` no `lid dump`); o `idle dump`, `suspendOverridden`
   (o modo esmaece Suspend after) com `limits.suspend` nulo; o log MUST escrever quando o inibidor é segurado, solto, recusado e
   pedido de novo, e cada tampa tratada pelo modo ("lid: closed with Never sleep on: locking, built-in off, no sleep").
 
@@ -670,6 +692,41 @@ dormindo nunca chegou ao Hyprland, e o `lid.json` ficou "fechada" das 08:51 até
     no logind é a tampa abrindo: a embutida apagada pela tampa volta como no evento de verdade, e o `lid.json` diz
     `last.why = "logind"` e `reconciled`. A tampa fechada sem o evento (o caminho contrário) é vista no reload seguinte;
   - num lugar onde o logind não vê a tampa, ela não conta como fechada pro shell (o logind também não suspenderia por ela).
+
+**Never sleep seguro** (emenda de 12.11, `017-never-sleep-seguro`: na 0.0.9, com Never sleep ligado, o dono fechou a tampa e pôs
+o notebook na mochila; ele ficou acordado e superaqueceu. Era o comportamento desenhado, e o aviso no texto não protegeu. Na
+pesquisa (logind, GNOME, KDE, macOS, Amphetamine, Windows, Noctalia, Omarchy), tampa fechada na bateria e sem outra tela suspende
+quase sempre; ficar acordado de tampa fechada é coisa da tomada ou da dock. Nenhuma ferramenta de "manter acordado" lê a
+temperatura. Aprovado pelo dono em 12.11.)
+
+- **FR-090**: Com Never sleep ligado, a tampa fechada sem outra tela MUST ficar acordada só na tomada:
+  - **a fonte** (`Battery.onAC`): o `OnBattery` do UPower quando o daemon dele existe; sem ele, as fontes `Mains` e `USB*` de
+    `/sys/class/power_supply` (`online`), lidas a cada 3 s só com o modo ligado; sem nenhuma das duas (um desktop), conta como na
+    tomada. O log escreve cada troca ("battery: on AC power"/"on battery");
+  - **na bateria** o shell MUST NOT segurar o inibidor `handle-lid-switch` da FR-081: a tampa segue a regra do sistema (suspende),
+    como com o modo desligado, e a FR-082 não vale (nem tranca pela tampa, nem apaga a embutida, nem segura o pedido da FR-043). O
+    tempo sem uso continua sem suspender (FR-080), na tomada e na bateria: com a tampa aberta a máquina ventila;
+  - **tirou da tomada com a tampa já fechada** (sem outra tela): o shell MUST soltar o inibidor na hora e, se o logind não
+    suspender antes, pedir a suspensão pelo caminho da FR-043 em 5 s (o pedido confere o `LidClosed` antes, FR-089), sem
+    confiar no recheck do logind. Na bateria, com fonte conhecida, só a `HandleLidSwitch` decide o pedido. Voltar pra tomada com a
+    tampa fechada (e a máquina acordada) segura o inibidor de novo e segue a FR-082;
+  - **a guarda térmica**: só com o modo ligado e a tampa fechada sem outra tela (`Thermal.watching`), na tomada também, o shell MUST
+    ler a cada 15 s (e logo ao fechar) `/sys/class/thermal/thermal_zone*/temp` com os `trip_point_*` de tipo `hot` e `critical`, e
+    `/sys/class/hwmon/hwmon*/temp*_input` com o `temp*_crit`. O limite de cada sensor é o menor entre 90 °C e (o menor trip
+    `hot`/`critical` dele − 10 °C); leituras fora de 0..150 °C e trips fora de 40..150 °C são ignorados. Um sensor no limite ou
+    acima MUST fazer o shell pedir `systemctl suspend` (conferindo o `LidClosed`), qualquer que seja a regra da tampa, com uma
+    linha no log e uma transmissão por fechamento: "The computer got too hot with the lid closed (N °C) and went to sleep.". Na
+    máquina do dono (lido em 12.11): `acpitz` (trips 110/120 °C) e `coretemp` (crit 100 °C) → 90 °C; NVMe (crit 86,85 e 94,85 °C) →
+    76,85 e 84,85 °C; a DDR5 (`spd5118`, crit 85 °C) → 75 °C; sem crit (`acer`, `iwlwifi`, `r8169`) → 90 °C. Só lê; não muda
+    nada no `/sys`;
+  - **a linha e o card**: o texto da FR-079 e os valores e notas da FR-084;
+  - **pro lab** (só variáveis de ambiente, nunca no catálogo, como o `YORHA_IDLE_SCALE` da FR-072): `YORHA_POWER_SOURCE` é um
+    arquivo com `ac` ou `battery` no lugar da fonte de verdade; `YORHA_THERMAL_ROOT` é uma pasta no lugar de `/sys` pra guarda e
+    `YORHA_THERMAL_LIMIT` (°C) baixa todos os limites;
+  - **o dump**: o `lid dump` ganha `neverSleep.holds` e `neverSleep.lidHoldReason` (`off`, `fixture`, `battery`, `refused`,
+    `held`, `pending`), `power: { onAC, source }` (`upower`, `sysfs`, `test`, `none`), `thermal` (`watching`, `sensors`, `max`,
+    `nearest`, `limit`, `over`, `list`) e `lastThermal`; o `lastAsk` ganha `why` (`lid` ou `thermal`).
+  Fica de fora (só se o dono pedir): uma opção "permitir na bateria" com limite de carga.
 
 **A tampa**
 
@@ -823,6 +880,10 @@ Na VM, no Hyprland 0.56.2 e no 0.57, sem o shell quando der, como a `prova-base`
 - **SC-014** *(emenda de 12.11)*: Com Never sleep ligado, em 3 fechamentos da tampa falsa de 1 min sem outra tela, a
   `suspend_stats/success` não muda, a sessão tranca e a embutida apaga em todos; com o modo desligado, a mesma tampa suspende. Depois
   de 3 `kill -9` do shell, o inibidor volta em até 5 s cada vez. **Evidência:** `results.txt`, a lista gravada, dump.
+- **SC-015** *(emenda de 12.11, FR-090)*: Com Never sleep ligado, a tampa falsa fechada na bateria (de teste) suspende; na tomada,
+  não; tirar da tomada com a tampa fechada suspende em até ~5 s (com o pedido da FR-043 no log) e a `suspend_stats/success` sobe;
+  um sensor de teste acima do limite com a tampa fechada na tomada suspende em até 15 s. **Evidência:** `results.txt`, a lista,
+  o `lid dump`, o log.
 - **SC-013**: A `check-017` e as 003, 007, 008, 018 e 019 passam em 1080 e em 1,25, nas duas versões do Hyprland, com o log sem WARN nem
   ERROR, cada rodada medida. **Evidência:** `results.txt`, log, resumo do `lab/perf`.
 

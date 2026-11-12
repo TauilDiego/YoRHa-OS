@@ -125,8 +125,8 @@ vigia instalada.
 confirmo que nada do sistema mudou desde o último teste; o sshd ligado pra entrar pelo celular, um teclado USB à mão, e eu
 lendo o `shell.log` ao vivo. Sem o Dell. A versão com o Never sleep instalada pelo `yorha update`.
 
-- [ ] **A tampa fechada 1 min sem dormir.** Num terminal: `cat /sys/power/suspend_stats/success` e anotar o número. SYSTEM ›
-  Power › Never sleep: On. Conferir que Suspend after ficou esmaecida em "Never" e que Lid closed diz "Lock only".
+- [ ] **A tampa fechada 1 min sem dormir (na tomada).** Na tomada. Num terminal: `cat /sys/power/suspend_stats/success` e anotar o número. SYSTEM ›
+  Power › Never sleep: On. Conferir que Suspend after ficou esmaecida em "Never" e que Lid closed diz "Lock only (on AC)".
   `systemd-inhibit --list | grep YoRHa` mostra `handle-lid-switch` em `block`. Deixar um `ping 1.1.1.1` rodando num
   terminal. Fechar a tampa, esperar 1 min, abrir: a tela de bloqueio já está lá (nunca o desktop) e a sua senha destrava. O
   `ping` não tem buraco de 1 min, e o número do `suspend_stats/success` **não mudou**. No `shell.log`: `lid: closed with Never
@@ -135,6 +135,21 @@ lendo o `shell.log` ao vivo. Sem o Dell. A versão com o Never sleep instalada p
   `systemd-inhibit --list`, e fechar a tampa por uns 15 s suspende como sempre (o `suspend_stats/success` sobe 1), acordando
   trancado.
 - [ ] **(Opcional) O Suspend do menu com o modo ligado.** Never sleep: On, POWER › Suspend: suspende e volta trancado.
+
+## Never sleep seguro (017-never-sleep-seguro, FR-090, 12.11)
+
+No modo seguro, como o Never sleep. A versão com a FR-090 instalada pelo `yorha update`. Never sleep: On nos três.
+
+- [ ] **Na bateria, a tampa suspende.** Tirar da tomada. Lid closed diz "Suspend (on battery)" e o `systemd-inhibit --list |
+  grep YoRHa` **não** mostra `handle-lid-switch`. Anotar o `cat /sys/power/suspend_stats/success`, fechar a tampa 1 min,
+  abrir: o número **subiu 1**, e a tela de bloqueio pede a senha.
+- [ ] **Na tomada, não.** Pôr na tomada. Lid closed diz "Lock only (on AC)". Fechar 1 min e abrir: o número **não mudou**.
+- [ ] **Tirar da tomada com a tampa fechada.** Na tomada, fechar a tampa, esperar uns 10 s e tirar o cabo: a máquina dorme em
+  poucos segundos (o LED/ventoinha). Abrir: o número **subiu 1**. No `shell.log`: `battery: on battery` e, se o logind não
+  dormiu antes, `asking logind to suspend`.
+- [ ] **(Só ler) Os sensores.** `yorha ipc lid dump | jq .thermal` com a tampa aberta mostra `watching: false`; os limites
+  aparecem na leitura com a tampa fechada (no `shell.log`, `thermal: watching`). Nada pra provocar: não esquentar a máquina de
+  propósito.
 
 ## O estado da tampa (fix-tampa-estado, 12.11)
 
@@ -181,6 +196,10 @@ No modo seguro, como o Never sleep. A versão com a FR-089 instalada pelo `yorha
   (`handle-lid-switch`), o mesmo do GNOME e do KDE, e não edita o `logind.conf`. Com o shell fora do ar (um reinício, uma
   queda), vale a regra do sistema por esses segundos: a máquina pode suspender, e volta trancada. A bateria crítica e o
   Suspend do menu continuam suspendendo.
+- **Só na tomada** (FR-090): na bateria, fechar a tampa suspende como com o modo desligado, e tirar da tomada com a tampa
+  fechada suspende em segundos. Com a tampa fechada, a temperatura é lida a cada 15 s: passou do limite (o menor entre 90 °C e
+  10 °C abaixo do trip `hot`/`critical` de cada sensor), a máquina suspende, mesmo na tomada, e uma transmissão diz por quê.
+  Na tomada, numa mochila e ainda fria, ela fica acordada até esquentar: guarde com Never sleep desligado.
 
 ### O estado da tampa (emenda de 12.11)
 

@@ -9,7 +9,7 @@ import "../strings"
 // Battery Reading of UPower's display device (research R2), or the "battery" fixture
 // (null = no battery, or { percent, charging }). No battery → available false.
 // The power source (spec 017, FR-090): onAC, which Never sleep's lid hold depends on. UPower's OnBattery when its
-// daemon is there; without it, the Mains supplies of /sys/class/power_supply (type Mains, online), read every 3 s
+// daemon is there; without it, the supplies of /sys/class/power_supply (type Mains or USB*, online), read every 3 s
 // while Never sleep is on; a machine with neither counts as on AC (a desktop). YORHA_POWER_SOURCE (environment only,
 // never in the catalog, like FR-072's YORHA_IDLE_SCALE) names a file whose text is "ac" or "battery": the lab's VM
 // has no battery, and this is how it goes on and off AC.
@@ -76,12 +76,13 @@ Singleton {
         printErrors: false
         onFileChanged: reload()
     }
-    // Without UPower: a Mains supply in /sys/class/power_supply, and whether one is online.
+    // Without UPower: a Mains (or USB charger) supply in /sys/class/power_supply, and whether one is online.
     property bool sysMains: false
     property bool sysOnline: true
     Process {
         id: sysRead
-        command: ["sh", "-c", 'for s in /sys/class/power_supply/*; do [ "$(cat "$s/type" 2>/dev/null)" = Mains ] && echo "m $(cat "$s/online" 2>/dev/null)"; done; true']
+        // Mains, and the USB(-C) chargers (USB, USB_C, USB_PD…): a laptop charged by USB-C shows its ACAD offline.
+        command: ["sh", "-c", 'for s in /sys/class/power_supply/*; do case "$(cat "$s/type" 2>/dev/null)" in Mains|USB*) echo "m $(cat "$s/online" 2>/dev/null)" ;; esac; done; true']
         stdout: StdioCollector {
             onStreamFinished: {
                 const lines = String(text).split("\n").filter(l => l.startsWith("m "));
