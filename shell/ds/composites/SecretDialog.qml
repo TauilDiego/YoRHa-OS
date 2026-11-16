@@ -11,7 +11,7 @@ import "../../strings"
 // spec 020 (front 0, contracts/ui-components.md): the dialog that asks a secret on screen (a Wi-Fi
 // password, a Bluetooth PIN) or a yes/no on a code (a Bluetooth passkey). Over the page, the game's
 // ink and a Card, as ConfirmDialog; the secret is typed as the lock screen's squares (PasswordSquares),
-// never shown and with no typing sound (owner, 01.11). Tab shows or hides the text.
+// never shown, and the keys stay silent (owner, 01.11: no sound per key). Tab shows or hides the text.
 //   mode: "secret" (typed, submitted with Enter) | "confirm" (Enter yes, Esc no)
 //   note: why it is asked again ("Wrong password. Try again."), in alert
 // submitted(secret) / confirmed() / cancelled(); the parent sets `shown` and closes it.
