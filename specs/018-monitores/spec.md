@@ -479,9 +479,10 @@ A aba é a que o dono aprovou no protótipo.
   MUST NOT dizer quem fez. Tolerâncias: 0,1 Hz na taxa, 1/240 na escala, nenhuma na posição.
   *Emenda de 15.11 (fix-monitores-prevalece):* o aviso existia só na lista de mensagens: a placa do mapa mostrava uma mensagem
   nova por 9 s, uma vez, e uma diferença achada com a aba fechada já contava como vista, então a placa dizia APPLIED; e nada ia
-  pro log, e com a aba fechada o shell nem relia o estado. Agora: (1) o shell relê o estado do lado do compositor 3 s depois de
-  cada `configreloaded`, `monitoradded` e `monitorremoved`, e 1,5 s depois de a geometria de uma tela mudar (as telas do
-  Quickshell), também com a aba fechada; (2) uma diferença confirmada por uma releitura 2 s depois vai pro log, uma linha
+  pro log, e com a aba fechada o shell nem relia o estado. Agora: (1) o lado do compositor escreve o `status()` dele num
+  arquivo (`$XDG_RUNTIME_DIR/yorha-shell/displays-status.json`) depois de cada restauração, Keep e Revert e 500 ms depois do
+  último `monitor.layout_changed`, e o shell lê esse arquivo com a aba fechada (nunca `hyprctl repl`, que zera o
+  `configerrors`, 019); (2) uma diferença que ainda vale 2 s depois vai pro log, uma linha
   `INFO` por tela e campo (`displays: the kept arrangement didn't hold: <o texto da aba>`), e a volta ao lugar também
   (`displays: the kept arrangement holds again`); (3) a placa do mapa mostra a diferença enquanto ela existir, quando não há
   mensagem mais nova.

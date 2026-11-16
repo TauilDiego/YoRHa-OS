@@ -800,22 +800,12 @@ Singleton {
         return D.drift.arg(sc?.name ?? d.id).arg(D.driftFields[d.field] ?? d.field).arg(driftValue(d.field, d.got)).arg(driftValue(d.field, d.asked));
     }
     // The log says it too (fix of 15.11: the owner's arrangement didn't hold and shell.log said nothing). Once per
-    // change of the drift, and only a drift a fresh read confirms 2 s later (right after a Keep the status read can
-    // still be the one from before it), never while an Apply is on its way.
+    // change of the drift, and only a drift that still holds 2 s later (right after a Keep the status read can still be
+    // the one from before it; with the tab on screen a fresh read is asked), never while an Apply is on its way.
     property string driftLogged: ""
     property string driftSeen: ""
-    // A screen moved by something else raises no compositor event the adapter listens to; the screens' own geometry
-    // (Quickshell's, from the protocol) changes, so the status is read again once that settled.
-    readonly property string screensGeometry: Quickshell.screens.map(s => `${s.name}:${s.x},${s.y},${s.width}x${s.height}`).join(" ")
-    onScreensGeometryChanged: {
-        if (supported)
-            geometryRead.restart();
-    }
-    Timer {
-        id: geometryRead
-        interval: 1500
-        onTriggered: Compositor.refreshDisplays()
-    }
+    // (With the tab closed the status comes from the compositor side's file, rewritten after every restore and screen
+    // move: the adapter's job, no read asked from here then.)
     function driftSig(): string {
         return drift.map(d => `${d.id}|${d.field}|${d.asked}|${d.got}`).join(";");
     }
@@ -834,7 +824,8 @@ Singleton {
             return;                        // (every read makes a new drift array: one confirm per change)
         driftSeen = sig;
         driftConfirm.restart();
-        Compositor.refreshDisplays();
+        if (watching)
+            Compositor.refreshDisplays();      // (closed: `repl` would empty configerrors; the file is the fresh read)
     }
     Timer {
         id: driftConfirm

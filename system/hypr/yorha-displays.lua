@@ -1990,6 +1990,37 @@ hl.on("monitor.added", function() hl.timer(write_lid, { timeout = 300, type = "o
 hl.on("monitor.removed", function() hl.timer(write_lid, { timeout = 300, type = "oneshot" }) end)
 read_lid_memory()
 
+-- --- the status file (fix of 15.11) ---------------------------------------------------------------------
+-- The shell reads status() by `hyprctl repl`, which empties configerrors (019): fine with the tab on screen, not
+-- every time something changes. So this side also writes status() to $XDG_RUNTIME_DIR/yorha-shell/displays-status.json
+-- (in place, one write, like lid.json): after every restore (login, reload, a screen coming or going), Keep and
+-- Revert, and 500 ms after the last monitor.layout_changed (a screen moved by anything). The shell reads it with
+-- the tab closed, to tell (log) when the kept arrangement didn't hold (FR-030, emenda de 15.11).
+Y.status_path = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/" .. NAME .. "/displays-status.json"
+function Y.write_status()
+  local ok, text = pcall(Y.status)
+  if not ok then Y.status_error = tostring(text); return end
+  local f = io.open(Y.status_path, "w")
+  if not f then
+    os.execute("mkdir -p -m 700 " .. sh_quote(Y.status_path:match("^(.*)/[^/]*$")))
+    f = io.open(Y.status_path, "w")
+  end
+  if not f then Y.status_error = "cannot write " .. Y.status_path; return end
+  f:write(text, "\n")
+  f:close()
+end
+local function status_soon(ms)
+  if Y.status_timer then pcall(function() Y.status_timer:set_enabled(false) end) end
+  Y.status_timer = hl.timer(function() Y.status_timer = nil; Y.write_status() end, { timeout = ms or 300, type = "oneshot" })
+end
+do
+  local w_restore, w_keep, w_revert = Y.restore, Y.keep, Y.revert
+  function Y.restore(why) local n = w_restore(why); status_soon(); return n end
+  function Y.keep() local r = w_keep(); status_soon(); return r end
+  function Y.revert(why) local r = w_revert(why); status_soon(1200); return r end
+end
+hl.on("monitor.layout_changed", function() status_soon(500) end)
+
 -- --- the person's handlers (fix of 15.11) -----------------------------------------------------------------
 -- Last in this file, so only what the person's config registers after the include is wrapped (this side's own
 -- hl.on handlers above are not): while one of the person's hl.on callbacks runs, or a timer one of them set
@@ -1997,6 +2028,12 @@ read_lid_memory()
 -- (Y.prevail above). A person's bind is not wrapped: a key pressed is the person acting, and the tab warns.
 do
   local real_on, real_timer = hl.on, hl.timer
+  -- This file's own calls are never the person's (its config.reloaded handlers run while load_phase is still true).
+  local SELF = debug and debug.getinfo(1, "S").source or nil
+  local function from_self()
+    local info = debug and debug.getinfo(3, "S")
+    return SELF ~= nil and info ~= nil and info.source == SELF
+  end
   local function as_person(fn)
     if type(fn) ~= "function" then return fn end
     return function(...)
@@ -2009,13 +2046,13 @@ do
   end
   if type(real_on) == "function" then
     hl.on = function(ev, fn, ...)
-      if Y.load_phase or Y.person_depth > 0 then fn = as_person(fn) end
+      if (Y.load_phase or Y.person_depth > 0) and not from_self() then fn = as_person(fn) end
       return real_on(ev, fn, ...)
     end
   end
   if type(real_timer) == "function" then
     hl.timer = function(fn, ...)
-      if Y.load_phase or Y.person_depth > 0 then fn = as_person(fn) end
+      if (Y.load_phase or Y.person_depth > 0) and not from_self() then fn = as_person(fn) end
       return real_timer(fn, ...)
     end
   end

@@ -693,6 +693,11 @@ Item {
             }
         }
         onExited: {
+            if (root.displaysFromFile) {
+                root.displaysFromFile = false;
+                root.applyDisplaysStatus(root.displaysFileText);
+                return;
+            }
             if (root.displaysBlocked())
                 displaysWait.restart();
             else
@@ -703,27 +708,7 @@ Item {
         id: displaysStatusQuery
         command: ["hyprctl", "repl", 'return YORHA_DISPLAYS and YORHA_DISPLAYS.status and YORHA_DISPLAYS.status() or "null"']
         stdout: StdioCollector {
-            onStreamFinished: {
-                const t = text.trim();
-                let lua = null, reason = "";
-                if (t === "null" || t === "nil" || t === "") {
-                    reason = "missing";
-                } else {
-                    try {
-                        lua = JSON.parse(t);
-                        if (!lua || typeof lua !== "object")
-                            throw new Error("not an object");
-                        if (String(lua.version) !== root.displaysApi)
-                            reason = "version";
-                    } catch (e) {
-                        lua = null;
-                        reason = "unreadable";
-                    }
-                }
-                const next = DisplaysJs.merge(lua, root.displaysAll, { available: reason === "", reason: reason });
-                root.displays = next;
-                root.displaysRead(next);
-            }
+            onStreamFinished: root.applyDisplaysStatus(text)
         }
         onExited: {
             if (root.displaysAgain) {
@@ -731,6 +716,27 @@ Item {
                 root.refreshDisplays();
             }
         }
+    }
+    function applyDisplaysStatus(text: string): void {
+        const t = String(text ?? "").trim();
+        let lua = null, reason = "";
+        if (t === "null" || t === "nil" || t === "") {
+            reason = "missing";
+        } else {
+            try {
+                lua = JSON.parse(t);
+                if (!lua || typeof lua !== "object")
+                    throw new Error("not an object");
+                if (String(lua.version) !== root.displaysApi)
+                    reason = "version";
+            } catch (e) {
+                lua = null;
+                reason = "unreadable";
+            }
+        }
+        const next = DisplaysJs.merge(lua, root.displaysAll, { available: reason === "", reason: reason });
+        root.displays = next;
+        root.displaysRead(next);
     }
     // The requests, one at a time: { op, code }.
     property var displaysQueue: []
@@ -810,12 +816,49 @@ Item {
         interval: 1200
         onTriggered: root.refreshDisplays()
     }
-    // Fix of 15.11: also with the tab closed, one read once a reload's or a screen event's restore settled, so the
-    // tab's drift (FR-030) is known and logged when the kept arrangement didn't hold (it said nothing before).
+    // Fix of 15.11: with the tab closed, the compositor side's status comes from the file it rewrites after every
+    // restore, Keep, Revert and screen move ($XDG_RUNTIME_DIR/yorha-shell/displays-status.json), never by `repl`,
+    // which would empty configerrors (019; Hyprland's own error banner reads them too). So the tab's drift
+    // (FR-030) is known, and logged, when the kept arrangement didn't hold, with no read of the shell's own.
+    readonly property string displaysStatusPath: `${Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"}/yorha-shell/displays-status.json`
+    property string displaysFileText: ""
+    property bool displaysFromFile: false
+    FileView {
+        id: displaysStatusFile
+        path: root.displaysStatusPath
+        printErrors: false
+        watchChanges: true
+        onFileChanged: displaysFileQuiet.restart()
+        onLoaded: root.readDisplaysFile(text())
+    }
     Timer {
-        id: displaysSettled
+        id: displaysFileQuiet
+        interval: 50
+        onTriggered: displaysStatusFile.reload()
+    }
+    // The watch is lost when the file is made again (a new session's first write): read it now and then.
+    Timer {
         interval: 3000
-        onTriggered: root.refreshDisplays()
+        running: true
+        repeat: true
+        onTriggered: displaysStatusFile.reload()
+    }
+    function readDisplaysFile(text: string): void {
+        const t = String(text ?? "").trim();
+        if (t === displaysFileText)
+            return;
+        displaysFileText = t;
+        if (t === "" || displaysWatching || displaysAllQuery.running || displaysStatusQuery.running)
+            return;                            // (with the tab on screen, its own reads every 600 ms)
+        try {
+            const l = JSON.parse(t);
+            if (!l || String(l.session ?? "") !== root.session)
+                return;
+        } catch (e) {
+            return;
+        }
+        displaysFromFile = true;
+        displaysAllQuery.running = true;       // the live fields alongside (monitors all: no configerrors effect)
     }
     // --- end spec 018 ---------------------------------------------------------------------------------
 
@@ -1063,8 +1106,6 @@ Item {
             // spec 018: the compositor side restores 1 s after the last screen event; read after it.
             if ((event.name.startsWith("monitoradded") || event.name.startsWith("monitorremoved")) && root.displaysWatching)
                 displaysAfterEvent.restart();
-            if (event.name.startsWith("monitoradded") || event.name.startsWith("monitorremoved") || event.name === "configreloaded")
-                displaysSettled.restart();
             if (event.name === "configreloaded") {
                 root.readLockRestore();                // spec 017: the person's file may have changed it
                 root.displaysQuietUntil = Date.now() + 1500;     // spec 018: no repl while configerrors are read
