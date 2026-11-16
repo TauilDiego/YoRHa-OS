@@ -716,7 +716,13 @@ Singleton {
         "settings.display.night",                     // spec 019, luz-noturna (FR-053)
         "settings.appearance.ui-scale", "settings.appearance.bar-height",
         // spec 017: Power's made-up idle and lid values, now real rows (data-model.md)
-        "settings.power.screen-off", "settings.power.suspend", "settings.power.lid"
+        "settings.power.screen-off", "settings.power.suspend", "settings.power.lid",
+        // spec 020: Network's and Bluetooth's made-up rows, now the real pages
+        "settings.network.wifi", "settings.network.network", "settings.network.wired", "settings.network.vpn",
+        "settings.network.airplane", "settings.bluetooth.bluetooth", "settings.bluetooth.keyboard",
+        "settings.bluetooth.headphones", "settings.bluetooth.pair",
+        // keys only the catalog of 27.10–31.10 saved (audit U81): now sound.ui and keyboard.layouts
+        "settings.keyboard.layout", "settings.sound.ui-sounds"
     ]
     function forgetRetired(): void {
         if (SettingsState.persisted)

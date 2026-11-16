@@ -1,0 +1,60 @@
+{
+ "bluetooth": {
+  "enabled": true,
+  "discovering": true,
+  "devices": [
+   {
+    "id": "DC:2C:26:00:00:01",
+    "name": "K2 Keyboard",
+    "kind": "keyboard",
+    "paired": true,
+    "connected": true,
+    "battery": 64
+   },
+   {
+    "id": "DC:2C:26:00:00:02",
+    "name": "Headphones",
+    "kind": "headset",
+    "paired": true
+   },
+   {
+    "id": "DC:2C:26:00:00:03",
+    "name": "MX Master 3",
+    "kind": "mouse",
+    "paired": true,
+    "connected": true
+   },
+   {
+    "id": "A4:C1:38:00:7E:00",
+    "name": "Pod 01",
+    "kind": "keyboard",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:01:7E:07",
+    "name": "Speaker 02",
+    "kind": "mouse",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:02:7E:0E",
+    "name": "Phone 03",
+    "kind": "headset",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:03:7E:15",
+    "name": "Controller 04",
+    "kind": "audio",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:04:7E:1C",
+    "name": "Watch 05",
+    "kind": "phone",
+    "paired": false
+   }
+  ],
+  "pairAsk": "pin"
+ }
+}

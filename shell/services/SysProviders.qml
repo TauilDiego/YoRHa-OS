@@ -20,6 +20,10 @@ Singleton {
             return SysProof;
         case "night":                       // spec 019, luz-noturna
             return SysNight;
+        case "network":                     // spec 020, front A
+            return SysNetwork;
+        case "bluetooth":                   // spec 020, front B
+            return SysBluetooth;
         }
         return null;
     }

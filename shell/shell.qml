@@ -872,6 +872,8 @@ ShellRoot {
                 backend: Compositor.backendName,
                 fileBase: FileWins.dump(),
                 watching: SettingsModel.watching,
+                pane: page.pane ?? null,             // spec 020: the live list (networks, devices)
+                dialog: page.dialog ?? null,         // spec 020: the secret / pairing dialog
                 geometry: open ? page.geometry : null
             });
         }

@@ -35,15 +35,15 @@ contam como reais por ela (FR-012, SC-008); em SYSTEM › Display ficam Brightne
 | Sound › Volume | 1A | Lê e muda o volume da saída padrão | PipeWire, sem cópia salva | Igual a Output |
 | Sound › Mute | 1A | Liga e desliga o mudo da saída padrão | PipeWire, sem cópia salva | Igual a Output |
 | Sound › Microphone | 1A | Lê e muda o nível do microfone padrão | PipeWire, sem cópia salva | Sem microfone: apagada, "No microphone found." |
-| Network › Wi-Fi | 3 | Liga e desliga o Wi-Fi | NetworkManager (Networking) | Sem Wi-Fi ou sem o serviço: a definir na conversa |
-| Network › Network | 3 | Lista as redes e conecta; pede senha na tela | NetworkManager | Igual a Wi-Fi |
-| Network › Wired | 3 | Mostra o estado do cabo | NetworkManager | Igual a Wi-Fi |
-| Network › VPN | 3 | Abre ou liga uma VPN | NetworkManager; hoje só pelo `nmcli` | Igual a Wi-Fi |
-| Network › Airplane mode | 3 | Desliga os rádios | Wi-Fi e Bluetooth prontos | Depende dos dois |
-| Bluetooth › Bluetooth | 3 | Liga e desliga | bluez (Bluetooth) | Sem adaptador ou sem o serviço: a definir na conversa |
-| Bluetooth › K2 Keyboard | 3 | É um exemplo inventado: vira a lista real de aparelhos, que muda em tempo real | bluez | Igual a Bluetooth |
-| Bluetooth › Headphones | 3 | Igual a K2 Keyboard | bluez | Igual a Bluetooth |
-| Bluetooth › Pair a device | 3 | Procura e pareia | bluez | Igual a Bluetooth |
+| Network › Wi-Fi | 3 → **real pela spec 020** ([../020-rede-e-bluetooth/spec.md](../020-rede-e-bluetooth/spec.md)) | Liga e desliga o Wi-Fi | NetworkManager (`Quickshell.Networking`); rfkill pra ler o bloqueio | Sem Wi-Fi: apagada, "No Wi-Fi adapter on this machine." Sem o serviço: apagada, "NetworkManager is not running." Bloqueio de hardware: apagada com o motivo |
+| Network › Network | 3 → **real pela spec 020** ([../020-rede-e-bluetooth/spec.md](../020-rede-e-bluetooth/spec.md)): vira a lista viva de redes embaixo das linhas | Lista as redes (sinal em 4 quadrados), conecta, pede a senha na tela, Disconnect e Forget | NetworkManager | A lista vazia diz o motivo (sem Wi-Fi, Wi-Fi off, modo avião, sem serviço) |
+| Network › Wired | 3 → **real pela spec 020** ([../020-rede-e-bluetooth/spec.md](../020-rede-e-bluetooth/spec.md)) | Mostra o IP do cabo, "Cable unplugged" ou "Cable in, no address yet" | NetworkManager e, sem ele, o kernel (`/sys/class/net`, `ip`) | Sem placa com fio: apagada, "No network cable on this machine." |
+| Network › VPN | 3 → spec 020 ([../020-rede-e-bluetooth/spec.md](../020-rede-e-bluetooth/spec.md)): **a linha saiu (D-4)**, VPN numa spec própria se o dono quiser | — | — | — |
+| Network › Airplane mode | 3 → **real pela spec 020** ([../020-rede-e-bluetooth/spec.md](../020-rede-e-bluetooth/spec.md)) | Desliga Wi-Fi (rfkill) e Bluetooth; desligar devolve o que estava ligado, mesmo depois de reiniciar o shell | Flag do produto em `network.json` (pasta de estado), rfkill, bluez | Sem o NetworkManager: apagada com o motivo |
+| Bluetooth › Bluetooth | 3 → **real pela spec 020** ([../020-rede-e-bluetooth/spec.md](../020-rede-e-bluetooth/spec.md)) | Liga e desliga o adaptador | bluez (`Quickshell.Bluetooth`) | Sem adaptador: apagada, "No Bluetooth adapter on this machine." Sem o serviço: "bluez is not running." rfkill: apagada com o motivo |
+| Bluetooth › K2 Keyboard | 3 → **real pela spec 020** ([../020-rede-e-bluetooth/spec.md](../020-rede-e-bluetooth/spec.md)): o exemplo saiu, vira a lista viva de aparelhos | Pareados sempre (conectado primeiro, bateria quando o aparelho diz), Connect/Disconnect/Forget | bluez | A lista vazia diz o motivo |
+| Bluetooth › Headphones | 3 → **real pela spec 020** ([../020-rede-e-bluetooth/spec.md](../020-rede-e-bluetooth/spec.md)): igual a K2 Keyboard | — | bluez | Igual a Bluetooth |
+| Bluetooth › Pair a device | 3 → **real pela spec 020** ([../020-rede-e-bluetooth/spec.md](../020-rede-e-bluetooth/spec.md)) | Procura enquanto ligado e a tela aberta; pareia com confirmação do código ou PIN na tela (agente pelo `bluetoothctl`) | bluez, `bluetoothctl` | Igual a Bluetooth |
 | Appearance › Interface scale | 1D | Muda o tamanho da UI na hora | `Settings.uiScale`; salvo na pasta de estado | Não depende de nada |
 | Appearance › Top bar height | 1D | Muda a altura da barra na hora | `Settings.barHeight`; salvo na pasta de estado | Não depende de nada |
 | Appearance › Cursor size | 2 | Muda o tamanho do ponteiro | Depende do cursor vir no instalador (D-21) | A definir com a D-21 |
@@ -542,9 +542,9 @@ na 018 (D6 de lá):** vale o arquivo, como na D2; "This menu wins" não existe.
 | Power › Screen off after, Suspend after | IdleMonitor (embutido) e logind; suspender sem trancar liga com a tela de bloqueio (D-03, 017) | S–M |
 | Display › Night light | hyprsunset, que ninguém tem instalado. **Adiantada pelo dono em 09.11**; requisitos em [luz-noturna/spec.md](luz-noturna/spec.md) (FR-047 a FR-067, US8); **feito** (luz-noturna, L017) | M |
 | Power › Lid closed | Inibidor do logind e bind `switch:` do Hyprland; só notebook | M |
-| Network › Wi-Fi, Network, Wired, VPN | NetworkManager (Networking). Pede senha na tela; a VPN só existe pelo `nmcli` | L |
-| Bluetooth › tudo | bluez (Bluetooth); a lista de aparelhos muda em tempo real | L |
-| Network › Airplane mode | Network e Bluetooth prontos | S |
+| Network › Wi-Fi, Network, Wired, VPN | NetworkManager (Networking). Pede senha na tela; a VPN só existe pelo `nmcli`. **Virou a spec 020** (15.11; VPN fora) | L |
+| Bluetooth › tudo | bluez (Bluetooth); a lista de aparelhos muda em tempo real. **Virou a spec 020** (15.11) | L |
+| Network › Airplane mode | Network e Bluetooth prontos. **Virou a spec 020** (real na junção, 16.11) | S |
 
 Cada ferramenta aceita entra depois como opcional em `system/deps`, e o instalador pergunta antes de
 instalar (`lib/yorha/deps.sh`). Rede e Bluetooth já estão na emenda do princípio II (D3).

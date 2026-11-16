@@ -41,7 +41,97 @@ FocusScope {
     readonly property string catId: cat?.id ?? ""
     // spec 008: live notifications options take their texts and values from NotifyPrefs (resolve).
     readonly property var opts: (cat?.options ?? []).map(o => SettingsModel.resolve(o))
-    readonly property var opt: column === "options" ? (opts[option] ?? null) : null
+    readonly property var opt: column === "options" && option < opts.length ? (opts[option] ?? null) : null
+
+    // --- spec 020 (front 0, contracts/pane.md): a category with "pane" has a live list under its rows ---
+    // (Network's networks, Bluetooth's devices). `option` runs over the rows and then the list's items;
+    // the pane objects (front A: NetworkPane, front B: BluetoothPane) say what the list shows and does.
+    readonly property NetworkPane netPane: NetworkPane {
+        active: root.visible && root.catId === "network"
+    }
+    readonly property BluetoothPane btPane: BluetoothPane {
+        active: root.visible && root.catId === "bluetooth"
+    }
+    readonly property var pane: cat?.pane === "network" ? netPane : cat?.pane === "bluetooth" ? btPane : null
+    readonly property int paneCount: pane ? pane.rows.length : 0
+    readonly property int itemIndex: column === "options" && pane && option >= opts.length ? option - opts.length : -1
+    onPaneCountChanged: if (column === "options" && pane && option >= opts.length + paneCount) option = Math.max(0, opts.length + paneCount - 1)
+    // FR-003: the cursor stays on the same item when the list re-sorts (a device that connects goes
+    // first, a network that connects too), or on the same place when that item is gone.
+    readonly property var paneIds: pane ? pane.rows.map(r => r.id) : []
+    property string heldId: ""
+    onItemIndexChanged: heldId = itemIndex >= 0 ? String(paneIds[itemIndex] ?? "") : ""
+    onPaneIdsChanged: {
+        if (itemIndex < 0 || heldId === "")
+            return;
+        const at = paneIds.indexOf(heldId);
+        if (at >= 0 && at !== itemIndex)
+            option = opts.length + at;
+        else if (at < 0)
+            heldId = String(paneIds[itemIndex] ?? "");
+    }
+    readonly property var itemActions: itemIndex >= 0 ? pane.actionsAt(itemIndex) : []
+    // The dialog a pane asks for (a password, a pairing code), only while the page shows; a pairing
+    // code only on SYSTEM › Bluetooth (front B: the pairing starts there, and leaving it says no).
+    readonly property var askPane: !visible ? null : netPane.ask ? netPane : btPane.ask && catId === "bluetooth" ? btPane : null
+    property bool actionMenu: false              // the choice pop-up holds a list item's actions
+    property var menuActions: []
+    // Enter on a list item: one action runs, more open the actions menu glued to the row.
+    function activateItem(i: int): void {
+        const acts = pane ? pane.actionsAt(i) : [];
+        if (acts.length === 0)
+            return;
+        Sounds.play("confirm");
+        if (acts.length === 1) {
+            pane.run(i, acts[0].id);
+            return;
+        }
+        const row = live.rowAt(i);
+        if (!row)
+            return;
+        const p = row.mapToItem(root, 0, 0);
+        menuActions = acts;
+        actionMenu = true;
+        choiceMulti = false;
+        choiceReadOnly = false;
+        choiceCat = "";
+        choiceOptId = "";
+        choiceIds = null;
+        choicePopup.values = acts.map(a => a.label);
+        choicePopup.multi = false;
+        choicePopup.readOnly = false;
+        choicePopup.marked = [];
+        choicePopup.current = 0;
+        choicePopup.anchorX = p.x + row.width;
+        choicePopup.anchorY = p.y;
+        choicePopup.anchorH = row.height;
+        choicePopup.limitTop = listsY - options.railRoom;
+        choicePopup.limitBottom = bottomY;
+        choiceId = "actions";
+        choicePopup.open = true;
+        choicePopup.forceActiveFocus();
+        Sounds.play("choiceOpen");
+    }
+    // The list's state for `pause dump` (check-020).
+    function liveState(): var {
+        if (!pane)
+            return null;
+        const r = itemIndex >= 0 ? live.rowAt(itemIndex) : null;
+        return {
+            pane: cat.pane,
+            count: paneCount,
+            item: itemIndex,
+            rows: pane.rows.map(x => `${x.label} | ${x.text}`),
+            actions: itemActions.map(a => a.id),
+            empty: paneCount === 0 ? pane.emptyText : "",
+            busy: pane.busy,
+            scroll: { top: live.list.topRow, visibleRows: live.list.visibleRows, overflows: live.list.overflows },
+            list: rectOf(live, 0, 0, live.width, live.height),
+            row: r ? rectOf(r, 0, 0, r.width, r.height) : null,
+            bottomY: Math.round(root.mapToItem(null, 0, bottomY).y)
+        };
+    }
+    // --- end spec 020 ---------------------------------------------------------------------------------
 
     // The option list's maps; they re-evaluate when any value changes (SettingsModel.current).
     readonly property var values: {
@@ -111,7 +201,7 @@ FocusScope {
     // spec 019 (US2.6, FR-003): the open pop-up follows a list that changes, and the cursor stays on
     // the same id, or on a row that still exists.
     property var choiceIds: null
-    readonly property var choiceLive: choiceId === "" ? null : SettingsModel.popupValues(SettingsModel.find(choiceCat, choiceOptId))
+    readonly property var choiceLive: choiceId === "" || actionMenu ? null : SettingsModel.popupValues(SettingsModel.find(choiceCat, choiceOptId))
     onChoiceLiveChanged: {
         if (choiceId === "" || choiceMulti || !choiceLive)
             return;
@@ -172,6 +262,7 @@ FocusScope {
             SettingsModel.setMarked(choiceCat, choiceOptId, choicePopup.marked);
         choicePopup.open = false;
         choiceId = "";
+        actionMenu = false;                      // spec 020
         root.forceActiveFocus();
     }
 
@@ -236,8 +327,12 @@ FocusScope {
 
     Keys.onPressed: event => {
         const k = event.key;
-        const n = opts.length;
+        const n = opts.length + paneCount;      // spec 020: the list's items after the rows
         event.accepted = true;
+        if (askPane) {                           // spec 020: the dialog takes every key while shown
+            secretDialog.handleKey(event);
+            return;
+        }
         if (column === "categories") {
             if (k === Qt.Key_Up && cats.length > 0) {
                 Sounds.play("move");             // spec 013, front D
@@ -257,6 +352,15 @@ FocusScope {
             return;
         }
         const o = opts[option];
+        // spec 020: on a list item, ← and Esc go back, Enter acts (activateItem).
+        if (itemIndex >= 0 && (k === Qt.Key_Left || k === Qt.Key_Right || k === Qt.Key_Return || k === Qt.Key_Enter)) {
+            if (k === Qt.Key_Left) {
+                Sounds.play("back");
+                column = "categories";
+            } else if (k !== Qt.Key_Right)
+                activateItem(itemIndex);
+            return;
+        }
         if (k === Qt.Key_Up) {
             Sounds.play("move");                 // spec 013, front D
             option = (option - 1 + n) % n;
@@ -322,13 +426,15 @@ FocusScope {
     }
 
     function dumpState(): var {
-        const row = column === "options" ? options.rowAt(option) : null;
+        const row = column === "options" ? (itemIndex >= 0 ? live.rowAt(itemIndex) : options.rowAt(option)) : null;
         const value = row?.valueItem ?? null;
         const catItemY = categoryList.railRoom + category * categoryList.pitch - categoryList.scrollY;
         return {
             focus: column,
             category: catId,
-            option: opt ? opt.id : null,
+            option: opt ? opt.id : itemIndex >= 0 ? `item:${pane.rows[itemIndex]?.id ?? ""}` : null,
+            pane: liveState(),                   // spec 020
+            dialog: askPane ? secretDialog.dumpState() : null,
             keys: keys.map(k => `${k.key} ${k.label}`),
             card: { title: card.title, note: card.note, meta: card.meta },
             geometry: {
@@ -363,6 +469,10 @@ FocusScope {
             return { title: Strings.settings.title, text: "", note: SettingsModel.error, kind: "alert", meta: [] };
         if (!cat)
             return { title: "", text: "", note: "", kind: "alert", meta: [] };
+        if (itemIndex >= 0) {                    // spec 020: a list item's card, from its pane
+            const c = pane.cardAt(itemIndex) ?? {};
+            return { title: c.title ?? "", text: c.text ?? "", note: c.note ?? "", kind: "info", meta: c.meta ?? [] };
+        }
         if (!opt)
             return {
                 title: cat.label,
@@ -401,7 +511,9 @@ FocusScope {
     }
 
     // The extra hints go before Esc, as in the pause menu's mockup ("… Tab Next tab, Esc Close").
-    readonly property var keys: choiceId !== "" ? choiceKeys : listKeys
+    // With the password or pairing dialog open its hints are in the dialog only, as the DISPLAYS tab's
+    // KeepDialog does (spec 018): the footer stays empty instead of saying the same keys twice.
+    readonly property var keys: askPane ? [] : choiceId !== "" ? choiceKeys : listKeys
     // spec 013: the pop-up takes Tab too, so the hints have no "Next tab"
     readonly property var choiceKeys: choiceReadOnly ? [
         { key: Strings.settings.keyUpDown, label: Strings.settings.select },
@@ -419,6 +531,10 @@ FocusScope {
         const S = Strings.settings;
         if (!cat)
             return [{ key: S.keyEsc, label: S.close }];
+        if (itemIndex >= 0)                      // spec 020: a list item
+            return itemActions.length > 0
+                ? [{ key: S.keyUpDown, label: S.select }, { key: S.keyEnter, label: itemActions.length === 1 ? itemActions[0].label : Strings.live.actions }, { key: S.keyEsc, label: S.back }]
+                : [{ key: S.keyUpDown, label: S.select }, { key: S.keyEsc, label: S.back }];
         if (!opt)
             return opts.length > 0
                 ? [{ key: S.keyUpDown, label: S.select }, { key: S.keyRight, label: S.open }, { key: S.keyEsc, label: S.close }]
@@ -509,13 +625,14 @@ FocusScope {
         x: root.optionsX - selectorRoom
         y: root.listsY - railRoom
         width: root.hx(Tokens.space.settingsOptsW) + selectorRoom + shadowRoom
-        height: fitHeight(root.bottomY - y)
+        // spec 020: with a pane, only the rows' height; the live list takes the rest
+        height: root.pane ? Math.min(fitHeight(root.bottomY - y), root.opts.length * pitch - (pitch - rowH) + 2 * railRoom) : fitHeight(root.bottomY - y)
         s: root.s
         options: root.opts
         values: root.values
         dims: root.dims
-        currentIndex: root.option
-        focused: root.column === "options"
+        currentIndex: Math.min(root.option, Math.max(0, root.opts.length - 1))
+        focused: root.column === "options" && root.itemIndex < 0
         onHoveredIndex: index => root.noteHover("options", index)
         onCursorRequested: index => {            // the wheel left the cursor out of view
             root.column = "options";
@@ -535,6 +652,33 @@ FocusScope {
             root.column = "options";
             root.option = index;
             SettingsModel.pick(root.catId, root.opts[index].id, value);
+        }
+    }
+
+    // spec 020: the pane's live list, under the rows, down to the footer's room
+    LiveList {
+        id: live
+        x: options.x
+        y: options.y + options.height + root.u(18)
+        width: options.width
+        height: fitHeight(root.bottomY - y)
+        visible: root.pane !== null
+        s: root.s
+        caption: root.pane?.caption ?? ""
+        rows: root.pane?.rows ?? []
+        busy: root.pane?.busy ?? false
+        emptyText: root.pane?.emptyText ?? ""
+        currentIndex: root.itemIndex
+        focused: root.itemIndex >= 0
+        onHoveredIndex: index => root.noteHover("options", root.opts.length + index)
+        onCursorRequested: index => {
+            root.column = "options";
+            root.option = root.opts.length + index;
+        }
+        onActivated: index => {
+            root.column = "options";
+            root.option = root.opts.length + index;
+            root.activateItem(index);
         }
     }
 
@@ -560,6 +704,14 @@ FocusScope {
         s: root.s
         onPicked: index => {
             Sounds.play("choicePick");           // junction: front D's sounds on front C's pop-up
+            if (root.actionMenu) {               // spec 020: a list item's action
+                const act = root.menuActions[index];
+                const at = root.itemIndex;
+                root.closeChoice();
+                if (act && at >= 0)
+                    root.pane.run(at, act.id);
+                return;
+            }
             SettingsModel.set(root.choiceCat, root.choiceOptId, index);
             root.closeChoice();
         }
@@ -569,6 +721,22 @@ FocusScope {
             Sounds.play("back");
             root.closeChoice();
         }
+    }
+
+    // spec 020: a secret or a pairing code asked on screen, over the whole page
+    SecretDialog {
+        id: secretDialog
+        anchors.fill: parent
+        s: root.s
+        shown: root.askPane !== null
+        mode: root.askPane?.ask?.mode ?? "secret"
+        title: root.askPane?.ask?.title ?? ""
+        text: root.askPane?.ask?.text ?? ""
+        note: root.askPane?.ask?.note ?? ""
+        onSubmitted: secret => root.askPane?.answer(true, secret)
+        onConfirmed: root.askPane?.answer(true, "")
+        onCancelled: root.askPane?.answer(false, "")
+        onShownChanged: if (!shown && root.visible) root.forceActiveFocus()
     }
 
     // The pointer's moves, seen by the page itself (an item on top would take the rows' hover).

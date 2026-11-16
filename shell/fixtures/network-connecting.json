@@ -1,0 +1,68 @@
+{
+ "network": {
+  "wifiEnabled": true,
+  "networks": [
+   {
+    "ssid": "home-5G",
+    "signal": 97,
+    "security": "WPA3",
+    "known": true,
+    "connected": false
+   },
+   {
+    "ssid": "home-2G",
+    "signal": 92,
+    "security": "WPA2",
+    "known": true,
+    "connected": false
+   },
+   {
+    "ssid": "office",
+    "signal": 24,
+    "security": "WPA2",
+    "known": true,
+    "connected": false,
+    "state": "connecting"
+   },
+   {
+    "ssid": "guest",
+    "signal": 38,
+    "security": "Open",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "CAFE_LIBRE",
+    "signal": 91,
+    "security": "WPA2",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "NET_VIRTUA_402",
+    "signal": 86,
+    "security": "WPA2",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "A network with a very long name that will not fit",
+    "signal": 17,
+    "security": "WPA3",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "Bunker",
+    "signal": 46,
+    "security": "WPA2",
+    "known": false,
+    "connected": false
+   }
+  ],
+  "wired": {
+   "present": true,
+   "cable": false
+  }
+ }
+}

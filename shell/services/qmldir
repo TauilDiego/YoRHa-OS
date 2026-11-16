@@ -34,3 +34,7 @@ singleton SysNight 1.0 SysNight.qml
 UiSound 1.0 UiSound.qml
 singleton Displays 1.0 Displays.qml
 singleton Thermal 1.0 Thermal.qml
+singleton Network 1.0 Network.qml
+singleton Bluetooth 1.0 Bluetooth.qml
+singleton SysNetwork 1.0 SysNetwork.qml
+singleton SysBluetooth 1.0 SysBluetooth.qml

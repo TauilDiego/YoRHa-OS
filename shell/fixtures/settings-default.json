@@ -46,24 +46,20 @@
       ]
     },
     {
-      "id": "network", "label": "Network",
-      "about": "Wi-Fi, cable and VPN.",
+      "id": "network", "label": "Network", "pane": "network",
+      "about": "Wi-Fi and cable. Pick a network below to connect; the password is asked here.",
       "options": [
-        {"id": "wifi", "label": "Wi-Fi", "type": "toggle", "desc": "Turns the wireless adapter on or off.", "key": "wifi", "value": true, "default": true},
-        {"id": "network", "label": "Network", "type": "choice", "desc": "The wireless network in use. Saved networks connect on their own.", "needs": "wifi", "values": ["home-5G", "home-2G", "office", "guest"], "value": 0, "default": 0},
-        {"id": "wired", "label": "Wired", "type": "info", "desc": "Ethernet. Plug in a cable and it connects on its own.", "text": "Not connected"},
-        {"id": "vpn", "label": "VPN", "type": "action", "desc": "Adds a WireGuard or OpenVPN connection.", "text": "Set up", "busy": "Opening the VPN setup…"},
-        {"id": "airplane", "label": "Airplane mode", "type": "toggle", "desc": "Turns off every radio: Wi-Fi and Bluetooth.", "value": false, "default": false}
+        {"id": "wifi", "label": "Wi-Fi", "type": "toggle", "setting": "sys.network.wifi", "key": "wifi", "desc": "Turns the wireless adapter on or off."},
+        {"id": "wired", "label": "Wired", "type": "info", "setting": "sys.network.wired", "desc": "Ethernet: the address of the plugged-in cable, or Cable unplugged. Plugging a cable in connects on its own."},
+        {"id": "airplane", "label": "Airplane mode", "type": "toggle", "setting": "sys.network.airplane", "desc": "Turns off every radio: Wi-Fi and Bluetooth. Turning it off brings back what was on."}
       ]
     },
     {
-      "id": "bluetooth", "label": "Bluetooth",
-      "about": "Paired devices and pairing new ones.",
+      "id": "bluetooth", "label": "Bluetooth", "pane": "bluetooth",
+      "about": "Paired devices, and pairing new ones.",
       "options": [
-        {"id": "bluetooth", "label": "Bluetooth", "type": "toggle", "desc": "Turns the Bluetooth adapter on or off.", "key": "bt", "value": true, "default": true},
-        {"id": "keyboard", "label": "K2 Keyboard", "type": "info", "desc": "Paired and connected. Battery at 64%.", "needs": "bt", "text": "Connected"},
-        {"id": "headphones", "label": "Headphones", "type": "info", "desc": "Paired, not connected. Turn them on to connect.", "needs": "bt", "text": "Paired"},
-        {"id": "pair", "label": "Pair a device", "type": "action", "desc": "Makes this computer visible for 60 seconds so a new device can pair.", "needs": "bt", "text": "Search", "busy": "Searching for devices for 60 seconds…"}
+        {"id": "bluetooth", "label": "Bluetooth", "type": "toggle", "setting": "sys.bluetooth.power", "key": "bt", "desc": "Turns the Bluetooth adapter on or off."},
+        {"id": "pair", "label": "Pair a device", "type": "toggle", "setting": "sys.bluetooth.discover", "needs": "bt", "desc": "Searches for new devices while it is on and this page is open. Pick one below to pair it."}
       ]
     },
     {

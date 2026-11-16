@@ -192,8 +192,8 @@ Singleton {
             "power.lockAfter": "Idle time before the session locks. The screen dims 10 seconds before, and moving the mouse or pressing a key stays.",
             "power.suspendAfter": "Idle time before the computer suspends. Programs that ask the system to stay awake still hold it.",
             "power.lockBeforeSuspend": "Locks the session before the computer sleeps, so it wakes up locked.",
-            "power.neverSleep": "The computer never sleeps on its own: idle time only locks and turns the screen off. On a laptop, closing the lid locks and turns the built-in screen off. Only on AC power: on battery, closing the lid still suspends. Plugged in it stays awake with the lid closed, so don't bag it like this. POWER › Suspend, a critical battery and overheating still put it to sleep.",
-            "sys.power.lid": "What closing the laptop lid does now. It follows the system's rule; YoRHa-Shell only turns off the built-in screen when another screen is on.",
+            "power.neverSleep": "The computer never sleeps on its own: idle time only locks and turns the screen off. On a laptop, closing the lid locks and turns the built-in screen off. Only on AC power: on battery, closing the lid still suspends. Plugged in it stays awake with the lid closed, so don't bag it like this. POWER › Suspend and a critical battery still put it to sleep, and with the lid closed and no other screen, overheating does too.",
+            "sys.power.lid": "What closing the laptop lid does now. It follows the system's rule, and YoRHa-Shell turns off the built-in screen when another screen is on. With Never sleep on and the power plugged in, closing it only locks and turns the built-in screen off.",
             "lock.clock": "The clock in the middle of the lock screen.",
             "lock.info": "What the lock screen shows beside the password. Recommended: the battery, unread transmissions and when it locked. Minimum: only the battery."
         })
@@ -823,4 +823,99 @@ Singleton {
         readonly property string displayAbout: "Brightness and night light. Arranging your displays has its own tab."
     }
     // --- end spec 018 ----------------------------------------------------------------------------
+
+    // --- spec 020: SYSTEM › Network (front A owns NetworkStrings) and SYSTEM › Bluetooth (front B owns
+    // BluetoothStrings); the shared words of the live list and its dialogs are in LiveStrings (front 0).
+    readonly property LiveStrings live: LiveStrings {}
+    component LiveStrings: QtObject {
+        readonly property string actions: "Actions"
+        readonly property string type: "Type"
+        readonly property string show: "Show"
+        readonly property string hide: "Hide"
+        readonly property string submit: "Submit"
+        readonly property string confirm: "Confirm"
+        readonly property string cancel: "Cancel"
+        readonly property string keyType: "Type"
+        readonly property string erase: "Erase"
+        readonly property string empty: "Nothing here yet."
+    }
+    readonly property NetworkStrings network: NetworkStrings {}
+    component NetworkStrings: QtObject {
+        readonly property string about: "Wi-Fi and cable. Pick a network to connect; the password is asked here."
+        readonly property string listCaption: "Networks"
+        readonly property string scanning: "Searching for networks…"
+        readonly property string noNetworks: "No network in range."
+        readonly property string wifiOffList: "Wi-Fi is off. Turn it on to see the networks around."
+        readonly property string noService: "NetworkManager is not running, so the network can't be read here."
+        readonly property string noWifi: "No Wi-Fi adapter on this machine."
+        readonly property string wifiBlocked: "Wi-Fi is blocked by a switch or key on the machine."
+        readonly property string noCable: "No network cable on this machine."
+        readonly property string cableOut: "Cable unplugged"
+        readonly property string cableIn: "Connected"
+        readonly property string cableNoIp: "Cable in, no address yet"
+        readonly property string connected: "Connected"
+        readonly property string connecting: "Connecting…"
+        readonly property string saved: "Saved"
+        readonly property string secured: "Secured"
+        readonly property string open: "Open"
+        readonly property string failed: "Failed"
+        readonly property string connect: "Connect"
+        readonly property string disconnect: "Disconnect"
+        readonly property string forget: "Forget"
+        readonly property string signal: "Signal"
+        readonly property string security: "Security"
+        readonly property string address: "IP address"
+        readonly property string speed: "Speed"
+        readonly property string passwordTitle: "Password"
+        readonly property string passwordText: "Enter the password of %1."
+        readonly property string wrongPassword: "Wrong password. Try again."
+        readonly property string tooShort: "A Wi-Fi password has at least 8 characters."
+        readonly property string networkDesc: "A wireless network in range. Enter connects; a saved one connects on its own."
+        readonly property var bars: ["None", "Weak", "Fair", "Good", "Excellent"]
+        readonly property string device: "Device"
+        readonly property string airplaneList: "Airplane mode is on. Turn it off to see the networks around."
+        readonly property string airplaneNote: "Wi-Fi and Bluetooth are off. Turning this off gives back what was on."
+        readonly property string enterprise: "This network needs a company sign-in, set up outside the shell."
+        readonly property string failedNote: "Couldn't connect. Enter tries again."
+        readonly property string noServiceList: "NetworkManager is not running, so the networks can't be listed."
+    }
+    readonly property BluetoothStrings bluetooth: BluetoothStrings {}
+    component BluetoothStrings: QtObject {
+        readonly property string about: "Paired devices, and pairing new ones."
+        readonly property string listCaption: "Devices"
+        readonly property string searching: "Searching for devices…"
+        readonly property string noDevices: "No paired device. Turn on Pair a device to look for one."
+        readonly property string offList: "Bluetooth is off. Turn it on to use your devices."
+        readonly property string noService: "The Bluetooth service (bluez) is not running."
+        readonly property string noAdapter: "No Bluetooth adapter on this machine."
+        readonly property string blocked: "Bluetooth is blocked by a switch or key on the machine."
+        readonly property string connected: "Connected"
+        readonly property string connecting: "Connecting…"
+        readonly property string pairing: "Pairing…"
+        readonly property string paired: "Paired"
+        readonly property string nearby: "Nearby"
+        readonly property string pair: "Pair"
+        readonly property string connect: "Connect"
+        readonly property string disconnect: "Disconnect"
+        readonly property string forget: "Forget"
+        readonly property string battery: "Battery"
+        readonly property string kind: "Type"
+        readonly property string address: "Address"
+        readonly property string pinTitle: "Pairing"
+        readonly property string confirmText: "Does %1 show the code %2?"
+        readonly property string pinText: "Type the PIN shown on %1, or 0000 if it has none."
+        readonly property string deviceDesc: "A Bluetooth device. Enter shows what can be done with it."
+        // front B
+        readonly property string disconnecting: "Disconnecting…"
+        readonly property string aDevice: "A device"
+        readonly property string authorizeText: "Pair with %1?"
+        readonly property string passkeyText: "Type the 6-digit code shown on %1."
+        readonly property string displayText: "Type %2 on %1, then press its Enter key."
+        readonly property string failPair: "Pairing did not finish. Put the device in pairing mode and try again."
+        readonly property string failConnect: "Could not connect. Is the device on and in range?"
+        readonly property string needsOn: "Turn Bluetooth on first."
+        readonly property string noAgent: "Devices that show a code need bluetoothctl (bluez-utils) to pair."
+        readonly property var kinds: ({ keyboard: "Keyboard", mouse: "Mouse", headset: "Headset", audio: "Speaker", phone: "Phone", gamepad: "Gamepad", other: "Device" })
+    }
+    // --- end spec 020 ----------------------------------------------------------------------------
 }
