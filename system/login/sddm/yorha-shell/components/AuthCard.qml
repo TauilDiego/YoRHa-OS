@@ -35,6 +35,10 @@ Item {
     function focusName(): void {
         nameInput.forceActiveFocus();
     }
+    // One of the card's two fields (the login's keyboard belongs to them, spec 011 FR-047).
+    function holdsKeys(item: var): bool {
+        return item !== null && (item === pw || item === nameInput);
+    }
     function clearPassword(animated: bool): void {
         pw.text = "";
         squares.clearAll(animated);
