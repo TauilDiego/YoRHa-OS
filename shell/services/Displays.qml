@@ -799,6 +799,52 @@ Singleton {
         const D = Strings.displays, sc = liveById(d.id);
         return D.drift.arg(sc?.name ?? d.id).arg(D.driftFields[d.field] ?? d.field).arg(driftValue(d.field, d.got)).arg(driftValue(d.field, d.asked));
     }
+    // The log says it too (fix of 15.11: the owner's arrangement didn't hold and shell.log said nothing). Once per
+    // change of the drift, and only a drift that still holds 2 s later (right after a Keep the status read can still be
+    // the one from before it; with the tab on screen a fresh read is asked), never while an Apply is on its way.
+    property string driftLogged: ""
+    property string driftSeen: ""
+    // (With the tab closed the status comes from the compositor side's file, rewritten after every restore and screen
+    // move: the adapter's job, no read asked from here then.)
+    function driftSig(): string {
+        return drift.map(d => `${d.id}|${d.field}|${d.asked}|${d.got}`).join(";");
+    }
+    function driftQuiet(): bool {
+        return !available || applying || pendingOp !== "" || Date.now() < settleAt;
+    }
+    onDriftChanged: {
+        if (driftQuiet())
+            return;
+        const sig = driftSig();
+        if (sig === driftLogged) {
+            driftConfirm.stop();
+            return;
+        }
+        if (sig === driftSeen && driftConfirm.running)
+            return;                        // (every read makes a new drift array: one confirm per change)
+        driftSeen = sig;
+        driftConfirm.restart();
+        if (watching)
+            Compositor.refreshDisplays();      // (closed: `repl` would empty configerrors; the file is the fresh read)
+    }
+    Timer {
+        id: driftConfirm
+        interval: 2000
+        onTriggered: {
+            const sig = root.driftSig();
+            if (root.driftQuiet() || sig !== root.driftSeen || sig === root.driftLogged)
+                return;
+            const had = root.driftLogged !== "";
+            root.driftLogged = sig;
+            if (root.drift.length === 0) {
+                if (had)
+                    console.info("displays: the kept arrangement holds again");
+                return;
+            }
+            for (const d of root.drift)
+                console.info(`displays: the kept arrangement didn't hold: ${root.driftText(d)}`);
+        }
+    }
 
     // --- screens coming and going, changes from outside (FR-051, FR-052) -----------------------------------
     property string lastKey: ""

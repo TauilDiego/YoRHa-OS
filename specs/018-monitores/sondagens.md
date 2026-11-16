@@ -64,3 +64,22 @@ conjunto com o shell parado em 1,12 a 1,21 s (limite 3 s).
 
 Lições de roteiro: `hyprctl eval` imprime só `ok` (valores por `repl`); `repl`, `eval` e `dispatch` zeram o
 `configerrors`; `grep --line-buffered` no `socat`; uma camada nova precisa de `lab/provision-step sound` pro shell subir.
+
+### Emenda de 15.11: as regras da pessoa em tempo de execução (fix-monitores-prevalece, U78)
+
+Pergunta: dá pra o arranjo mantido prevalecer sobre um `hl.on` da pessoa que chama `hl.monitor` em evento (a auto-colagem do
+`monitors.lua` do dono), sem laço e sem piscar? Medido com a cópia exata do arquivo do dono (adaptada à VM: `Virtual-1` no
+lugar da `eDP-1`, uma `headless` `DELL` no lugar do Dell, por porta) e o estado salvo dele (`lab/018/prevalece`,
+`lab/018/prevalece-prova`; evidência no lab privado, `central/monitores-prevalece/`).
+
+- **Uma regra que deixa a tela como está não gera `monitor.layout_changed`** (0.57.0: três regras iguais ao estado por
+  `hyprctl eval`, o contador do lab parado em 4; 0.56.2: o bloco `colagem` da `check-018`, 30 s sem evento). Por isso a
+  chamada da pessoa, completada com os campos do arranjo, converge: o handler roda, a tela já está no lugar, nada mais acontece.
+- **Antes (base 2290a77):** login e reload terminam com o notebook à esquerda, como no host do dono; a restauração emite 2
+  regras e a colagem desfaz no ciclo seguinte (rápido demais pra um `hyprctl monitors` a cada ~15 ms ver o estado
+  intermediário). O `ui.log` não diz nada.
+- **Depois:** login, reload (1 estado das telas em 7 s: sem piscar), Dell fora e de volta, 30 s sem laço (`layout_changed` e
+  `emitted` parados) e um novo arranjo pela aba, nas duas versões.
+- **Mudança de fora** (`hyprctl eval hl.monitor`, sem handler da pessoa) não passa pelo produto: com a colagem presente, a
+  colagem roda no `layout_changed` e, completada, devolve o arranjo mantido; sem ela, a mudança fica, e o shell avisa (log e
+  placa).

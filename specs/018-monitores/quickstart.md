@@ -28,7 +28,7 @@ lab/018/sondagens t-displays-56; lab/018/sondagens t-displays-57
 ## Rodar a check-018
 
 ```
-lab/check-018 [--only lado,tentativa,arquivo,conjuntos,aba,mapa,visual,telas,principal,avisar,display] [--profile 1080|hidpi|both] [--hypr 056|057] [pasta]
+lab/check-018 [--only lado,tentativa,arquivo,conjuntos,aba,mapa,visual,telas,principal,avisar,colagem,display] [--profile 1080|hidpi|both] [--hypr 056|057] [pasta]
 ```
 
 | Bloco | Cenários | Esperado em poucas palavras |
@@ -41,7 +41,8 @@ lab/check-018 [--only lado,tentativa,arquivo,conjuntos,aba,mapa,visual,telas,pri
 | `telas` | US1.1, US1.2, US1.5 a US1.7, US1.9, US5.10, SC-001 (sem fixture) | Cada linha igual ao `monitors all -j`; a headless entrando com a aba aberta |
 | `mapa` | US3.1 a US3.10 | Colagem sem buraco nem sobreposição (contas no `monitors all -j`), arrastar 1:1 (`lab/burst` + `lab/click`), M, S, espelho tracejado, Identify |
 | `principal` | US6.1 a US6.5 (a US6.3 confere o limite documentado da FR-055: o ponteiro dentro da tela que sobrou) | `workspaces -j`, `clients -j`, `cursorpos` depois de um login |
-| `avisar` | US7.1 a US7.3, SC-007 | Com um `hl.on` que re-cola: a aba avisa, e em 30 s o produto não pediu nada além do Apply |
+| `avisar` | US7.1 a US7.3, SC-007, FR-030/031 (emenda de 15.11) | Com um `hl.on` que re-cola: o arranjo mantido fica e em 30 s o produto não pediu nada além do Apply; sem ele, uma mudança de fora (`hyprctl eval`): não briga, o log avisa com a aba fechada, a aba e a placa avisam; reload: o aviso some |
+| `colagem` | FR-031 (emenda de 15.11), SC-007 | O `monitors.lua` do dono (com a auto-colagem, adaptado à VM) e o estado dele: o arranjo salvo fica no login, no reload (sem piscar), com o Dell fora e de volta, 30 s sem laço, e num novo arranjo pela aba |
 | `display` | US8.1 a US8.4 | Display com 3 linhas; Arrange displays… abre a aba; `none` esconde as duas; check-003 passa |
 | `visual` | US9.1 a US9.6, SC-010 | `geometry` sem corte, 280 ms no `lab/burst`, Reduce motion parado, contraste 4,5:1 |
 

@@ -53,6 +53,14 @@ terminar, porque `repl` zera o `configerrors` (a mesma regra do `setConfigValues
   Um pedido por vez; os outros esperam na fila.
 - Eventos: `monitoradded`/`monitorremoved` do socket2 (já tratados) pedem `refreshDisplays()` 1,2 s depois (depois da
   restauração do lado de lá); `configreloaded` também.
+  *Emenda de 15.11 (fix-monitores-prevalece, FR-030 emendada):* **com a aba fechada**, o `displays` vem do arquivo que o
+  lado do compositor reescreve (`$XDG_RUNTIME_DIR/yorha-shell/displays-status.json`, um `FileView` com `watchChanges` e uma
+  releitura a cada 3 s, como o `lid.json`), junto com o `hyprctl monitors all -j`, e nunca de um `repl`: um `repl` a cada
+  evento zeraria o `configerrors` (a primeira versão desta correção fazia isso, e a US4.7 da `check-018` pegou). Com a aba
+  à vista, as leituras de sempre. O serviço só escreve no log uma diferença que ainda vale 2 s depois (com a aba à vista,
+  pedindo uma releitura) (`console.info`, `displays: the kept arrangement didn't hold: …` e
+  `displays: the kept arrangement holds again`); a página mostra a diferença na placa do mapa enquanto ela valer
+  (`page.shown` no dump: o que a placa mostra).
 - Com `YORHA_COMPOSITOR=none`, nada disso existe.
 
 ## `NullBackend.qml`

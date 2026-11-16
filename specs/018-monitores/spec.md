@@ -320,6 +320,14 @@ entre dois scripts.
 
 **Independent Test**: Na VM, com um `hl.on("monitor.layout_changed", …)` de teste que re-cola as telas, aplicar.
 
+*Emenda de 15.11 (fix-monitores-prevalece, pedido do dono: "faça prevalecer sempre a configuração do nier-os, nos arquivos
+.lua"):* um script **da config da pessoa** que re-cola as telas (um `hl.on` que chama `hl.monitor` em evento, como a
+auto-colagem do `monitors.lua` do dono) não desfaz mais o arranjo mantido: a chamada dele segue com os campos do arranjo
+por cima (FR-031 emendada). O aviso fica pra o que muda a tela de fora da config (um `hyprctl`, um atalho), e agora aparece
+também com a aba fechada, no log, e fica na placa do mapa enquanto vale (FR-030 emendada). Os cenários abaixo valem com
+essa leitura: no 1, a troca de lado fica e não há aviso; o aviso do 1 se prova com uma mudança de fora (US7.3 da
+`check-018`); o 2 e o 3 continuam.
+
 **Acceptance Scenarios**:
 
 1. **Given** um script de teste que re-cola as telas, **When** a pessoa aplica e mantém uma troca de lado, **Then** a aba diz que
@@ -469,12 +477,34 @@ A aba é a que o dono aprovou no protótipo.
 - **FR-030**: Depois de aplicar e de cada restauração, com o shell no ar, o produto MUST comparar o que pediu com o que está valendo. Se a
   posição, o modo, a escala ou a rotação de uma tela forem outros, a aba avisa qual tela, do quê pra quê, enquanto a diferença existir. O texto
   MUST NOT dizer quem fez. Tolerâncias: 0,1 Hz na taxa, 1/240 na escala, nenhuma na posição.
+  *Emenda de 15.11 (fix-monitores-prevalece):* o aviso existia só na lista de mensagens: a placa do mapa mostrava uma mensagem
+  nova por 9 s, uma vez, e uma diferença achada com a aba fechada já contava como vista, então a placa dizia APPLIED; e nada ia
+  pro log, e com a aba fechada o shell nem relia o estado. Agora: (1) o lado do compositor escreve o `status()` dele num
+  arquivo (`$XDG_RUNTIME_DIR/yorha-shell/displays-status.json`) depois de cada restauração, Keep e Revert e 500 ms depois do
+  último `monitor.layout_changed`, e o shell lê esse arquivo com a aba fechada (nunca `hyprctl repl`, que zera o
+  `configerrors`, 019); (2) uma diferença que ainda vale 2 s depois vai pro log, uma linha
+  `INFO` por tela e campo (`displays: the kept arrangement didn't hold: <o texto da aba>`), e a volta ao lugar também
+  (`displays: the kept arrangement holds again`); (3) a placa do mapa mostra a diferença enquanto ela existir, quando não há
+  mensagem mais nova.
 - **FR-031**: O produto MUST NOT reagir a uma mudança que outra coisa fez reaplicando o arranjo. Ele só aplica no Apply, no reload, no login e na
   mudança de conjunto. Isso impede um laço com um script da pessoa. O valor salvo não muda por causa disso.
   *Emenda da 017 (T043, contradição 5 da 017):* abrir a tampa é mais um momento de restaurar o arranjo do conjunto. Não é
   reagir a uma mudança de fora: é o produto devolvendo a embutida que ele mesmo apagou ao fechar (017 FR-042).
-
-**O arquivo editado vence**
+  *Emenda de 15.11 (fix-monitores-prevalece, pedido do dono, 15.11: "faça prevalecer sempre a configuração do nier-os, nos
+  arquivos .lua. tou tentando fazer umas mudanças no layout dos monitores e não tá funcionando"):* o arranjo mantido MUST
+  prevalecer também sobre as regras de monitor que os handlers da config da pessoa mandam em tempo de execução. Uma chamada
+  `hl.monitor` feita enquanto roda um `hl.on` da config da pessoa (ou um `hl.timer` que ela armou) segue com os campos que o
+  produto quer pra aquela tela por cima (o arranjo do conjunto, com os de uma tentativa em curso por cima destes); o resto
+  da regra da pessoa vai junto. Não é reagir: o produto não manda regra nenhuma a mais nem responde a evento, só completa a
+  chamada da pessoa, por isso não há laço (uma regra que deixa a tela como está não gera `monitor.layout_changed`, medido no
+  0.56 e no 0.57) nem pisca. A regra das FR-032 a FR-036 continua: "o menu vence até a pessoa EDITAR o arquivo; aí o arquivo
+  vale e o menu esquece" vale pras regras da leitura; uma chamada de handler em tempo de execução **não** conta como edição
+  (FR-033). Antes da comparação de um reload ou login, a tela cuja regra do arquivo mudou contra a base salva fica como a
+  chamada da pessoa diz (o arquivo vence). Um atalho da pessoa (`hl.bind`) e um `hyprctl` de fora não passam por isso: são
+  mudança de fora, o produto não briga e avisa (FR-030). Um conjunto sem nada salvo continua sem nada aplicado (FR-047).
+  O produto continua sem editar arquivo da pessoa (FR-042). Detalhe em `contracts/lado-do-compositor.md`, "As regras da
+  pessoa em tempo de execução".
+ editado vence**
 
 - **FR-032**: Um valor do menu MUST valer, e ser reaplicado depois de cada reload e login, enquanto o arquivo não mudar. Se a pessoa editar o
   que o arquivo pede pra uma tela, vale o arquivo, e o menu esquece. É a D2 da 019. Não existe opção pra trocar essa regra.
@@ -627,6 +657,9 @@ Rodadas na VM, sem o shell quando possível, no 0.56.2 e no 0.57, como a `prova-
   *Emenda da 017 (T043):* a tampa fechada sem outra tela ligada fica fora desta conta (a embutida apagada pela tampa, FR-049 com
   a emenda); a `check-017 --only tampa` prova esse caso.
 - **SC-007**: Depois de 30 s com um script que re-cola as telas, o produto não fez nenhum pedido além do Apply. **Evidência:** contagem na `check-018`.
+  *Emenda de 15.11:* e o arranjo mantido fica (o script leva os campos dele, FR-031 emendada), sem regra nova do lado do
+  compositor (`emitted` parado) nem `monitor.layout_changed` a mais. O bloco `colagem` da `check-018` roda o `monitors.lua` do
+  dono (cópia adaptada à VM) contra o estado salvo dele.
 - **SC-008**: A `check-018` e as 003, 004, 007, 008, 013, 014, 015 e 019 passam em 1080 e em 1,25, nas duas versões do Hyprland, com o log do QML sem WARN nem ERROR, cada rodada medida. **Evidência:** `results.txt`, log, resumo do `lab/perf`.
 - **SC-009**: A lista de hardware desta spec fica com o dono, marcada item por item, e nenhum desses itens se diz pronto sem ele. **Evidência:** a lista na entrega, com a data da rodada (P1).
 - **SC-010**: O dono vê o antes e o depois de cada estado da aba e de SYSTEM › Display, no Chrome dele, e aprova contra o protótipo. **Evidência:** screenshots do lab, a aprovação.
@@ -635,6 +668,9 @@ Rodadas na VM, sem o shell quando possível, no 0.56.2 e no 0.57, como a `prova-
 
 - O include fica no topo do `hyprland.lua`, como o `yorha` manda.
 - O dono troca o bloco que re-cola as telas do `monitors.lua` dele na migração, por decisão dele, e a aba passa a cuidar disso. Enquanto o bloco existir, a aba avisa (US7).
+  *Emenda de 15.11:* com a FR-031 emendada, o bloco não desfaz mais o arranjo mantido (ele passa a colar com os valores da
+  aba); tirar o bloco continua recomendado (o arquivo proposto está no lab privado, `central/monitores-prevalece/`), e é
+  decisão do dono.
 - Desinstalar ou tirar o include devolve as telas ao que o arquivo diz, no próximo login, porque nada foi escrito lá.
 - A cópia de texto em inglês do protótipo vale até o plano ajustar. O texto da aba usa "screen" nas linhas, como o resto do SYSTEM.
 - O Serpantinum antigo, sem licença na época, foi só olhado. Nada vem de lá (`PROPOSTA.md`, no lab privado).
