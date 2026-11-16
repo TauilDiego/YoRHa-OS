@@ -120,10 +120,10 @@ Item {
     readonly property int arrowRoom: (type === "action" || type === "multi" ? Tokens.px(11, cs) + Tokens.px(12, cs) : 0) + meterRoom
     // spec 020 (front A, A06): an info row may carry a meter of 4 squares after its text (`option.meter`,
     // 0–4; absent or -1 = none), the game's gauges: the Wi-Fi signal of SYSTEM › Network's list.
-    readonly property int meter: type === "info" && Number.isInteger(option?.meter) ? option.meter : -1
+    readonly property int gaugeLevel: type === "info" && Number.isInteger(option?.meter) ? option.meter : -1
     readonly property int meterSquare: Tokens.px(12, cs)
     readonly property int meterGap: Tokens.px(4, cs)
-    readonly property int meterRoom: meter >= 0 ? 4 * meterSquare + 3 * meterGap + Tokens.px(12, cs) : 0
+    readonly property int meterRoom: gaugeLevel >= 0 ? 4 * meterSquare + 3 * meterGap + Tokens.px(12, cs) : 0
     readonly property int numberW: Tokens.px(46, cs)         // the slider's number
 
     implicitWidth: Tokens.px(Tokens.space.settingsOptsW, s)     // the parent sets the width
@@ -280,7 +280,7 @@ Item {
                     }
                     // spec 020 (A06): the meter, filled squares in the row's ink, the rest a quarter of it.
                     Row {
-                        visible: root.meter >= 0
+                        visible: root.gaugeLevel >= 0
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: root.meterGap
                         Repeater {
@@ -290,7 +290,7 @@ Item {
                                 width: root.meterSquare
                                 height: root.meterSquare
                                 color: root.ink
-                                opacity: index < root.meter ? 1 : 0.25
+                                opacity: index < root.gaugeLevel ? 1 : 0.25
                             }
                         }
                     }

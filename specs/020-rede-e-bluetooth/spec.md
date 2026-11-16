@@ -2,7 +2,7 @@
 
 **Feature Branch**: `020-rede-bluetooth`
 **Created**: 15.11.2026
-**Status**: Base (frente 0) entregue; frentes A e B em andamento
+**Status**: Frentes 0, A e B entregues; junção J (U84, 16.11) feita, esperando a revisão e os testes do dono
 **Input**: dono, 15.11: "implementa também logo uma tela pra configuração de wifi e bluetooth nos ajustes."
 Autorização do dono (dormindo): "te autorizo a só ir fazer as telas da maneira que ficar melhor, quero tudo
 funcional amanhã pela manhã". As decisões abaixo foram tomadas pelo agente U80 pelo recomendado e
