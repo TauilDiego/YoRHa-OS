@@ -137,7 +137,7 @@ Rectangle {
             auth.focusPassword();
     }
 
-    // --- the keyboard never leaves the field (FR-047, fix-foco-senha, 15.11) ------------------------------
+    // --- the keyboard never leaves the field (FR-043, fix-foco-senha, 15.11) ------------------------------
     // The SDDM makes one window per screen in one process, each with its own QML engine (no shared state),
     // and X11 with no window manager gives the keys to the window it was told to (XSetInputFocus): the
     // greeter's own activation, or Qt's on a click. On the owner's two screens the other screen's window took
