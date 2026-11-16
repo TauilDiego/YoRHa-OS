@@ -13,7 +13,8 @@ QtObject {
     readonly property string caption: tx.listCaption
     readonly property bool busy: Network.scanning
     readonly property var items: Network.networks
-    readonly property string emptyText: !Network.available ? "" : !Network.wifiPresent ? tx.noWifi
+    readonly property string emptyText: !Network.available ? (Network.reason !== "" && Network.reason !== tx.noService ? Network.reason : tx.noServiceList)
+        : !Network.wifiPresent ? tx.noWifi : Network.wifiBlocked ? tx.wifiBlocked : Network.airplane ? tx.airplaneList
         : !Network.wifiEnabled ? tx.wifiOffList : Network.scanning ? tx.scanning : tx.noNetworks
 
     function statusOf(n: var): string {
@@ -25,14 +26,13 @@ QtObject {
             return tx.saved;
         return n.secure ? tx.secured : tx.open;
     }
-    // The signal in 4 squares (filled ■, empty □), the game's meters in text.
-    function barsText(b: int): string {
-        return "■".repeat(b) + "□".repeat(4 - b);
-    }
+    // The signal in 4 squares after the status (A06): `meter`, drawn by LiveList/OptionRow as the game's
+    // gauges (the junction's patch 02). The status alone is the row's text.
     readonly property var rows: items.map(n => ({
         id: n.id,
         label: n.ssid,
-        text: `${statusOf(n)}  ${barsText(n.bars)}`,
+        text: statusOf(n),
+        meter: n.bars,
         dim: false
     }))
     function cardAt(i: int): var {
@@ -45,11 +45,14 @@ QtObject {
         ];
         if (n.connected)
             meta.push({ label: tx.address, value: n.ip || "—" });
-        return { title: n.ssid, text: tx.networkDesc, note: n.state === "failed" ? tx.failed : "", meta: meta };
+        const note = n.state === "failed" ? tx.failedNote : n.enterprise === true && !n.known ? tx.enterprise : "";
+        return { title: n.ssid, text: tx.networkDesc, note: note, meta: meta };
     }
     function actionsAt(i: int): var {
         const n = items[i];
         if (!n || n.state === "connecting")
+            return [];
+        if (n.enterprise === true && !n.known)
             return [];
         const out = [];
         if (n.connected)

@@ -6,6 +6,8 @@ import "../strings"
 
 // spec 020: SYSTEM › Network's fixed rows, from Network (front A owns this file). Keys: wifi (toggle),
 // wired (info), airplane (toggle). The live list of networks is the page's (NetworkPane), not a row.
+// Wired doesn't need NetworkManager: without it, Network reads the cable from the kernel (front A), so
+// the row keeps showing the cable and its address while Wi-Fi and Airplane mode dim with the reason.
 Singleton {
     id: root
 
@@ -16,7 +18,7 @@ Singleton {
         return [];
     }
     function levelOf(key: string): var {
-        if (!Network.available)
+        if (!Network.available && key !== "wired")
             return null;
         if (key === "wifi")
             return Network.wifiPresent ? Network.wifiEnabled : null;
@@ -39,32 +41,34 @@ Singleton {
             Network.setAirplane(level === true);
     }
     function available(key: string): bool {
+        if (key === "wired")
+            return Network.wired.present;
         if (!Network.available)
             return false;
         if (key === "wifi")
             return Network.wifiPresent && !Network.wifiBlocked;
-        if (key === "wired")
-            return Network.wired.present;
         return true;
     }
     function reason(key: string): string {
+        if (key === "wired")
+            return Network.wired.present ? "" : Strings.network.noCable;
         if (!Network.available)
             return Network.reason !== "" ? Network.reason : Strings.network.noService;
         if (key === "wifi" && !Network.wifiPresent)
             return Strings.network.noWifi;
         if (key === "wifi" && Network.wifiBlocked)
             return Strings.network.wifiBlocked;
-        if (key === "wired" && !Network.wired.present)
-            return Strings.network.noCable;
         return "";
     }
     function note(key: string): string {
+        if (key === "airplane" && Network.airplane)
+            return Strings.network.airplaneNote;
         return "";
     }
     function metaOf(key: string): var {
         const w = Network.wired;
         if (key === "wired" && w.present && w.cable)
-            return [{ label: Strings.network.speed, value: w.speed > 0 ? `${w.speed} Mb/s` : "—" }];
+            return [{ label: Strings.network.device, value: w.name || "—" }, { label: Strings.network.speed, value: w.speed > 0 ? `${w.speed} Mb/s` : "—" }];
         const c = Network.current;
         if (key === "wifi" && c)
             return [{ label: Strings.network.connected, value: c.ssid }, { label: Strings.network.address, value: c.ip || "—" }];
