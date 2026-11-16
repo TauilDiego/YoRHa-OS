@@ -57,8 +57,9 @@ FocusScope {
     readonly property int itemIndex: column === "options" && pane && option >= opts.length ? option - opts.length : -1
     onPaneCountChanged: if (column === "options" && pane && option >= opts.length + paneCount) option = Math.max(0, opts.length + paneCount - 1)
     readonly property var itemActions: itemIndex >= 0 ? pane.actionsAt(itemIndex) : []
-    // The dialog a pane asks for (a password, a pairing code), only while the page shows.
-    readonly property var askPane: !visible ? null : netPane.ask ? netPane : btPane.ask ? btPane : null
+    // The dialog a pane asks for (a password, a pairing code), only while the page shows; a pairing
+    // code only on SYSTEM › Bluetooth (front B: the pairing starts there, and leaving it says no).
+    readonly property var askPane: !visible ? null : netPane.ask ? netPane : btPane.ask && catId === "bluetooth" ? btPane : null
     property bool actionMenu: false              // the choice pop-up holds a list item's actions
     property var menuActions: []
     // Enter on a list item: one action runs, more open the actions menu glued to the row.

@@ -40,8 +40,6 @@ Item {
     onShownChanged: {
         secret = "";
         reveal = false;
-        if (shown)
-            forceActiveFocus();
     }
     onNoteChanged: if (note !== "") secret = ""
 
