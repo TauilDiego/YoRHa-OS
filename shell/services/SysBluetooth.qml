@@ -31,7 +31,7 @@ Singleton {
             Bluetooth.setDiscovering(level === true);
     }
     function available(key: string): bool {
-        return Bluetooth.available && Bluetooth.present && !Bluetooth.blocked;
+        return Bluetooth.available && Bluetooth.present && !Bluetooth.blocked && (key !== "discover" || Bluetooth.enabled);
     }
     function reason(key: string): string {
         if (!Bluetooth.available)
@@ -40,6 +40,8 @@ Singleton {
             return Strings.bluetooth.noAdapter;
         if (Bluetooth.blocked)
             return Strings.bluetooth.blocked;
+        if (key === "discover" && !Bluetooth.enabled)
+            return Strings.bluetooth.needsOn;
         return "";
     }
     function note(key: string): string {

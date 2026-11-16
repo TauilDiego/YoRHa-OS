@@ -30,11 +30,13 @@
     pareia e conecta", os mesmos da frente 0); `check-020 --only wifi` no 0.56, dois perfis, 90/0. ui.log limpo.
 
 ## Frente B — Bluetooth [P] (worktree e VM próprios)
-- [ ] B01 `real` de `Bluetooth.qml` com `Quickshell.Bluetooth` (adaptador padrão, lista, bateria, tipo pelo `icon`)
-- [ ] B02 Busca só com a categoria aberta (o `BluetoothPane.active` já desliga ao sair)
-- [ ] B03 Agente de pareamento (passkey/PIN) → `ask`; cancelar = `cancelPair()`
-- [ ] B04 Bloqueado por rfkill → `blocked`
-- [ ] B05 `lab/020/block-bluetooth.sh` com python-dbusmock (bluez5) ou btvirt
+- [x] B01 `real` de `Bluetooth.qml` com `Quickshell.Bluetooth` (adaptador padrão, lista, bateria, tipo pelo `icon`)
+- [x] B02 Busca só com a categoria aberta (o `BluetoothPane.active` já desliga ao sair)
+- [x] B03 Agente de pareamento (passkey/PIN) → `ask`; cancelar = `cancelPair()`
+- [x] B04 Bloqueado por rfkill → `blocked`
+- [x] B05 `lab/020/block-bluetooth.sh` com python-dbusmock (bluez5) ou btvirt
+
+- Decisões e o que cada prova não prova: [frente-b.md](frente-b.md); acréscimos ao contrato em contracts/bluetooth-service.md
 
 ## Junção J
 - [ ] J01 Merge A e B na `020-rede-bluetooth` (arquivos separados: contracts/arquivos.md)
