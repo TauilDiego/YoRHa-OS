@@ -2,7 +2,7 @@
 
 **Feature Branch**: `017-tela-de-bloqueio` (hoje sai da `main` antiga, 070ea6c; o plano parte da `019-sistema-real`)
 
-**Created**: 2026-11-02 · **Revisada**: 2026-11-06 · **Emenda**: 2026-11-12 (Never sleep, FR-079 a FR-088; o estado da tampa, FR-089; Never sleep seguro, FR-090)
+**Created**: 2026-11-02 · **Revisada**: 2026-11-06 · **Emenda**: 2026-11-12 (Never sleep, FR-079 a FR-088; o estado da tampa, FR-089; Never sleep seguro, FR-090) · 2026-11-15 (o teclado sempre na senha, FR-091)
 
 **Status**: Rascunho 2, com as decisões do dono de 09.11 (D11 a D14). O dono respondeu as perguntas Q1 a Q4 do `plan.md` em
 09.11 (D14). As sondagens de 09.11 mudaram FR-014, FR-019 a FR-021, FR-031 e FR-055: a FR-021 já está reescrita aqui (Q2); a
@@ -118,6 +118,7 @@ bateria nem luz de tela, e o lab ainda não suspende uma VM (nenhum comando no R
 | Never sleep (FR-079 a FR-088, emenda de 12.11) | **De verdade**: a tampa falsa (`uinput`) com o modo ligado, o inibidor na lista do logind, o tempo sem uso encurtado, o shell reiniciado, a `suspend_stats/success` que não muda (`lab/check-017 --only nunca-dormir`, VGA padrão) | — | A tampa fechada 1 min com o modo ligado, no modo seguro (TESTES-DO-DONO) |
 | Never sleep seguro (FR-090, emenda de 12.11) | **De verdade**, com a fonte e os sensores de teste (a VM não tem bateria nem thermal zones): `YORHA_POWER_SOURCE` (tomada × bateria, e a troca com a tampa fechada) e `YORHA_THERMAL_ROOT`/`YORHA_THERMAL_LIMIT` (uma pasta no lugar de `/sys`), a suspensão de verdade na VGA padrão (`--only nunca-dormir`) | — | A tampa fechada fora da tomada 1 min, na tomada, e tirar da tomada com a tampa fechada, no modo seguro (TESTES-DO-DONO) |
 | O estado da tampa (FR-089, emenda de 12.11) | **De verdade**: a tampa falsa fechada e aberta durante a troca de VT da NVIDIA (sem suspender e com uma suspensão de verdade na VGA padrão), o `lid.json` forjado, o shell reiniciado, com Never sleep ligado e desligado (`lab/check-017 --only tampa-presa`) | — | Usar a máquina depois de abrir a tampa: nada suspende, nada tranca sozinho |
+| O teclado sempre na senha (FR-091, emenda de 15.11) | **De verdade**: cliques, o ponteiro e cliques na outra tela (uma saída headless; o ponteiro pelo dispatcher do Hyprland), a senha errada, telas saindo e entrando, a troca de VT, os cortes e as vistas refeitas, cada um seguido de uma tecla pelo QMP (`lab/check-017 --only foco`) | — | O ponteiro e um clique no Dell, digitar, a senha errada e a certa (TESTES-DO-DONO) |
 | Bateria e o padrão Never (FR-030) | O caso sem bateria é real | O caso com bateria | O seu notebook |
 | hypridle, hyprlock (FR-053 a FR-056) | **De verdade**, instalados numa camada descartável | — | — |
 | Visual e movimento (FR-008 a FR-013, FR-064) | **De verdade**: `lab/burst`, screenshots, `lab/diffshot` | Os estados, pelas fixtures | Olhar no notebook e no Dell |
@@ -728,6 +729,21 @@ temperatura. Aprovado pelo dono em 12.11.)
     `held`, `pending`), `power: { onAC, source }` (`upower`, `sysfs`, `test`, `none`), `thermal` (`watching`, `sensors`, `max`,
     `nearest`, `limit`, `over`, `list`) e `lastThermal`; o `lastAsk` ganha `why` (`lid`, `offAC` ou `thermal`).
   Fica de fora (só se o dono pedir): uma opção "permitir na bateria" com limite de carga.
+
+**O teclado sempre na senha** (emenda de 15.11, `fix-foco-senha`: o dono, com o notebook e o Dell, "na tela de bloqueio do
+sddm e no hyprlock tem que sempre o input da senha ficar em foco, ele nunca sai"; o "hyprlock" é esta tela, no SUPER+L)
+
+- **FR-091**: Com a sessão trancada, o campo da senha MUST estar sempre com o teclado: qualquer tecla digitada entra no único
+  estado da senha (o `Lock`), sem clique antes, com o ponteiro em qualquer tela e o cartão em qualquer uma. Nada tira o teclado
+  dele: clique (esquerdo, direito, roda) no campo, no papel, no relógio, no cartão Status ou na barra de teclas; o ponteiro ou
+  um clique na outra tela; a senha errada; a tela do cartão saindo ou uma tela nova entrando; a troca de VT e a volta (FR-078),
+  também com o ponteiro na outra tela; os cortes (o `loginctl lock-session`, o tempo sem uso, o sono, a tampa) e as vistas
+  refeitas depois de acordar (FR-075). Já era assim pelo desenho (toda superfície recebe as teclas e as entrega ao `Lock`,
+  FR-060; o item das teclas retoma o foco a cada perda, FR-078), e a emenda o prova caso a caso no lab (`lab/check-017 --only
+  foco`, na 0.57.2 do dono e na 0.56; nenhum caso falhou antes nem depois). Continuam, de propósito e já na spec: as teclas
+  seguradas durante os triângulos de entrada (~0,3 s, FR-005), enquanto o PAM confere ("Checking…", US2.2) e no bloqueio por
+  tentativas (o faillock, US2.3): o foco não sai, só a digitação espera. O login do SDDM tem a regra irmã (011 FR-043), e lá
+  o teclado ia de fato pra tela errada com duas telas.
 
 **A tampa**
 

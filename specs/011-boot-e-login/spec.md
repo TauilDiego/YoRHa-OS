@@ -2,7 +2,7 @@
 
 **Feature Branch**: `011-boot-e-login` (sai da `main`)
 
-**Created**: 2026-10-29
+**Created**: 2026-10-29 · **Emenda**: 2026-11-15 (o teclado no login, FR-043)
 
 **Status**: Aprovada pelo dono em 29.10.2026 ("aprovado cuida"), depois das respostas sobre a
 instalação (FR-041) e o desligar (US5). Próximo passo: o plano.
@@ -379,6 +379,24 @@ apagar, e conferir que nenhuma imagem mostra texto de console.
   systemd-boot. Antes de mexer, MUST guardar backup de cada arquivo que muda.
 - **FR-042**: MUST existir um comando que desfaz as mudanças do FR-040 e do FR-041, volta os arquivos
   do backup e deixa o boot e o login como estavam antes.
+
+**O teclado no login** (emenda de 15.11, `fix-foco-senha`: o dono, com o notebook e o Dell, "na tela de bloqueio do sddm
+… tem que sempre o input da senha ficar em foco, ele nunca sai")
+
+- **FR-043**: O campo da senha do login MUST estar sempre com o teclado: qualquer tecla digitada a qualquer momento entra
+  nele, sem clique antes, com uma ou várias telas e o ponteiro em qualquer uma. Nada tira o teclado dele: um clique no papel,
+  no relógio, na lista ou nas linhas de Session; um clique ou o ponteiro em outra tela; a senha errada; o diálogo de Reboot ou
+  Shut down cancelado; a troca de VT e a volta; o greeter de novo depois de um logout. Exceções, já na spec: o nome de "Other
+  user…" (o foco vai pro nome enquanto ele está vazio, FR-018), o diálogo de energia aberto (ele fica com ↑↓, Enter e Esc até
+  fechar) e as teclas seguradas enquanto confere, dá as boas-vindas ou sai (FR-021). Como: o SDDM cria uma janela por tela no
+  mesmo processo, cada uma com o seu motor de QML (sem estado em comum), e o X11 sem gerenciador de janelas dá as teclas à janela
+  que pediu por último (o greeter ao abrir, o Qt num clique). Na VM com duas telas lado a lado como as do dono (2560x1600 + 1920x1080), a
+  janela da outra tela ficava com o teclado ao abrir, depois de um logout e depois de um clique nela, e as teclas iam pro campo
+  escondido dela (a senha certa digitada às cegas ainda entrava; o campo visível ficava vazio e sem o foco). Agora as janelas
+  das outras telas MUST NOT aceitar o teclado (`Qt.WindowDoesNotAcceptFocus`), a da principal MUST pedir o teclado de volta
+  sempre que estiver sem ele (a cada 200 ms enquanto aparece e está inativa) e, dentro dela, o foco MUST voltar pro campo quando
+  cair fora dos campos e do diálogo aberto. O log diz "yorha-login: focus asked back for the window" e "yorha-login: focus back
+  to the field". Nada muda no visual. Teste: `lab/check-011 foco` (com `lab/011/duas-telas` pra as duas telas).
 
 ### Key Entities
 

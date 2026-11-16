@@ -137,6 +137,71 @@ Rectangle {
             auth.focusPassword();
     }
 
+    // --- the keyboard never leaves the field (FR-043, fix-foco-senha, 15.11) ------------------------------
+    // The SDDM makes one window per screen in one process, each with its own QML engine (no shared state),
+    // and X11 with no window manager gives the keys to the window it was told to (XSetInputFocus): the
+    // greeter's own activation, or Qt's on a click. On the owner's two screens the other screen's window took
+    // the keys at start, after a logout and after a click there: the keys then went into that window's hidden
+    // field, and the visible one never got them. So:
+    //   - the other screens' windows never take the keys (Qt.WindowDoesNotAcceptFocus: Qt refuses to activate
+    //     them, the SDDM's call and a click alike);
+    //   - the primary's window asks for the keys back whenever it doesn't have them (shown and inactive), every
+    //     200 ms until it does;
+    //   - inside it, the focus goes back to the field whenever it lands anywhere but the two fields or the open
+    //     power dialog (which keeps its own keys: ↑↓, Enter, Esc).
+    readonly property var win: Window.window
+    onWinChanged: {
+        if (win && !primary)
+            win.flags = win.flags | Qt.WindowDoesNotAcceptFocus;
+    }
+    property bool keysAway: false                // the window was without the keys (logged once per time)
+    function keysHome(): bool {
+        const item = Window.activeFocusItem;
+        if (auth.holdsKeys(item))
+            return true;
+        if (dialog.visible) {
+            for (let p = item; p; p = p.parent)
+                if (p === dialog)
+                    return true;
+        }
+        return false;
+    }
+    function keepKeys(): void {
+        if (!primary || !win || !win.visible)
+            return;
+        if (!Window.active) {
+            if (!keysAway) {
+                keysAway = true;
+                console.log("yorha-login: focus asked back for the window (it lost the keyboard)");
+            }
+            win.requestActivate();
+            return;
+        }
+        keysAway = false;
+        if (!keysHome()) {
+            focusField();
+            if (dialog.visible)
+                dialog.forceActiveFocus();
+            console.log("yorha-login: focus back to the field");
+        }
+    }
+    Connections {
+        target: root.Window
+        enabled: root.primary
+        function onActiveChanged(): void {
+            Qt.callLater(root.keepKeys);
+        }
+        function onActiveFocusItemChanged(): void {
+            Qt.callLater(root.keepKeys);
+        }
+    }
+    Timer {
+        interval: 200
+        repeat: true
+        running: root.primary && !!root.win && root.win.visible && !root.Window.active
+        onTriggered: root.keepKeys()
+    }
+
     // --- the message line -----------------------------------------------------------------------------
     property string message: ""
     property bool messageError: false
