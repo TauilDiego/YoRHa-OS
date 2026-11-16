@@ -12,15 +12,22 @@
 - [x] T009 Fixtures `network-*`, `bluetooth-*` (cheia 35/33, desligado, sem adaptador, sem serviço, conectando, senha errada, PIN)
 - [x] T010 `lab/check-020` + bloco `base`
 
-## Frente A — Wi-Fi e cabo [P] (worktree e VM próprios)
-- [ ] A01 `real` de `Network.qml` com `Quickshell.Networking` (lista, sinal, segurança, conhecida, estado, connect/connectWithPsk, forget, disconnect)
-- [ ] A02 IP (nmcli por processo, só enquanto a categoria está aberta: `SettingsModel.watching`)
-- [ ] A03 Senha: `connectionFailed(NoSecrets|WifiClientFailed|WifiAuthTimeout)` → `ask` com `reason: "wrong"`
-- [ ] A04 Airplane mode por rfkill/`nmcli radio` (e Bluetooth.setAirplane já é chamado)
-- [ ] A05 Cabo: `WiredDevice.hasLink`, `linkSpeed`; sem placa com fio → `present: false`
-- [ ] A06 Sinal em 4 quadrados de verdade (hoje texto ■□; trocar por um medidor no `NetworkPane`/linha se ficar melhor)
-- [ ] A07 Sem NetworkManager / sem Wi-Fi (o caso do dono) legíveis
-- [ ] A08 `lab/020/block-wifi.sh` com mac80211_hwsim + hostapd
+## Frente A — Wi-Fi e cabo [P] (worktree e VM próprios) — U82, 15.11 (branch `020-a`, lab `lab-020-a`)
+- [x] A01 `real` de `Network.qml` com `Quickshell.Networking` (lista, sinal, segurança, conhecida, estado, connect/connectWithPsk, forget, disconnect)
+- [x] A02 IP (nmcli por processo, só enquanto a categoria está aberta: `SettingsModel.watching`)
+- [x] A03 Senha: `connectionFailed(NoSecrets|WifiClientFailed|WifiAuthTimeout)` → `ask` com `reason: "wrong"`
+- [x] A04 Airplane mode por rfkill/`nmcli radio` (e Bluetooth.setAirplane já é chamado)
+- [x] A05 Cabo: `WiredDevice.hasLink`, `linkSpeed`; sem placa com fio → `present: false`
+- [x] A06 Sinal em 4 quadrados de verdade (hoje texto ■□; trocar por um medidor no `NetworkPane`/linha se ficar melhor)
+- [x] A07 Sem NetworkManager / sem Wi-Fi (o caso do dono) legíveis
+- [x] A08 `lab/020/block-wifi.sh` com mac80211_hwsim + hostapd
+  - Como ficou (decisões D-A1 a D-A8 na spec): o IP sai do `ip` (iproute2), não do `nmcli`; o modo avião é
+    `rfkill block|unblock wlan` (`nmcli radio wifi` se o rfkill recusar) com a flag guardada em
+    `network.json` (pasta de estado); o medidor (A06) e um defeito de foco do SecretDialog ficaram como
+    patches pra junção (`central/rede-bluetooth-020/frente-a/pra-juncao/` no repo privado).
+  - Prova (15.11, com os patches 01 e 02 aplicados numa cópia): `check-020 --only base,wifi` no Hyprland 0.57,
+    dois perfis, 132 PASS / 2 FAIL (wifi 44/0 em cada perfil; os 2 FAIL são do bloco base, Bluetooth "confirmar
+    pareia e conecta", os mesmos da frente 0); `check-020 --only wifi` no 0.56, dois perfis, 90/0. ui.log limpo.
 
 ## Frente B — Bluetooth [P] (worktree e VM próprios)
 - [ ] B01 `real` de `Bluetooth.qml` com `Quickshell.Bluetooth` (adaptador padrão, lista, bateria, tipo pelo `icon`)

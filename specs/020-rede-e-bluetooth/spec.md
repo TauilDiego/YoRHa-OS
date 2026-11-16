@@ -43,6 +43,45 @@ instalar driver nem editar arquivo do sistema.
 - **[D-8] Valores falsos antigos** (`settings.network.*`, `settings.bluetooth.*`) são apagados na partida,
   como a 019 fez (FR-007).
 
+## Frente A (U82, 15.11): o que o back-end real faz e as decisões
+
+O que vem do **Quickshell.Networking 0.3.2** (lido no código-fonte da tag v0.3.2 e conferido na VM): os
+aparelhos (Wi-Fi, cabo), as redes com sinal, segurança, salva, conectada e estado; `connect()`,
+`connectWithPsk()` (com perfil salvo, troca a senha dele e reativa; sem, cria e ativa), `disconnect()`,
+`forget()`; o motivo da falha (`connectionFailed`); o liga/desliga do Wi-Fi (`wifiEnabled`), a chave de
+hardware (`wifiHardwareEnabled`); o cabo (`hasLink`, `linkSpeed`). O que vem **por processo**: se o
+NetworkManager tem o nome no barramento (`busctl`), os endereços (`ip -4 -o addr`), as placas com fio sem
+NetworkManager (`/sys/class/net`) e o rfkill (`rfkill -rn`), num `sh` que roda a cada 2 s só com SYSTEM ›
+Network na tela (e logo depois de cada ação).
+
+- **[D-A1] Não tocar no `Networking` sem o NetworkManager no ar.** Tocado sem ele, o Quickshell 0.3.2 escreve
+  uma linha crítica no log ("Network will not work…") e fica sem back-end a sessão inteira. O serviço só lê
+  `Networking.devices` depois que o `busctl` diz que o nome existe; se o NetworkManager para e volta, o
+  Quickshell volta a achar os aparelhos sozinho (provado: linhas e lista voltam sem reiniciar o shell).
+- **[D-A2] Senha errada.** O NetworkManager sem agente de segredos responde `NoSecrets` quando o aperto de mão
+  falha; isso (e `WifiClientFailed`/`WifiAuthTimeout`) volta a pedir a senha com "Wrong password". O perfil
+  que a tentativa criou é apagado na hora, pra a rede não ficar "Saved" com a senha errada. Uma rede salva
+  cuja senha mudou também pede de novo (e o `connectWithPsk` troca a senha do perfil dela).
+- **[D-A3] Modo avião = `rfkill block wlan`** (o lado do Wi-Fi; o Bluetooth é o `Bluetooth.setAirplane` da
+  frente B). Como o próprio NetworkManager bloqueia o rádio por rfkill quando o Wi-Fi é desligado, o rfkill
+  sozinho não separa "Wi-Fi desligado" de "modo avião": o modo avião é uma flag do shell, guardada em
+  `~/.local/state/yorha-shell/network.json` (com o estado do Wi-Fi a devolver), e só vale enquanto o rádio
+  continua bloqueado (desbloqueado por fora, acabou). Sem acesso ao `/dev/rfkill`, `nmcli radio wifi`.
+  Ligar o Wi-Fi durante o modo avião sai do modo avião.
+- **[D-A4] O IP vem do `ip`** (iproute2, sempre instalado), não do `nmcli`: serve também sem NetworkManager.
+- **[D-A5] Wired não depende do NetworkManager.** Sem ele, o cabo, a velocidade e o IP vêm do kernel
+  (`/sys/class/net/*/carrier`, `speed`, placas com `device`), e a linha continua acesa; Wi-Fi e Airplane
+  apagam com o motivo. O cartão do Wired ganha a placa (Device).
+- **[D-A6] Wi-Fi da pessoa = o aparelho Wi-Fi que o NetworkManager gerencia** (um rádio que ele deixa de lado,
+  ex. servindo de ponto de acesso, não conta).
+- **[D-A7] Rede corporativa (EAP) não salva**: sem ação, com a nota "This network needs a company sign-in, set
+  up outside the shell." (o shell não monta perfil 802.1X). Senha aceita: 8 a 64 caracteres.
+- **[D-A8] Medidor de sinal (A06)**: 4 quadrados desenhados depois do estado, cheios na tinta da linha e vazios
+  a 25%, no lugar do texto ■□. Precisa de um campo novo opcional na lista viva (`meter`), que é arquivo da
+  junção: patch 02 em `pra-juncao/`.
+- **Defeito da frente 0 achado** (patch 01 em `pra-juncao/`): depois do diálogo de senha fechar, nenhuma tecla
+  chegava mais na página.
+
 ## User Scenarios & Testing
 
 ### US1 — Conectar no Wi-Fi pela tela (P1)

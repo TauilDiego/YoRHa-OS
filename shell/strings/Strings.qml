@@ -872,6 +872,12 @@ Singleton {
         readonly property string tooShort: "A Wi-Fi password has at least 8 characters."
         readonly property string networkDesc: "A wireless network in range. Enter connects; a saved one connects on its own."
         readonly property var bars: ["None", "Weak", "Fair", "Good", "Excellent"]
+        readonly property string device: "Device"
+        readonly property string airplaneList: "Airplane mode is on. Turn it off to see the networks around."
+        readonly property string airplaneNote: "Wi-Fi and Bluetooth are off. Turning this off gives back what was on."
+        readonly property string enterprise: "This network needs a company sign-in, set up outside the shell."
+        readonly property string failedNote: "Couldn't connect. Enter tries again."
+        readonly property string noServiceList: "NetworkManager is not running, so the networks can't be listed."
     }
     readonly property BluetoothStrings bluetooth: BluetoothStrings {}
     component BluetoothStrings: QtObject {
