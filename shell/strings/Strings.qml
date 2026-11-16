@@ -899,6 +899,16 @@ Singleton {
         readonly property string confirmText: "Does %1 show the code %2?"
         readonly property string pinText: "Type the PIN shown on %1, or 0000 if it has none."
         readonly property string deviceDesc: "A Bluetooth device. Enter shows what can be done with it."
+        // front B
+        readonly property string disconnecting: "Disconnecting…"
+        readonly property string aDevice: "A device"
+        readonly property string authorizeText: "Pair with %1?"
+        readonly property string passkeyText: "Type the 6-digit code shown on %1."
+        readonly property string displayText: "Type %2 on %1, then press its Enter key."
+        readonly property string failPair: "Pairing did not finish. Put the device in pairing mode and try again."
+        readonly property string failConnect: "Could not connect. Is the device on and in range?"
+        readonly property string needsOn: "Turn Bluetooth on first."
+        readonly property string noAgent: "Devices that show a code need bluetoothctl (bluez-utils) to pair."
         readonly property var kinds: ({ keyboard: "Keyboard", mouse: "Mouse", headset: "Headset", audio: "Speaker", phone: "Phone", gamepad: "Gamepad", other: "Device" })
     }
     // --- end spec 020 ----------------------------------------------------------------------------

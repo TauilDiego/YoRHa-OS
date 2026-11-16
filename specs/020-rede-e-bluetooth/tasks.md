@@ -23,11 +23,13 @@
 - [ ] A08 `lab/020/block-wifi.sh` com mac80211_hwsim + hostapd
 
 ## Frente B — Bluetooth [P] (worktree e VM próprios)
-- [ ] B01 `real` de `Bluetooth.qml` com `Quickshell.Bluetooth` (adaptador padrão, lista, bateria, tipo pelo `icon`)
-- [ ] B02 Busca só com a categoria aberta (o `BluetoothPane.active` já desliga ao sair)
-- [ ] B03 Agente de pareamento (passkey/PIN) → `ask`; cancelar = `cancelPair()`
-- [ ] B04 Bloqueado por rfkill → `blocked`
-- [ ] B05 `lab/020/block-bluetooth.sh` com python-dbusmock (bluez5) ou btvirt
+- [x] B01 `real` de `Bluetooth.qml` com `Quickshell.Bluetooth` (adaptador padrão, lista, bateria, tipo pelo `icon`)
+- [x] B02 Busca só com a categoria aberta (o `BluetoothPane.active` já desliga ao sair)
+- [x] B03 Agente de pareamento (passkey/PIN) → `ask`; cancelar = `cancelPair()`
+- [x] B04 Bloqueado por rfkill → `blocked`
+- [x] B05 `lab/020/block-bluetooth.sh` com python-dbusmock (bluez5) ou btvirt
+
+- Decisões e o que cada prova não prova: [frente-b.md](frente-b.md); acréscimos ao contrato em contracts/bluetooth-service.md
 
 ## Junção J
 - [ ] J01 Merge A e B na `020-rede-bluetooth` (arquivos separados: contracts/arquivos.md)

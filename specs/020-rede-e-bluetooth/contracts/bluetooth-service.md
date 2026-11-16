@@ -16,3 +16,13 @@ Funções: `setEnabled(bool)`, `setDiscovering(bool)`, `setAirplane(bool)` (lemb
 Sinal: `failed(id, why)`.
 
 Fixture (domínio `bluetooth`): os mesmos campos e `pairAsk` ("confirm" | "pin" | "none": o que `pair` pede).
+
+## Acréscimos da frente B (U83, 15.11), sem quebrar nada acima
+- `watching` (bool, escrito pelo `BluetoothPane`): SYSTEM › Bluetooth está na tela. O agente de pareamento e o vigia do
+  bluez só rodam com ele.
+- `agentReady` (bool, só leitura): o nosso agente é o padrão do bluez agora (o cartão de um aparelho não pareado avisa
+  quando falta o `bluetoothctl`).
+- `devices[].state` ganha `"disconnecting"`.
+- `ask.kind` ganha `"passkey"` (dígitos digitados aqui, como o PIN), `"display"` (um código pra digitar no aparelho:
+  Enter só fecha o diálogo, Esc cancela) e `"authorize"` (sim/não sem código).
+- `failed(id, why)`: `why` ∈ `"pair"` | `"connect"`; o pane mostra no cartão do aparelho.
