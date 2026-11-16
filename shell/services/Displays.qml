@@ -57,6 +57,13 @@ Singleton {
     readonly property string applyReason: available ? "" : reason
     property bool watching: false
     onWatchingChanged: {
+        // A set that changed while the tab was closed is no screen coming or going "with the tab open" (FR-051): the
+        // first read on opening only notes the set (fix of 15.11: with the tab closed the status comes from the
+        // compositor side's file now, so lastKey can be from a read made minutes before).
+        if (watching) {
+            lastKey = "";
+            lastSig = "";
+        }
         Compositor.displaysWatching = watching;
         if (watching)
             Compositor.refreshDisplays();
