@@ -362,14 +362,17 @@ Singleton {
         }
     }
 
-    // The agent lives while SYSTEM › Bluetooth is on screen (or a pairing it started is still going):
-    // it never stands in for the person's own agent the rest of the time. bluetoothctl (bluez-utils) is
+    // The agent lives while SYSTEM › Bluetooth is on screen: it never stands in for the person's own
+    // agent the rest of the time. bluetoothctl (bluez-utils) is
     // the agent: it registers org.bluez.Agent1 as KeyboardDisplay and asks for the default; its
     // prompts end without a newline, so the shell loop hands them over after 0.25 s of quiet. Both
     // setpriv: bluetoothctl ends with the bash that runs it, and that bash with the shell (no orphan
     // agent stays registered when the page closes or qs dies). Without
     // bluetoothctl, devices that pair with no code (most headsets) still pair.
-    readonly property bool agentWanted: !fixture && real.hasCtl && real.present && real.enabled && (watching || real.pendingPair !== "")
+    readonly property bool agentWanted: !fixture && real.hasCtl && real.present && real.enabled && watching
+    // Leaving the page ends what it started: a pairing still going is cancelled by the pane, and its
+    // bookkeeping goes (a Pair that failed before any update would keep it forever).
+    onWatchingChanged: if (!watching) real.pendingPair = ""
     Process {
         id: agent
         running: root.agentWanted

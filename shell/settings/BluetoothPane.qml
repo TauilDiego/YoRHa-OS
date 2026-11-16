@@ -111,5 +111,8 @@ QtObject {
             Bluetooth.setDiscovering(false);
         if (Bluetooth.ask)
             Bluetooth.cancelPair(Bluetooth.ask.id);
+        for (const d of Bluetooth.devices)
+            if (d.state === "pairing")
+                Bluetooth.cancelPair(d.id);
     }
 }

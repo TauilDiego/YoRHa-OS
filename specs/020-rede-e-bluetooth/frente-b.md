@@ -11,7 +11,7 @@ Decisões tomadas pelo recomendado (dono dormindo), para o dono rever:
   no bash e no `bluetoothctl`: nada fica órfão se o qs morrer. **Sem `bluetoothctl`**, aparelhos sem código (a maioria
   dos fones, como AirPods e Beats) ainda pareiam; o cartão de um aparelho não pareado diz que os com código precisam
   dele. Dependência opcional, não obrigatória (D-7).
-- **[B-2] O agente vive só com SYSTEM › Bluetooth na tela** (ou enquanto um pareamento que ele começou continua). Fora
+- **[B-2] O agente vive só com SYSTEM › Bluetooth na tela**; sair dela cancela um pareamento em curso. Fora
   dela, o agente da pessoa (blueman, etc.) volta a ser o padrão: o bluez passa o padrão pro próximo quando o nosso sai.
 - **[B-3] O diálogo de pareamento só aparece na categoria Bluetooth** (antes aparecia em qualquer categoria). Sair da
   categoria com um pedido na tela recusa o pedido. Mudança no `SettingsPage.qml` (arquivo comum) e no teste
