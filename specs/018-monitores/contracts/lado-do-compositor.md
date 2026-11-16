@@ -81,6 +81,28 @@ números pelo `Number()`, como o `setConfigValues` da 019 já faz.
 - `mirror = "<nome>"` espelha; `mirror = "none"` desfaz (S5). `disabled = true` apaga; a tela some de `hl.get_monitors`
   e dispara `monitor.removed` (S5): o lado de lá marca as telas que ele mesmo apagou e não trata esse evento como saída.
 
+## As regras da pessoa em tempo de execução (emenda de 15.11, fix-monitores-prevalece)
+
+A FR-031 emendada: o arranjo mantido prevalece sobre as chamadas `hl.monitor` que os handlers da config da pessoa fazem
+depois da leitura (a auto-colagem do `monitors.lua` do dono: `hl.on` em `hyprland.start`, `config.reloaded`,
+`monitor.added`, `monitor.removed` e `monitor.layout_changed`, chamando `hl.monitor` por porta com o notebook sempre à
+esquerda, desfazia a restauração a cada evento). `version` continua `"1"` (só campos novos).
+
+| Membro | Para | Garantia |
+|---|---|---|
+| embrulho de `hl.on` e `hl.timer` | Saber quando o código da pessoa roda | Instalado **no fim** do arquivo, então só o que a config registra depois do include é embrulhado (os handlers deste lado, registrados antes, não). Um callback registrado durante a leitura, ou por um callback da pessoa, roda com `person_depth > 0`; erro dele sobe igual (`pcall` + `error`). `hl.bind` **não** é embrulhado: tecla é a pessoa agindo |
+| `person_depth` | Contador | `> 0` enquanto um callback da pessoa roda |
+| `wanted()` | O que este lado quer de cada tela agora | `plan(known(), set_key())` (o salvo, ou o herdado da FR-047, com a tampa da 017), com os campos de uma tentativa do mesmo conjunto por cima |
+| `prevail(t)` | A chamada da pessoa em tempo de execução | Chamado pelo embrulho de `hl.monitor` quando `person_depth > 0`. Seletor `""`: segue como está. Uma tela só casa e tem campos em `wanted()`: segue **uma** regra, a da pessoa com esses campos por cima (o seletor é o dela). Gêmeas de um `desc:` (FR-044): a regra como está, depois uma por nome pra cada. Nenhuma tela com campos: segue como está. Antes da comparação desta leitura (`compare == nil`), uma tela cuja regra do arquivo mudou contra `state.base` não recebe nada (o arquivo vence, FR-034). Marca a tela em `touched` (volta à regra da pessoa por nome quando sai) e `track()` (apagada ou espelho por este lado) |
+| `status().prevailed` | Testes, diagnóstico | `{ n, last = { at, output, screen, fields } }`: quantas chamadas da pessoa levaram campos, e a última (os campos que mudaram) |
+
+- Nada é emitido a mais e nada responde a evento: o `emitted` (SC-007) não conta essas chamadas, porque a regra é a da
+  pessoa. Não há laço: uma regra que deixa a tela como está não gera `monitor.layout_changed` (sondagem de 15.11, 0.56.2 e
+  0.57.0), então o handler da pessoa roda uma vez e para.
+- A regra do arquivo (FR-032 a FR-036) não muda: a chamada em tempo de execução vai pra `late_rules` e não conta como
+  edição. `hyprctl eval`/`repl` e atalhos não passam por `prevail` (são mudança de fora: o shell avisa, FR-030).
+- Num conjunto sem nada salvo (nem herdado) nada é mexido (FR-047): a chamada da pessoa vale como está.
+
 ## Limites do Lua do compositor (medidos)
 
 | Limite | Valor | Fonte |

@@ -810,6 +810,13 @@ Item {
         interval: 1200
         onTriggered: root.refreshDisplays()
     }
+    // Fix of 15.11: also with the tab closed, one read once a reload's or a screen event's restore settled, so the
+    // tab's drift (FR-030) is known and logged when the kept arrangement didn't hold (it said nothing before).
+    Timer {
+        id: displaysSettled
+        interval: 3000
+        onTriggered: root.refreshDisplays()
+    }
     // --- end spec 018 ---------------------------------------------------------------------------------
 
     Component.onCompleted: {
@@ -1056,6 +1063,8 @@ Item {
             // spec 018: the compositor side restores 1 s after the last screen event; read after it.
             if ((event.name.startsWith("monitoradded") || event.name.startsWith("monitorremoved")) && root.displaysWatching)
                 displaysAfterEvent.restart();
+            if (event.name.startsWith("monitoradded") || event.name.startsWith("monitorremoved") || event.name === "configreloaded")
+                displaysSettled.restart();
             if (event.name === "configreloaded") {
                 root.readLockRestore();                // spec 017: the person's file may have changed it
                 root.displaysQuietUntil = Date.now() + 1500;     // spec 018: no repl while configerrors are read

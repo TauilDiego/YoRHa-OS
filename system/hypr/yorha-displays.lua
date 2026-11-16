@@ -648,6 +648,12 @@ hl.monitor = function(t)
   if type(t) ~= "table" then return real_monitor(t) end
   if not Y.load_phase then
     if #Y.late_rules < 64 then Y.late_rules[#Y.late_rules + 1] = plain_copy(t) end
+    -- A rule from one of the person's hl.on handlers (or a timer one of them set) at run time: the
+    -- arrangement this side keeps prevails over it (fix of 15.11, the owner's glue in monitors.lua).
+    if Y.person_depth > 0 and Y.prevail then
+      local ok, handled, res = pcall(Y.prevail, t)
+      if ok and handled then return res end
+    end
     return real_monitor(t)
   end
   local rec = plain_copy(t)
@@ -883,6 +889,92 @@ function Y.restore(why)
   Y.last_restore = { why = why, at = os.time(), rules = n, ms = now_ms() - t0, set = key, how = how,
                      substitutes = nsub }
   return n
+end
+
+-- --- the person's run-time rules (fix of 15.11; spec 018, emenda de 15.11 da FR-031) -----------------
+-- The owner's monitors.lua had a "glue": hl.on handlers (hyprland.start, config.reloaded, monitor.added,
+-- monitor.removed, monitor.layout_changed) that read hl.get_monitors() and called hl.monitor by port with
+-- the notebook always on the left. They ran after every restore of this side and undid the kept arrangement
+-- (and FR-031 said: don't fight). Now such a call, made while one of the person's handlers runs (the hl.on
+-- wrapper at the end of this file), goes on with the fields this side wants for the screen over it: the
+-- set's plan (what Keep saved, or the inherited one), with a running trial's fields over that. Nothing is
+-- emitted on top and nothing reacts to an event, so there is no loop: the handler's own call carries the
+-- kept values, and a rule that leaves a screen as it is raises no monitor.layout_changed (measured: 0.56,
+-- 0.57). A run-time call is no edit of the file (FR-033); the file rule still decides at reload and login:
+-- before this load's comparison, a screen whose rule changed against the saved base is left as the person's
+-- call says (the file wins, FR-034). A call from anywhere else (hyprctl, a bind) is not touched: that is a
+-- change from outside, and the tab warns (FR-030).
+Y.person_depth = 0
+Y.prevailed = { n = 0 }         -- how many of the person's run-time rules got the kept fields, and the last one
+-- What this side wants each screen to be now: { [name] = fields }, and the screens.
+function Y.wanted()
+  local mons = Y.known()
+  local key = Y.set_key(mons)
+  local plan = Y.plan(mons, key)
+  local tr = Y.trial
+  if tr and tr.set == key then
+    for name, c in pairs(tr.arrangement) do
+      local f = plan[name] or {}
+      for k, v in pairs(c) do f[k] = v end
+      plan[name] = f
+    end
+  end
+  return plan, mons
+end
+-- Before this load's comparison (Y.compare is set by after_read): did the person's file change the rule
+-- that holds for this screen, against the saved base? Then the file wins and nothing is merged.
+local function edited_before_compare(m)
+  if Y.compare then return false end
+  local st = Y.state
+  if not (st and type(st.base) == "table") then return false end
+  Y.early_changed = Y.early_changed or Y.changed_selectors(st.base.monitors, Y.rules)
+  for _, sel in ipairs(Y.early_changed) do
+    if sel == "" then
+      if not own_rule(Y.rules, m) then return true end
+    elseif matches(sel, m) then return true end
+  end
+  return false
+end
+-- The person's run-time rule `t`, forwarded with the kept fields: (true, what hl.monitor returned); false
+-- when it isn't this side's business (the fallback "", a screen with nothing kept, a screen not here): then
+-- the wrapper forwards it as it is.
+function Y.prevail(t)
+  local sel = selector(t)
+  if sel == "" then return false end
+  local plan, mons = Y.wanted()
+  local hits = {}
+  for _, m in ipairs(mons) do
+    if matches(sel, m) and plan[m.name] and next(plan[m.name]) ~= nil and not edited_before_compare(m) then hits[#hits + 1] = m end
+  end
+  if #hits == 0 then return false end
+  local function merged_for(m)
+    local r = copy(t)
+    for k, v in pairs(plan[m.name]) do r[k] = v end
+    return r
+  end
+  local function note(m, r)
+    local changed = {}
+    for k, v in pairs(plan[m.name]) do if t[k] ~= v then changed[#changed + 1] = k end end
+    table.sort(changed)
+    Y.prevailed.n = Y.prevailed.n + 1
+    Y.prevailed.last = { at = os.time(), output = sel, screen = m.name, fields = arr(changed) }
+    Y.touched[m.name] = true
+    track(r, m.name)
+  end
+  if #hits == 1 then
+    local r = merged_for(hits[1])
+    note(hits[1], r)
+    return true, real_monitor(r)
+  end
+  -- Twins one desc: rule catches (FR-044): the rule as it is, then each its own by name.
+  local res = real_monitor(t)
+  for _, m in ipairs(hits) do
+    local r = merged_for(m)
+    r.output = m.name
+    note(m, r)
+    pcall(real_monitor, r)
+  end
+  return true, res
 end
 
 -- --- the trial (FR-018 to FR-026) -------------------------------------------------------------------
@@ -1240,6 +1332,7 @@ function Y.status()
     base = { monitors = arr(Y.rules), workspaces = arr(Y.ws_rules) }, lateRules = #Y.late_rules,
     savedBase = Y.state ~= nil and type(Y.state.base) == "table",
     loadPhase = Y.load_phase, session = Y.session,
+    prevailed = { n = Y.prevailed.n, last = Y.prevailed.last },
   })
 end
 
@@ -1896,3 +1989,34 @@ hl.on("hyprland.start", function() lid_register(); write_lid() end)
 hl.on("monitor.added", function() hl.timer(write_lid, { timeout = 300, type = "oneshot" }) end)
 hl.on("monitor.removed", function() hl.timer(write_lid, { timeout = 300, type = "oneshot" }) end)
 read_lid_memory()
+
+-- --- the person's handlers (fix of 15.11) -----------------------------------------------------------------
+-- Last in this file, so only what the person's config registers after the include is wrapped (this side's own
+-- hl.on handlers above are not): while one of the person's hl.on callbacks runs, or a timer one of them set
+-- (or the config set while it was read), Y.person_depth > 0 and hl.monitor lets the kept arrangement prevail
+-- (Y.prevail above). A person's bind is not wrapped: a key pressed is the person acting, and the tab warns.
+do
+  local real_on, real_timer = hl.on, hl.timer
+  local function as_person(fn)
+    if type(fn) ~= "function" then return fn end
+    return function(...)
+      Y.person_depth = Y.person_depth + 1
+      local r = table.pack(pcall(fn, ...))
+      Y.person_depth = Y.person_depth - 1
+      if not r[1] then error(r[2], 0) end
+      return table.unpack(r, 2, r.n)
+    end
+  end
+  if type(real_on) == "function" then
+    hl.on = function(ev, fn, ...)
+      if Y.load_phase or Y.person_depth > 0 then fn = as_person(fn) end
+      return real_on(ev, fn, ...)
+    end
+  end
+  if type(real_timer) == "function" then
+    hl.timer = function(fn, ...)
+      if Y.load_phase or Y.person_depth > 0 then fn = as_person(fn) end
+      return real_timer(fn, ...)
+    end
+  end
+end

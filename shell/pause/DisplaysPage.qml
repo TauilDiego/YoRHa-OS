@@ -960,7 +960,7 @@ FocusScope {
         dirty: Displays.dirty
         movingLabel: Strings.displays.moving.arg(root.current?.name ?? "")
         interactive: !root.dialogOpen && !root.applying
-        message: root.note ?? (root.twinsNote !== "" ? { kind: "info", text: root.twinsNote } : null)
+        message: root.plateMessage
         onSelectRequested: id => {
             if (root.mode === "move")
                 root.endMove(false);
@@ -986,6 +986,16 @@ FocusScope {
         }
     }
     // Two screens that look the same (FR-044): told apart by the port, and the plate says so.
+    // What the map's plate shows: the newest message for a few seconds, else a drift that still holds (fix of
+    // 15.11: a drift found with the tab closed was "seen" and never shown, and the plate said APPLIED), else the twins.
+    readonly property var driftNote: {
+        const d = Displays.drift ?? [];
+        if (d.length === 0)
+            return null;
+        const more = d.length > 1 ? ` (+${d.length - 1})` : "";
+        return { kind: "warn", text: Displays.driftText(d[0]) + more };
+    }
+    readonly property var plateMessage: root.note ?? root.driftNote ?? (root.twinsNote !== "" ? { kind: "info", text: root.twinsNote } : null)
     readonly property string twinsNote: {
         for (const e of eff)
             for (const o of eff)
@@ -1174,6 +1184,7 @@ FocusScope {
                                        transform: e.transform, x: e.x, y: e.y, lw: e.lw, lh: e.lh })),
             problems: { overlap: problems.overlap, bad: Object.keys(problems.bad), alone: problems.alone },
             note: note ? { kind: note.kind, text: note.text } : null,
+            shown: plateMessage ? { kind: plateMessage.kind, text: plateMessage.text } : null,
             twins: twinsNote,
             optionsNote: options.note,
             applying: applying,

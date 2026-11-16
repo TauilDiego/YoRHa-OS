@@ -53,6 +53,12 @@ terminar, porque `repl` zera o `configerrors` (a mesma regra do `setConfigValues
   Um pedido por vez; os outros esperam na fila.
 - Eventos: `monitoradded`/`monitorremoved` do socket2 (já tratados) pedem `refreshDisplays()` 1,2 s depois (depois da
   restauração do lado de lá); `configreloaded` também.
+  *Emenda de 15.11 (fix-monitores-prevalece, FR-030 emendada):* esses três eventos pedem também uma leitura 3 s depois
+  **com a aba fechada** (antes, só com a aba à vista), e o serviço (`Displays.qml`) pede uma 1,5 s depois de a geometria de
+  uma tela do Quickshell mudar (uma tela movida de fora não gera evento no socket2). O serviço confirma uma diferença com
+  uma releitura 2 s depois e só então escreve no log (`console.info`, `displays: the kept arrangement didn't hold: …` e
+  `displays: the kept arrangement holds again`); a página mostra a diferença na placa do mapa enquanto ela valer
+  (`page.shown` no dump: o que a placa mostra).
 - Com `YORHA_COMPOSITOR=none`, nada disso existe.
 
 ## `NullBackend.qml`
