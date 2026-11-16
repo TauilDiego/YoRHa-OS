@@ -15,7 +15,7 @@ Estado (só leitura para a UI):
 | `wired` | obj | `{ present, cable, connected, ip, speed (Mb/s), name }` |
 | `ask` | obj/null | senha pedida: `{ id, ssid, reason: "" \| "wrong" \| "short" }` |
 
-Funções: `setWifi(bool)`, `setAirplane(bool)` (chama `Bluetooth.setAirplane`), `scan()`, `connectTo(id)` (protegida
+Funções: `setWifi(bool)`, `setAirplane(bool)` (chama `Bluetooth.setAirplane` primeiro; o mesmo modo duas vezes não faz nada; sem fixture, o estado de antes dos dois rádios fica no `network.json` da pasta de estado — junção, 16.11), `scan()`, `connectTo(id)` (protegida
 e não salva → `ask`), `submitSecret(id, secret)`, `cancelSecret()`, `disconnectFrom(id)`, `forget(id)`.
 Sinal: `failed(id, why)`. Helpers: `barsOf(signal)`, `sorted(list)`.
 

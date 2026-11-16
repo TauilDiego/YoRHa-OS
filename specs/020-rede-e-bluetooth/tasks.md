@@ -38,7 +38,25 @@
 
 - Decisões e o que cada prova não prova: [frente-b.md](frente-b.md); acréscimos ao contrato em contracts/bluetooth-service.md
 
-## Junção J
-- [ ] J01 Merge A e B na `020-rede-bluetooth` (arquivos separados: contracts/arquivos.md)
-- [ ] J02 check-020 (base, wifi, bluetooth), check-003, check-019 catalog nos dois perfis
-- [ ] J03 Capturas e página de revisão pro dono
+## Junção J — U84, 16.11 (branch `020-rede-bluetooth`, lab `lab-020`)
+- [x] J01 Merge A e B na `020-rede-bluetooth` e `lab-020-a`/`lab-020-b` na `lab-020` (sem conflito). Patches de junção:
+  02-medidor-de-sinal (A06, LiveList/OptionRow; o nível virou `gaugeLevel` porque `meter` sombreava o id do slider,
+  qmllint), FR-003 cursor segue o item (SettingsPage), block-base-pin-so-em-bluetooth (lab). O 01 (foco do
+  SecretDialog) já estava na `020-b`.
+- [x] J04 Modo avião de ponta a ponta (FR-007): `Network.setAirplane` chama `Bluetooth.setAirplane` primeiro, ignora o
+  mesmo modo pedido duas vezes e guarda o estado do Bluetooth (`btWas`) no `network.json` junto com o do Wi-Fi, então
+  sair do avião depois de reiniciar o shell devolve os dois. Fixture: o Wi-Fi volta ao que era. Prova: bloco novo
+  `airplane` da `check-020` (hwsim + NetworkManager e bluez do dbusmock juntos).
+  Fica de fora (anotado): desligar o avião por fora (`rfkill unblock` de outra ferramenta) encerra o modo sem religar o
+  Bluetooth; ligar o Wi-Fi pela linha durante o avião também encerra o modo e deixa o Bluetooth como estava.
+- [x] J05 Rodapé: com o diálogo de senha/código aberto, as dicas ficam só no diálogo (o rodapé da página fica vazio),
+  como o KeepDialog da 018.
+- [x] J06 Consertos da auditoria U81: textos de Never sleep (o calor só com a tampa fechada sem outra tela), Lid closed
+  (Never sleep na tomada só tranca) e Wired; `settings.keyboard.layout` e `settings.sound.ui-sounds` na limpeza da
+  partida (as de network/bluetooth já estavam desde a frente 0); o item "Hz real em Display › Refresh rate" saiu dos
+  testes do dono da 019. Language e Cursor size ficam (dependem do dono).
+- [x] J02 check-020 (base, wifi, bluetooth, airplane) nos dois perfis, Hyprland 0.57 e 0.56; check-003, check-007 e
+  check-019 (catalog, contract, reads) sem FAIL novo (os FAIL que sobram existem na base 2290a77). Números no relatório
+  da junção (`central/rede-bluetooth-020/juncao/LEIA.md`, repo privado).
+- [x] J03 Capturas pra página de revisão em `central/rede-bluetooth-020/juncao/` (repo privado); a página é do
+  coordenador. Testes do dono: `central/rede-bluetooth-020/juncao/TESTES-DO-DONO.md`.
