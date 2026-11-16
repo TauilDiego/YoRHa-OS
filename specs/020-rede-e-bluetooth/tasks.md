@@ -25,6 +25,9 @@
     `rfkill block|unblock wlan` (`nmcli radio wifi` se o rfkill recusar) com a flag guardada em
     `network.json` (pasta de estado); o medidor (A06) e um defeito de foco do SecretDialog ficaram como
     patches pra junção (`central/rede-bluetooth-020/frente-a/pra-juncao/` no repo privado).
+  - Prova (15.11, com os patches 01 e 02 aplicados numa cópia): `check-020 --only base,wifi` no Hyprland 0.57,
+    dois perfis, 132 PASS / 2 FAIL (wifi 44/0 em cada perfil; os 2 FAIL são do bloco base, Bluetooth "confirmar
+    pareia e conecta", os mesmos da frente 0); `check-020 --only wifi` no 0.56, dois perfis, 90/0. ui.log limpo.
 
 ## Frente B — Bluetooth [P] (worktree e VM próprios)
 - [ ] B01 `real` de `Bluetooth.qml` com `Quickshell.Bluetooth` (adaptador padrão, lista, bateria, tipo pelo `icon`)
