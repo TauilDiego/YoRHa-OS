@@ -198,7 +198,7 @@ Rectangle {
     Timer {
         interval: 200
         repeat: true
-        running: root.primary && root.win !== null && root.win.visible && !root.Window.active
+        running: root.primary && !!root.win && root.win.visible && !root.Window.active
         onTriggered: root.keepKeys()
     }
 

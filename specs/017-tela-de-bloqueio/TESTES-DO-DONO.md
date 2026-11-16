@@ -206,3 +206,19 @@ No modo seguro, como o Never sleep. A versão com a FR-089 instalada pelo `yorha
 - **A tampa é a do logind.** Corrigido: depois de uma suspensão com a NVIDIA (que troca de VT), a tampa aberta podia ficar
   "fechada" pro produto, que então pedia a suspensão com a máquina em uso, ou trancava a cada destrave com Never sleep. Agora
   vale o que o logind lê do switch, e o lado do compositor confere com ele.
+
+## O teclado sempre na senha (fix-foco-senha, FR-091 da 017 e FR-043 da 011, 15.11)
+
+A versão com a correção instalada pelo `yorha update` (o tema de login vem junto). Com o notebook e o Dell ligados. O login,
+num logout; o bloqueio, no modo seguro, como o Never sleep (um TTY à mão: Ctrl+Alt+F3 e `yorha shell restart`).
+
+- [ ] **O login com duas telas, sem clique.** Fazer logout. Assim que a tela de login aparecer, sem tocar no mouse: o campo
+  da senha já está escuro (com o foco) e cada tecla vira um quadrado nele. Digitar a senha e Enter: entra. (Antes, na VM com
+  duas telas como as suas, o campo ficava claro e as teclas iam pra tela do Dell, sem aparecer.)
+- [ ] **O login com cliques no Dell.** Logout de novo. Clicar no Dell, deixar o ponteiro lá e digitar: os quadrados aparecem
+  no campo do notebook. Clicar no papel, no relógio, na lista e em Session do notebook e digitar de novo: sempre no campo.
+  Reboot e Esc: o campo segue com o teclado. Uma senha errada e digitar: os quadrados aparecem sem clique.
+- [ ] **O bloqueio com o ponteiro no Dell.** SUPER+L com o foco no notebook. Levar o ponteiro pro Dell, clicar lá e digitar:
+  os quadrados aparecem no cartão do notebook. Uma senha errada, digitar de novo sem clique, e a certa: destrava.
+- [ ] **(Só ler) O log.** `journalctl -b -t sddm-greeter-qt6 | grep yorha-login` mostra, quando o login teve que pegar o
+  teclado de volta, `focus asked back for the window` ou `focus back to the field`; o `shell.log`, `the keys taken back`.
