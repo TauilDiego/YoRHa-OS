@@ -1,0 +1,264 @@
+{
+ "network": {
+  "wifiEnabled": true,
+  "networks": [
+   {
+    "ssid": "home-5G",
+    "signal": 97,
+    "security": "WPA3",
+    "known": true,
+    "connected": true,
+    "ip": "192.168.0.23"
+   },
+   {
+    "ssid": "home-2G",
+    "signal": 92,
+    "security": "WPA2",
+    "known": true,
+    "connected": false
+   },
+   {
+    "ssid": "office",
+    "signal": 24,
+    "security": "WPA2",
+    "known": true,
+    "connected": false
+   },
+   {
+    "ssid": "guest",
+    "signal": 38,
+    "security": "Open",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "CAFE_LIBRE",
+    "signal": 91,
+    "security": "WPA2",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "NET_VIRTUA_402",
+    "signal": 86,
+    "security": "WPA2",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "A network with a very long name that will not fit",
+    "signal": 17,
+    "security": "WPA3",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "Bunker",
+    "signal": 46,
+    "security": "WPA2",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "Resistance Camp",
+    "signal": 78,
+    "security": "WPA2",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "Pascal's Village",
+    "signal": 26,
+    "security": "WPA3",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "Amusement Park",
+    "signal": 8,
+    "security": "Open",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "Flooded City",
+    "signal": 57,
+    "security": "WPA2",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "Desert Housing",
+    "signal": 57,
+    "security": "WPA3",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "Forest Kingdom",
+    "signal": 14,
+    "security": "WPA2",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "Copied City",
+    "signal": 18,
+    "security": "WPA2",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "Factory",
+    "signal": 21,
+    "security": "WPA3",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "Tower",
+    "signal": 45,
+    "security": "WPA2",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "Ark",
+    "signal": 65,
+    "security": "Open",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "Bunker-Guest",
+    "signal": 79,
+    "security": "WPA3",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "YoRHa-HQ",
+    "signal": 62,
+    "security": "WPA2",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "Machine Lifeform 7",
+    "signal": 57,
+    "security": "WPA2",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "Operator 6O",
+    "signal": 31,
+    "security": "WPA3",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "Commander",
+    "signal": 30,
+    "security": "WPA2",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "Jackass Camp",
+    "signal": 45,
+    "security": "WPA2",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "Emil Shop",
+    "signal": 85,
+    "security": "Open",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "Lily",
+    "signal": 92,
+    "security": "WPA2",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "Devola",
+    "signal": 47,
+    "security": "WPA2",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "Popola",
+    "signal": 47,
+    "security": "WPA3",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "Anemone",
+    "signal": 59,
+    "security": "WPA2",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "Adam",
+    "signal": 16,
+    "security": "WPA2",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "Eve",
+    "signal": 85,
+    "security": "WPA3",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "Pod 042",
+    "signal": 71,
+    "security": "Open",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "Pod 153",
+    "signal": 67,
+    "security": "WPA2",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "Hacking Room",
+    "signal": 56,
+    "security": "WPA3",
+    "known": false,
+    "connected": false
+   },
+   {
+    "ssid": "Shopping Mall",
+    "signal": 15,
+    "security": "WPA2",
+    "known": false,
+    "connected": false
+   }
+  ],
+  "wired": {
+   "present": true,
+   "cable": true,
+   "connected": true,
+   "ip": "192.168.0.17",
+   "speed": 1000,
+   "name": "enp5s0"
+  }
+ },
+ "bluetooth": {
+  "present": false
+ }
+}

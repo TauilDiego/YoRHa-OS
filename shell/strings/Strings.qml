@@ -823,4 +823,83 @@ Singleton {
         readonly property string displayAbout: "Brightness and night light. Arranging your displays has its own tab."
     }
     // --- end spec 018 ----------------------------------------------------------------------------
+
+    // --- spec 020: SYSTEM › Network (front A owns NetworkStrings) and SYSTEM › Bluetooth (front B owns
+    // BluetoothStrings); the shared words of the live list and its dialogs are in LiveStrings (front 0).
+    readonly property LiveStrings live: LiveStrings {}
+    component LiveStrings: QtObject {
+        readonly property string actions: "Actions"
+        readonly property string type: "Type"
+        readonly property string show: "Show"
+        readonly property string hide: "Hide"
+        readonly property string submit: "Submit"
+        readonly property string confirm: "Confirm"
+        readonly property string cancel: "Cancel"
+        readonly property string keyType: "Type"
+        readonly property string erase: "Erase"
+        readonly property string empty: "Nothing here yet."
+    }
+    readonly property NetworkStrings network: NetworkStrings {}
+    component NetworkStrings: QtObject {
+        readonly property string about: "Wi-Fi and cable. Pick a network to connect; the password is asked here."
+        readonly property string listCaption: "Networks"
+        readonly property string scanning: "Searching for networks…"
+        readonly property string noNetworks: "No network in range."
+        readonly property string wifiOffList: "Wi-Fi is off. Turn it on to see the networks around."
+        readonly property string noService: "NetworkManager is not running, so the network can't be read here."
+        readonly property string noWifi: "No Wi-Fi adapter on this machine."
+        readonly property string wifiBlocked: "Wi-Fi is blocked by a switch or key on the machine."
+        readonly property string noCable: "No network cable on this machine."
+        readonly property string cableOut: "Cable unplugged"
+        readonly property string cableIn: "Connected"
+        readonly property string cableNoIp: "Cable in, no address yet"
+        readonly property string connected: "Connected"
+        readonly property string connecting: "Connecting…"
+        readonly property string saved: "Saved"
+        readonly property string secured: "Secured"
+        readonly property string open: "Open"
+        readonly property string failed: "Failed"
+        readonly property string connect: "Connect"
+        readonly property string disconnect: "Disconnect"
+        readonly property string forget: "Forget"
+        readonly property string signal: "Signal"
+        readonly property string security: "Security"
+        readonly property string address: "IP address"
+        readonly property string speed: "Speed"
+        readonly property string passwordTitle: "Password"
+        readonly property string passwordText: "Enter the password of %1."
+        readonly property string wrongPassword: "Wrong password. Try again."
+        readonly property string tooShort: "A Wi-Fi password has at least 8 characters."
+        readonly property string networkDesc: "A wireless network in range. Enter connects; a saved one connects on its own."
+        readonly property var bars: ["None", "Weak", "Fair", "Good", "Excellent"]
+    }
+    readonly property BluetoothStrings bluetooth: BluetoothStrings {}
+    component BluetoothStrings: QtObject {
+        readonly property string about: "Paired devices, and pairing new ones."
+        readonly property string listCaption: "Devices"
+        readonly property string searching: "Searching for devices…"
+        readonly property string noDevices: "No paired device. Turn on Pair a device to look for one."
+        readonly property string offList: "Bluetooth is off. Turn it on to use your devices."
+        readonly property string noService: "The Bluetooth service (bluez) is not running."
+        readonly property string noAdapter: "No Bluetooth adapter on this machine."
+        readonly property string blocked: "Bluetooth is blocked by a switch or key on the machine."
+        readonly property string connected: "Connected"
+        readonly property string connecting: "Connecting…"
+        readonly property string pairing: "Pairing…"
+        readonly property string paired: "Paired"
+        readonly property string nearby: "Nearby"
+        readonly property string pair: "Pair"
+        readonly property string connect: "Connect"
+        readonly property string disconnect: "Disconnect"
+        readonly property string forget: "Forget"
+        readonly property string battery: "Battery"
+        readonly property string kind: "Type"
+        readonly property string address: "Address"
+        readonly property string pinTitle: "Pairing"
+        readonly property string confirmText: "Does %1 show the code %2?"
+        readonly property string pinText: "Type the PIN shown on %1, or 0000 if it has none."
+        readonly property string deviceDesc: "A Bluetooth device. Enter shows what can be done with it."
+        readonly property var kinds: ({ keyboard: "Keyboard", mouse: "Mouse", headset: "Headset", audio: "Speaker", phone: "Phone", gamepad: "Gamepad", other: "Device" })
+    }
+    // --- end spec 020 ----------------------------------------------------------------------------
 }

@@ -1,0 +1,28 @@
+{
+ "bluetooth": {
+  "enabled": false,
+  "devices": [
+   {
+    "id": "DC:2C:26:00:00:01",
+    "name": "K2 Keyboard",
+    "kind": "keyboard",
+    "paired": true,
+    "connected": true,
+    "battery": 64
+   },
+   {
+    "id": "DC:2C:26:00:00:02",
+    "name": "Headphones",
+    "kind": "headset",
+    "paired": true
+   },
+   {
+    "id": "DC:2C:26:00:00:03",
+    "name": "MX Master 3",
+    "kind": "mouse",
+    "paired": true,
+    "connected": true
+   }
+  ]
+ }
+}

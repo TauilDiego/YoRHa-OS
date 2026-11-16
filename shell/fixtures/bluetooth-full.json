@@ -1,0 +1,220 @@
+{
+ "bluetooth": {
+  "enabled": true,
+  "discovering": true,
+  "devices": [
+   {
+    "id": "DC:2C:26:00:00:01",
+    "name": "K2 Keyboard",
+    "kind": "keyboard",
+    "paired": true,
+    "connected": true,
+    "battery": 64
+   },
+   {
+    "id": "DC:2C:26:00:00:02",
+    "name": "Headphones",
+    "kind": "headset",
+    "paired": true
+   },
+   {
+    "id": "DC:2C:26:00:00:03",
+    "name": "MX Master 3",
+    "kind": "mouse",
+    "paired": true,
+    "connected": true
+   },
+   {
+    "id": "A4:C1:38:00:7E:00",
+    "name": "Pod 01",
+    "kind": "keyboard",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:01:7E:07",
+    "name": "Speaker 02",
+    "kind": "mouse",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:02:7E:0E",
+    "name": "Phone 03",
+    "kind": "headset",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:03:7E:15",
+    "name": "Controller 04",
+    "kind": "audio",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:04:7E:1C",
+    "name": "Watch 05",
+    "kind": "phone",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:05:7E:23",
+    "name": "Device with a very long Bluetooth name here 06",
+    "kind": "gamepad",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:06:7E:2A",
+    "name": "Pod 07",
+    "kind": "other",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:07:7E:31",
+    "name": "Speaker 08",
+    "kind": "keyboard",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:08:7E:38",
+    "name": "Phone 09",
+    "kind": "mouse",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:09:7E:3F",
+    "name": "Controller 10",
+    "kind": "headset",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:0A:7E:46",
+    "name": "Watch 11",
+    "kind": "audio",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:0B:7E:4D",
+    "name": "Device with a very long Bluetooth name here 12",
+    "kind": "phone",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:0C:7E:54",
+    "name": "Pod 13",
+    "kind": "gamepad",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:0D:7E:5B",
+    "name": "Speaker 14",
+    "kind": "other",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:0E:7E:62",
+    "name": "Phone 15",
+    "kind": "keyboard",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:0F:7E:69",
+    "name": "Controller 16",
+    "kind": "mouse",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:10:7E:70",
+    "name": "Watch 17",
+    "kind": "headset",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:11:7E:77",
+    "name": "Device with a very long Bluetooth name here 18",
+    "kind": "audio",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:12:7E:7E",
+    "name": "Pod 19",
+    "kind": "phone",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:13:7E:85",
+    "name": "Speaker 20",
+    "kind": "gamepad",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:14:7E:8C",
+    "name": "Phone 21",
+    "kind": "other",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:15:7E:93",
+    "name": "Controller 22",
+    "kind": "keyboard",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:16:7E:9A",
+    "name": "Watch 23",
+    "kind": "mouse",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:17:7E:A1",
+    "name": "Device with a very long Bluetooth name here 24",
+    "kind": "headset",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:18:7E:A8",
+    "name": "Pod 25",
+    "kind": "audio",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:19:7E:AF",
+    "name": "Speaker 26",
+    "kind": "phone",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:1A:7E:B6",
+    "name": "Phone 27",
+    "kind": "gamepad",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:1B:7E:BD",
+    "name": "Controller 28",
+    "kind": "other",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:1C:7E:C4",
+    "name": "Watch 29",
+    "kind": "keyboard",
+    "paired": false
+   },
+   {
+    "id": "A4:C1:38:1D:7E:CB",
+    "name": "Device with a very long Bluetooth name here 30",
+    "kind": "mouse",
+    "paired": false
+   }
+  ]
+ },
+ "network": {
+  "wifiPresent": false,
+  "wired": {
+   "present": true,
+   "cable": true,
+   "connected": true,
+   "ip": "192.168.0.17",
+   "speed": 1000,
+   "name": "enp5s0"
+  }
+ }
+}

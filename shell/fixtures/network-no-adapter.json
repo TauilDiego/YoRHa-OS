@@ -1,0 +1,17 @@
+{
+ "network": {
+  "wifiPresent": false,
+  "networks": [],
+  "wired": {
+   "present": true,
+   "cable": true,
+   "connected": true,
+   "ip": "192.168.0.17",
+   "speed": 1000,
+   "name": "enp5s0"
+  }
+ },
+ "bluetooth": {
+  "present": false
+ }
+}
