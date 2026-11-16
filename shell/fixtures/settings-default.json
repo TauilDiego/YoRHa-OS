@@ -50,7 +50,7 @@
       "about": "Wi-Fi and cable. Pick a network below to connect; the password is asked here.",
       "options": [
         {"id": "wifi", "label": "Wi-Fi", "type": "toggle", "setting": "sys.network.wifi", "key": "wifi", "desc": "Turns the wireless adapter on or off."},
-        {"id": "wired", "label": "Wired", "type": "info", "setting": "sys.network.wired", "desc": "Ethernet. Plug in a cable and it connects on its own."},
+        {"id": "wired", "label": "Wired", "type": "info", "setting": "sys.network.wired", "desc": "Ethernet: the address of the plugged-in cable, or Cable unplugged. Plugging a cable in connects on its own."},
         {"id": "airplane", "label": "Airplane mode", "type": "toggle", "setting": "sys.network.airplane", "desc": "Turns off every radio: Wi-Fi and Bluetooth. Turning it off brings back what was on."}
       ]
     },

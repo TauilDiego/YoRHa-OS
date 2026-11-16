@@ -41,12 +41,16 @@ Singleton {
             real.setWifi(on);
     }
     // Airplane mode: Wi-Fi and Bluetooth off together (rfkill); off gives back what was on.
+    // Bluetooth goes first, so the state it remembers (Bluetooth.wasOn) is saved with Wi-Fi's; asking
+    // twice for the same mode changes nothing (a second "on" would remember both radios as off).
     function setAirplane(on: bool): void {
+        if (on === airplane)
+            return;
+        Bluetooth.setAirplane(on);
         if (fixture)
-            remember({ airplane: on, wifiEnabled: !on });
+            remember(on ? { airplane: true, wifiWas: wifiEnabled, wifiEnabled: false } : { airplane: false, wifiEnabled: mem.wifiWas ?? true });
         else
             real.setAirplane(on);
-        Bluetooth.setAirplane(on);
     }
     function scan(): void {
         if (!fixture)
@@ -207,7 +211,7 @@ Singleton {
         property bool wifiWas: true               // Wi-Fi before airplane mode (given back after it)
         property real airSince: 0
         function saveAir(): void {
-            airFile.setText(JSON.stringify({ airplane: airMem, wifiWas: wifiWas }) + "\n");
+            airFile.setText(JSON.stringify({ airplane: airMem, wifiWas: wifiWas, btWas: Bluetooth.wasOn }) + "\n");
         }
 
         readonly property bool available: nmUp
@@ -484,6 +488,9 @@ Singleton {
             const o = JSON.parse(airFile.text() || "{}");
             real.airMem = o.airplane === true;
             real.wifiWas = o.wifiWas !== false;
+            // Bluetooth's state before airplane mode, so leaving it after a restart still gives it back.
+            if (real.airMem)
+                Bluetooth.wasOn = o.btWas === true;
         } catch (e) {}
         probe();
     }

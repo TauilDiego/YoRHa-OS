@@ -511,7 +511,9 @@ FocusScope {
     }
 
     // The extra hints go before Esc, as in the pause menu's mockup ("… Tab Next tab, Esc Close").
-    readonly property var keys: askPane ? secretDialog.keys : choiceId !== "" ? choiceKeys : listKeys
+    // With the password or pairing dialog open its hints are in the dialog only, as the DISPLAYS tab's
+    // KeepDialog does (spec 018): the footer stays empty instead of saying the same keys twice.
+    readonly property var keys: askPane ? [] : choiceId !== "" ? choiceKeys : listKeys
     // spec 013: the pop-up takes Tab too, so the hints have no "Next tab"
     readonly property var choiceKeys: choiceReadOnly ? [
         { key: Strings.settings.keyUpDown, label: Strings.settings.select },
