@@ -695,8 +695,11 @@ Item {
         onExited: {
             if (root.displaysFromFile) {
                 root.displaysFromFile = false;
-                root.applyDisplaysStatus(root.displaysFileText);
-                return;
+                // the tab opened meanwhile: its own read (repl) is the fresh one, the file may be older
+                if (!root.displaysWatching) {
+                    root.applyDisplaysStatus(root.displaysFileText);
+                    return;
+                }
             }
             if (root.displaysBlocked())
                 displaysWait.restart();
