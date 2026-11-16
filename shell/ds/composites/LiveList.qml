@@ -10,7 +10,8 @@ import "../primitives"
 // OptionRows of type info, one per row, that scroll by whole rows (the OptionList's rule: the list fits
 // its room and never runs into the footer; the wheel scrolls one row per notch). With no row, `emptyText`
 // sits where the rows would be.
-//   rows: [{ id, label, text, dim }] (text is the row's value on the right; dim draws it dimmed)
+//   rows: [{ id, label, text, dim, meter }] (text is the row's value on the right; dim draws it dimmed;
+//   meter, 0–4, optional: 4 squares after the text, e.g. the Wi-Fi signal, spec 020 A06)
 // Keys are the page's: it only follows `currentIndex` and `focused`.
 Item {
     id: root
@@ -72,7 +73,7 @@ Item {
         width: root.width
         height: fitHeight(root.height - root.captionH)
         s: root.s
-        options: (root.rows ?? []).map(r => ({ id: String(r.id), label: String(r.label ?? ""), type: "info", text: String(r.text ?? "") }))
+        options: (root.rows ?? []).map(r => ({ id: String(r.id), label: String(r.label ?? ""), type: "info", text: String(r.text ?? ""), meter: Number.isInteger(r.meter) ? r.meter : -1 }))
         values: ({})
         dims: {
             const m = {};

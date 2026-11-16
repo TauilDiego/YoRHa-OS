@@ -56,6 +56,20 @@ FocusScope {
     readonly property int paneCount: pane ? pane.rows.length : 0
     readonly property int itemIndex: column === "options" && pane && option >= opts.length ? option - opts.length : -1
     onPaneCountChanged: if (column === "options" && pane && option >= opts.length + paneCount) option = Math.max(0, opts.length + paneCount - 1)
+    // FR-003: the cursor stays on the same item when the list re-sorts (a device that connects goes
+    // first, a network that connects too), or on the same place when that item is gone.
+    readonly property var paneIds: pane ? pane.rows.map(r => r.id) : []
+    property string heldId: ""
+    onItemIndexChanged: heldId = itemIndex >= 0 ? String(paneIds[itemIndex] ?? "") : ""
+    onPaneIdsChanged: {
+        if (itemIndex < 0 || heldId === "")
+            return;
+        const at = paneIds.indexOf(heldId);
+        if (at >= 0 && at !== itemIndex)
+            option = opts.length + at;
+        else if (at < 0)
+            heldId = String(paneIds[itemIndex] ?? "");
+    }
     readonly property var itemActions: itemIndex >= 0 ? pane.actionsAt(itemIndex) : []
     // The dialog a pane asks for (a password, a pairing code), only while the page shows; a pairing
     // code only on SYSTEM › Bluetooth (front B: the pairing starts there, and leaving it says no).
