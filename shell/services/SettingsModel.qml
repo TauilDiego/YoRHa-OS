@@ -722,7 +722,10 @@ Singleton {
         "settings.network.airplane", "settings.bluetooth.bluetooth", "settings.bluetooth.keyboard",
         "settings.bluetooth.headphones", "settings.bluetooth.pair",
         // keys only the catalog of 27.10–31.10 saved (audit U81): now sound.ui and keyboard.layouts
-        "settings.keyboard.layout", "settings.sound.ui-sounds"
+        "settings.keyboard.layout", "settings.sound.ui-sounds",
+        // owner, 17.11: Appearance › Cursor size left (no cursor in the product for now) and Language
+        // hides until the i18n phase (U5b); nothing ever read them
+        "settings.appearance.cursor-size", "settings.appearance.language"
     ]
     function forgetRetired(): void {
         if (SettingsState.persisted)

@@ -29,6 +29,8 @@ campos nela. Tipos aceitos: `choice`, `slider`, `toggle`, `info`.
 **Removidas na subida (FR-007):** `SettingsModel.retired` lista `settings.sound.{output,volume,mute,mic}`,
 `settings.display.{resolution,refresh,scale,brightness}`, `settings.keyboard.{caps,delay,rate}` e
 `settings.appearance.{ui-scale,bar-height}`. A remoção é idempotente e não depende de a frente da linha já ter entrado.
+Desde 17.11 também `settings.appearance.{cursor-size,language}`, as duas linhas que saíram do catálogo (decisões do dono);
+a lista inteira, com as da 017, da 020 e da auditoria U81, está em `SettingsModel.qml`.
 
 ## Transições da regra do arquivo
 

@@ -192,10 +192,10 @@ Singleton {
             "power.lockAfter": "Idle time before the session locks. The screen dims 10 seconds before, and moving the mouse or pressing a key stays.",
             "power.suspendAfter": "Idle time before the computer suspends. Programs that ask the system to stay awake still hold it.",
             "power.lockBeforeSuspend": "Locks the session before the computer sleeps, so it wakes up locked.",
-            "power.neverSleep": "The computer never sleeps on its own: idle time only locks and turns the screen off. On a laptop, closing the lid locks and turns the built-in screen off. Only on AC power: on battery, closing the lid still suspends. Plugged in it stays awake with the lid closed, so don't bag it like this. POWER › Suspend and a critical battery still put it to sleep, and with the lid closed and no other screen, overheating does too.",
+            "power.neverSleep": "The computer never sleeps on its own: idle time only locks and turns the screen off. On a laptop, closing the lid locks and turns the built-in screen off. Only on AC power: on battery, closing the lid still suspends. Plugged in it stays awake with the lid closed, so don't bag it like this. POWER › Suspend still puts it to sleep, and so does the system's critical battery action, where UPower has one. With the lid closed and no other screen, overheating does too.",
             "sys.power.lid": "What closing the laptop lid does now. It follows the system's rule, and YoRHa-Shell turns off the built-in screen when another screen is on. With Never sleep on and the power plugged in, closing it only locks and turns the built-in screen off.",
             "lock.clock": "The clock in the middle of the lock screen.",
-            "lock.info": "What the lock screen shows beside the password. Recommended: the battery, unread transmissions and when it locked. Minimum: only the battery."
+            "lock.info": "What the lock screen shows beside the password. Recommended: the battery, unread transmissions, when it locked and, with more than one layout, the keyboard. Minimum: only the battery."
         })
         readonly property var values: ({
             "power.screenOff": ["1 min", "2 min", "5 min", "10 min", "15 min", "30 min", "Never"],
