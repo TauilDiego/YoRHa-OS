@@ -366,6 +366,9 @@ Singleton {
         readonly property string enterCloses: "Enter closes this window."
         readonly property string noTerminalTitle: "No terminal to update in"
         readonly property string noTerminalBody: "Run in a terminal: %1 update"
+        // spec 015 (FR-024): the installed boot and login themes are not the version in use's
+        readonly property string bootLoginTitle: "Boot and login themes"
+        readonly property string bootLoginBody: "The ones installed in the system are not this version's. To refresh them, run in a terminal: %1 boot-login install"
         // spec 015 (contracts/sinal.md): the sign of a newer version
         readonly property string barTag: "UPDATE"             // the top bar's ■ UPDATE <version>
         readonly property var signLabels: ["Bar", "Menu", "Bar and menu", "Each login", "Off"]   // Settings "updates.sign", in order

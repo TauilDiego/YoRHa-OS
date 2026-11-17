@@ -25,6 +25,11 @@ import "../strings"
 //     check() runs when SYSTEM › Updates opens (opened()) and from the IPC.
 //   - updates.json also keeps `available` and the `current` it was found against, so a restarted
 //     shell keeps the sign before its first check (or with the check off); a new version starts clean.
+// spec 015 (FR-024): the boot and login themes are copies in the system that only
+// `yorha boot-login install` refreshes, and an update from the menu never shows the CLI's line about
+// them. A few seconds after the start, `yorha boot-login check` compares them with the version in use;
+// when they differ (stale), a system transmission says the command, once per login and version (the
+// lock boot-login-reminded-<current> in Product.runtimeDir, as `login` above). Nothing runs by itself.
 Singleton {
     id: root
 
@@ -41,6 +46,7 @@ Singleton {
     property string error: ""
     property string notified: ""
     property real lastCheck: 0
+    property string bootLogin: ""                // spec 015 (FR-024): "" (not asked) | none | current | stale
 
     // spec 015: the sign's form and the automatic check, live from the options.
     readonly property string sign: Settings.updateSign
@@ -140,10 +146,23 @@ Singleton {
         return available ? latest : U.upToDate;
     }
 
+    // spec 015 (FR-024): the installed boot and login themes against this version.
+    function checkBootLogin(): void {
+        if (installed && !bootLoginCheck.running)
+            bootLoginCheck.running = true;
+    }
+    function bootLoginRead(word: string): void {
+        bootLogin = word;
+        if (word !== "stale" || bootLoginLock.running)
+            return;
+        bootLoginLock.command = ["sh", "-c", 'mkdir -p "$1" && mkdir "$1/boot-login-reminded-$2" 2>/dev/null', "sh", Product.runtimeDir, current];
+        bootLoginLock.running = true;
+    }
+
     function dump(): string {
         return JSON.stringify({
             installed: installed, root: rootDir, current: current, latest: latest, available: available,
-            state: state, error: error, notified: notified, lastCheck: lastCheck,
+            state: state, error: error, notified: notified, lastCheck: lastCheck, bootLogin: bootLogin,
             installedText: text("installed"), availableText: text("available"),
             // spec 015 (contracts/sinal.md); shell.qml puts in what the bars really show
             sign: sign, autoCheck: autoCheck,
@@ -208,6 +227,25 @@ Singleton {
     }
     Process {
         id: marker
+    }
+    Process {
+        id: bootLoginCheck
+        command: [root.yorha, "boot-login", "check"]
+        stdout: StdioCollector {
+            onStreamFinished: root.bootLoginRead(String(text).trim())
+        }
+    }
+    Process {
+        id: bootLoginLock
+        onExited: code => {
+            if (code === 0)
+                NotifyStore.system(Strings.updates.bootLoginTitle, Strings.updates.bootLoginBody.arg(Product.cmd), "normal", false);
+        }
+    }
+    Timer {
+        interval: 5000
+        running: root.installed
+        onTriggered: root.checkBootLogin()
     }
     Process {
         id: runner

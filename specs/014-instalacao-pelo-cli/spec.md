@@ -261,6 +261,8 @@ quando o `grep -q` parava de ler, e o `sudo -n` deixava de fora quem tem sudo co
     que eles só valem depois de um `hyprctl reload` ou de entrar de novo;
   - com o boot e o login instalados, quando os temas mudam entre as duas versões, uma linha
     dizendo que os instalados ficam como estavam até um `sudo yorha boot-login install`.
+    Revisto em 17.11 (015, FR-024): o comando é `yorha boot-login install`, sem `sudo` na frente, e a
+    comparação é entre a versão nova e os temas instalados, não entre as duas versões.
 
   O produto não roda o `hyprctl reload` nem o `sudo` sozinho: só avisa. A lista das dependências sai
   do `yorha` da versão em uso (a antiga); as duas linhas, do `_finish-update` da versão nova.
