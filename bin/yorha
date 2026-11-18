@@ -301,6 +301,10 @@ shell_root() { readlink -f "$YORHA_HOME/current"; }
 #   growth over SHELL_LOG_FLOOD in one poll: a loop, not a chatty shell. Kill qs; the supervisor restarts it.
 #   shell.log over SHELL_LOG_CAP: keep the last part, in place (qs appends, so its offset follows).
 #   Quickshell's two files over SHELL_RUN_CAP: only a restart empties them. Kill qs.
+#   private memory (RssAnon + VmSwap) over SHELL_MEM_CAP: the shell is a UI and must fit a small machine; once
+#   (06.11, spec 019 T051) a qs grew to 3.4 GB in two minutes and the kernel's OOM killer took the whole
+#   session down with it. Kill qs before that; the supervisor restarts it. Measured (T051, U89): about
+#   250 MB at rest and under 450 MB after a full round, so the cap is more than twice the highest normal.
 # The supervisor waits longer after each kill in a row (up to 60 s), unless the qs that flooded had been up
 # for SHELL_FLOOD_FORGET: then it is an isolated flood, not the same loop coming back, and the count restarts.
 SHELL_LOG_POLL=${YORHA_LOG_POLL:-2}                   # seconds
@@ -309,13 +313,20 @@ SHELL_LOG_CAP=${YORHA_LOG_CAP:-$((20 * 1048576))}     # bytes
 SHELL_LOG_KEEP=$((1048576))                           # bytes kept when shell.log is cut
 SHELL_RUN_CAP=${YORHA_RUN_CAP:-$((128 * 1048576))}    # bytes
 SHELL_FLOOD_FORGET=${YORHA_FLOOD_FORGET:-300}         # seconds
+SHELL_MEM_CAP=${YORHA_MEM_CAP:-1024}                  # MB of private memory; 0 turns the check off
 
 # The folder of a running qs (by-pid is a link Quickshell makes when it starts).
 qs_run_dir() { readlink -f "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/quickshell/by-pid/$1" 2>/dev/null || true; }
 file_bytes() { stat -c %s -- "$1" 2>/dev/null || echo 0; }
+# Private memory of a process in kB: anonymous resident pages plus what went to swap (0 when it is gone).
+private_kb() {
+    local v
+    v=$(awk '/^RssAnon:/{a=$2} /^VmSwap:/{s=$2} END{print a + s}' "/proc/$1/status" 2>/dev/null) || true
+    echo "${v:-0}"
+}
 
 shell_log_guard() {
-    local qspid=$1 log=$2 flag=$3 dir now total last=-1 tmp
+    local qspid=$1 log=$2 flag=$3 dir now total last=-1 tmp mem
     while kill -0 "$qspid" 2>/dev/null; do
         sleep "$SHELL_LOG_POLL"
         dir=$(qs_run_dir "$qspid")
@@ -328,6 +339,12 @@ shell_log_guard() {
         fi
         if ((total - now > SHELL_RUN_CAP)); then
             echo "run dir over $SHELL_RUN_CAP bytes" >"$flag"
+            kill -9 "$qspid" 2>/dev/null || true
+            return 0
+        fi
+        mem=$(private_kb "$qspid")
+        if ((SHELL_MEM_CAP > 0 && mem > SHELL_MEM_CAP * 1024)); then
+            echo "memory $((mem / 1024)) MB over $SHELL_MEM_CAP MB" >"$flag"
             kill -9 "$qspid" 2>/dev/null || true
             return 0
         fi
@@ -348,6 +365,11 @@ shell_log_after_flood() {
     local log=$1 flag=$2 dir=$3 why tmp
     why=$(cat -- "$flag"); rm -f -- "$flag"
     tmp="$log.cut"
+    if [[ $why == memory* ]]; then
+        # Not a log loop: the log is small, and its end says what qs was doing. Keep it, with the reason.
+        printf '\n[%s memory guard: qs killed at %s: %s]\n' "$YORHA_CMD" "$(date -Is)" "$why" >>"$log"
+        return 0
+    fi
     { head -c 65536 -- "$log"; printf '\n[%s log guard: qs killed at %s: %s; log cut]\n' "$YORHA_CMD" "$(date -Is)" "$why"; } >"$tmp" 2>/dev/null \
         && mv -f -- "$tmp" "$log"
     [[ -n $dir && $dir == */quickshell/by-id/* ]] && rm -rf -- "$dir"
