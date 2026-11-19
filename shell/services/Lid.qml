@@ -243,7 +243,6 @@ Singleton {
     }
     Process {
         id: sleepAsk
-        environment: Product.plainEnv
         stderr: StdioCollector {
             id: sleepAskErr
         }
