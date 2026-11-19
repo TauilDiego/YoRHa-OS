@@ -18,6 +18,9 @@ Singleton {
     readonly property bool available: fixture ? f.available !== false : real.available
     readonly property string reason: fixture ? String(f.reason ?? "") : real.reason
     readonly property bool wifiPresent: fixture ? f.wifiPresent !== false : real.wifiPresent
+    // No Wi-Fi device, but the kernel sees a wireless card whose driver didn't come up (a failed probe,
+    // missing firmware): not the same as a machine without Wi-Fi.
+    readonly property bool wifiAdapterFailed: !wifiPresent && (fixture ? f.wifiAdapterFailed === true : real.adapterFailed)
     readonly property bool wifiBlocked: fixture ? f.wifiBlocked === true : real.wifiBlocked
     readonly property bool wifiEnabled: fixture ? (mem.wifiEnabled ?? f.wifiEnabled !== false) : real.wifiEnabled
     readonly property bool airplane: fixture ? (mem.airplane ?? f.airplane === true) : real.airplane
@@ -191,6 +194,7 @@ Singleton {
         property bool nmUp: false                 // NetworkManager owns its bus name (probe)
         property var sysIfs: []                   // [{ name, kind: "wired"|"wifi", carrier, speed, ip }]
         property var rf: []                       // [{ type, soft, hard }] from rfkill
+        property bool adapterFailed: false        // a wireless PCI card without a driver or interface
         property bool probed: false
         readonly property bool watching: SettingsModel.watching === "network"
 
@@ -417,6 +421,7 @@ Singleton {
             let up = false;
             const ifs = [];
             const rfs = [];
+            let failed = false;
             for (const line of text.split("\n")) {
                 const f = line.trim().split(/\s+/);
                 if (f[0] === "nm")
@@ -425,7 +430,11 @@ Singleton {
                     ifs.push({ name: f[1], kind: f[2], carrier: f[3] === "1", speed: Number(f[4]) || 0, ip: f[5] === "-" ? "" : f[5] });
                 else if (f[0] === "rf" && f.length >= 4)
                     rfs.push({ type: f[1], soft: f[2] === "blocked", hard: f[3] === "blocked" });
+                else if (f[0] === "wa" && f.length >= 3 && f[2] !== "ok")
+                    failed = true;
             }
+            if (failed !== adapterFailed)
+                adapterFailed = failed;
             if (JSON.stringify(ifs) !== JSON.stringify(sysIfs))
                 sysIfs = ifs;
             if (JSON.stringify(rfs) !== JSON.stringify(rf))
@@ -462,7 +471,17 @@ Singleton {
         + "c=$(cat \"$d/carrier\" 2>/dev/null || echo 0); s=$(cat \"$d/speed\" 2>/dev/null || echo 0); "
         + "a=$(ip -4 -o addr show dev \"$n\" 2>/dev/null | awk '{ sub(/\\/.*/, \"\", $4); print $4; exit }'); "
         + "echo \"if $n $t ${c:-0} ${s:-0} ${a:--}\"; done; "
-        + "rfkill -rn -o TYPE,SOFT,HARD 2>/dev/null | sed 's/^/rf /'; true"
+        + "rfkill -rn -o TYPE,SOFT,HARD 2>/dev/null | sed 's/^/rf /'; "
+        + "R=" + sysRoot + "; " + adapterScript + "; true"
+    // Wireless network controllers on PCI (class 0x0280xx): "wa <address> ok|nodriver|noif", the card
+    // with no driver bound, or bound but with no wireless interface (the driver failed after binding).
+    // Reads only sysfs under $R; sysRoot is a property so a test can point it at a fake tree.
+    readonly property string sysRoot: "/sys"
+    readonly property string adapterScript: "for p in \"$R\"/bus/pci/devices/*; do "
+        + "case $(cat \"$p/class\" 2>/dev/null) in 0x0280*) s=ok; "
+        + "if [ ! -e \"$p/driver\" ]; then s=nodriver; else w=0; "
+        + "for x in \"$p\"/net/*; do { [ -d \"$x/wireless\" ] || [ -e \"$x/phy80211\" ]; } && w=1; done; "
+        + "[ $w = 1 ] || s=noif; fi; echo \"wa ${p##*/} $s\";; esac; done"
     function probe(): void {
         if (fixture || probeProc.running)
             return;

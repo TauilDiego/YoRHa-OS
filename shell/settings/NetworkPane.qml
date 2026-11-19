@@ -14,7 +14,7 @@ QtObject {
     readonly property bool busy: Network.scanning
     readonly property var items: Network.networks
     readonly property string emptyText: !Network.available ? (Network.reason !== "" && Network.reason !== tx.noService ? Network.reason : tx.noServiceList)
-        : !Network.wifiPresent ? tx.noWifi : Network.wifiBlocked ? tx.wifiBlocked : Network.airplane ? tx.airplaneList
+        : !Network.wifiPresent ? (Network.wifiAdapterFailed ? tx.wifiFailed : tx.noWifi) : Network.wifiBlocked ? tx.wifiBlocked : Network.airplane ? tx.airplaneList
         : !Network.wifiEnabled ? tx.wifiOffList : Network.scanning ? tx.scanning : tx.noNetworks
 
     function statusOf(n: var): string {

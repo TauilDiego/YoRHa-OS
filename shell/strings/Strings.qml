@@ -851,6 +851,7 @@ Singleton {
         readonly property string wifiOffList: "Wi-Fi is off. Turn it on to see the networks around."
         readonly property string noService: "NetworkManager is not running, so the network can't be read here."
         readonly property string noWifi: "No Wi-Fi adapter on this machine."
+        readonly property string wifiFailed: "Wi-Fi adapter found, but its driver didn't start. Power the computer off completely, then on again."
         readonly property string wifiBlocked: "Wi-Fi is blocked by a switch or key on the machine."
         readonly property string noCable: "No network cable on this machine."
         readonly property string cableOut: "Cable unplugged"
