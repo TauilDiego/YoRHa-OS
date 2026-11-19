@@ -202,6 +202,7 @@ Singleton {
         command: ["sh", "-c", "for p in hyprlock swaylock gtklock waylock; do pgrep -x \"$p\" >/dev/null && { echo \"$p\"; exit 0; }; done; "
             + "busctl --system get-property org.freedesktop.login1 \"$1\" org.freedesktop.login1.Session LockedHint 2>/dev/null",
             "sh", Logind.sessionPath]
+        environment: Product.plainEnv
         stdout: StdioCollector {
             onStreamFinished: root.otherChecked(text.trim())
         }
@@ -236,6 +237,7 @@ Singleton {
     Process {
         id: otherGone
         command: otherCheck.command
+        environment: Product.plainEnv
         stdout: StdioCollector {
             onStreamFinished: {
                 const out = text.trim();
@@ -577,6 +579,7 @@ Singleton {
     Process {
         id: faillockProc
         command: ["faillock", "--user", root.userName]
+        environment: Product.plainEnv
         stdout: StdioCollector {
             onStreamFinished: root.faillockRead(text)
         }

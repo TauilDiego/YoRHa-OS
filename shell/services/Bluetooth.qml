@@ -411,6 +411,7 @@ Singleton {
         id: ownerWatch
         running: !root.fixture && root.watching
         command: ["setpriv", "--pdeathsig", "TERM", "gdbus", "monitor", "--system", "--dest", "org.bluez"]
+        environment: Product.plainEnv
         stdout: SplitParser {
             onRead: line => {
                 if (/^The name org\.bluez does not have an owner/.test(line))
@@ -426,6 +427,7 @@ Singleton {
     Process {
         id: treeProbe
         command: ["busctl", "--system", "--list", "tree", "org.bluez"]
+        environment: Product.plainEnv
         stdout: StdioCollector {
             onStreamFinished: real.checkStale(text)
         }

@@ -460,6 +460,7 @@ Singleton {
     Process {
         id: probeProc
         command: ["sh", "-c", root.probeScript]
+        environment: Product.plainEnv
         stdout: StdioCollector {
             onStreamFinished: real.parseProbe(text)
         }

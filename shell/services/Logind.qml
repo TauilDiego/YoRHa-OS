@@ -280,6 +280,7 @@ Singleton {
         id: monitor
         // setpriv (util-linux) ends it with the shell, even on a kill -9: no orphan monitors.
         command: ["setpriv", "--pdeathsig", "TERM", "gdbus", "monitor", "--system", "--dest", "org.freedesktop.login1"]
+        environment: Product.plainEnv
         stdout: SplitParser {
             onRead: line => root.onMonitorLine(line)
         }
