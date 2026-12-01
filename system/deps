@@ -1,6 +1,8 @@
 # What the YoRHa-Shell shell needs from the system (spec 014, FR-002, research R3).
 # <package> <required|optional> <what it is for>. Hyprland itself is a prerequisite, not listed.
-quickshell                required  the shell runs on it
+# <package>>=<version> sets a minimum (lib/yorha/deps.sh: only a version known to be older is refused;
+# a provider without a version, like quickshell-git, gets a warning).
+quickshell>=0.3.1         required  the shell runs on it (0.3.1 fixed crashes of the lock screen and PAM)
 qt6-declarative           required  QML
 qt6-svg                   required  icons
 qt6-5compat               required  graphical effects
