@@ -525,7 +525,7 @@ As duas ondas entram na 0.1.0 (D1), depois da onda 1. Os requisitos delas não e
 seus quando chegar a vez, e cada ferramenta da onda 3 é conversada com o dono, uma por vez.
 
 O cursor, as telas e a tampa passam pelo adaptador (FR-044). Os comandos de Niri e Mango no Serpantinum
-(`/home/diego/.local/share/serpantinum/src`, AGPL; se algum código for reusado, com crédito em `CREDITS.md`) são só
+(`~/.local/share/serpantinum/src`, AGPL; se algum código for reusado, com crédito em `CREDITS.md`) são só
 referência, e ele não tem modelo de reaplicar nem de detectar edição de arquivo nesses compositores.
 
 **Conflito pra 018:** a opção "This menu wins" da proposta vai contra a regra da D2. A 018 é que decide. **Resolvido
