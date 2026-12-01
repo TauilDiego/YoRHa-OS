@@ -75,9 +75,7 @@
         {"id": "menu-presentation", "label": "Menu presentation", "type": "choice", "desc": "How the pause menu and the other menus open. Floating panel keeps the desktop around a panel; Full screen fills the whole screen, like the game. Switching is live, with the menu open.", "setting": "menuPresentation", "values": ["Floating panel", "Full screen"], "value": 0, "default": 0},
         {"id": "vignette", "label": "Vignette", "type": "toggle", "setting": "vignette", "desc": "Darkens the edges and corners of full-screen menus and the desktop, like the game.", "value": true, "default": true},
         {"id": "bg-motion", "label": "Background motion", "type": "toggle", "setting": "wallpaperMotion", "desc": "The arcs and beams that drift slowly behind the desktop.", "value": true, "default": true},
-        {"id": "reduce-motion", "label": "Reduce motion", "type": "toggle", "setting": "reduceMotion", "desc": "Stops the ink sweeps and the blink of the selector.", "value": false, "default": false},
-        {"id": "cursor-size", "label": "Cursor size", "type": "choice", "desc": "Size of the mouse pointer, in logical pixels.", "values": ["32", "48", "64"], "value": 1, "default": 1},
-        {"id": "language", "label": "Language", "type": "choice", "desc": "Language of the interface. Applies to every menu after a restart of the shell.", "values": ["English", "Português", "日本語"], "value": 0, "default": 0}
+        {"id": "reduce-motion", "label": "Reduce motion", "type": "toggle", "setting": "reduceMotion", "desc": "Stops the ink sweeps and the blink of the selector.", "value": false, "default": false}
       ]
     },
     {

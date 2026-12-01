@@ -872,7 +872,8 @@ FocusScope {
         id: list
         x: root.hx(48)
         y: root.topY
-        width: implicitWidth
+        width: fitWidth
+        maxWidth: root.u(600)                // the options' width, which takes the list's place
         height: Math.min(implicitHeight, root.bottomY - y)
         visible: root.mode !== "options" && !(root.mode === "move" && root.moveFrom?.mode === "options")
         s: root.s
@@ -946,7 +947,7 @@ FocusScope {
     // The map: right of the list (layout B), or of the options card when they're open.
     ArrangeMap {
         id: map
-        x: options.visible ? root.hx(48) + options.width + root.u(40) : root.hx(48) + list.implicitWidth + root.u(44)
+        x: options.visible ? root.hx(48) + options.width + root.u(40) : root.hx(48) + list.width + root.u(44)
         y: root.topY + root.u(40)
         width: (root.stretch ? root.width - root.hx(48) : root.u(Tokens.space.popupW - 48)) - x
         height: root.bottomY - y

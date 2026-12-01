@@ -21,7 +21,7 @@ source "$YORHA_ROOT/lib/yorha/displays.sh"
 usage() {
     cat >&2 <<USAGE
 usage: $YORHA_CMD version | status | channel [stable|testing] | update [--check [--json]] | rollback | migrate
-       $YORHA_CMD shell start|restart | ipc <args…> | boot-login install|uninstall|status | uninstall
+       $YORHA_CMD shell start|restart | ipc <args…> | boot-login install|uninstall|status|check | uninstall
        $YORHA_CMD displays sync|lid|forget|dump
 USAGE
     exit 2
@@ -42,6 +42,9 @@ cmd_status() {
     printf '  origins:   %s\n' "${origins:-none}"
     printf '  folder:    %s\n' "$YORHA_HOME"
     printf '  shell:     %s\n' "$running"
+    if [[ ! -e $(boot_login_manifest) ]]; then printf '  boot-login: not installed\n'
+    elif boot_login_stale; then printf '  boot-login: installed, not the themes of this version (run: %s boot-login install)\n' "$YORHA_CMD"
+    else printf '  boot-login: installed, the themes of this version\n'; fi
     # spec 015 T022 (front C): after a change of name, the new hyprland.lua line.
     if has_include_line; then yorha_rename_status 0; else yorha_rename_status 1; fi
 }
@@ -104,21 +107,62 @@ update_fetch() {
 
 # What a change of version (folder $1 to folder $2) puts on disk but cannot put in effect by itself, one
 # line each: Hyprland reads system/hypr only on a reload or a new login, and the boot and login
-# themes are copies that only `sudo <cmd> boot-login install` refreshes. The product never reloads
-# Hyprland nor runs sudo by itself; it only says so. Called before anything moves (a change of name
-# moves the folders).
-BOOT_LOGIN_PATHS=(system/boot system/login system/boot-login system/sounds/boot shell/assets/fonts)
+# themes are copies in the system that only `<cmd> boot-login install` refreshes (it asks for sudo
+# itself, after a yes; `sudo <cmd>` fails, since sudo's secure_path has no ~/.local/bin). The themes
+# are compared with what is installed, not with the old version: a skipped update or a rollback and
+# update still tell (boot_login_stale). The product never reloads Hyprland nor runs sudo by itself;
+# it only says so. Called before anything moves (a change of name moves the folders).
 change_notes() {
     local old=$1 new=$2
     [[ -d $old && -d $new ]] || return 0
     if [[ $(yorha_tree_sum "$old" system/hypr) != "$(yorha_tree_sum "$new" system/hypr)" ]]; then
         yorha_say "the Hyprland files changed with this version: run hyprctl reload, or log out and in, for them to take effect"
     fi
-    if [[ -e $(boot_login_manifest) ]] \
-        && [[ $(yorha_tree_sum "$old" "${BOOT_LOGIN_PATHS[@]}") != "$(yorha_tree_sum "$new" "${BOOT_LOGIN_PATHS[@]}")" ]]; then
-        yorha_say "the boot and login themes changed with this version; the installed ones stay as they were until you run: sudo $YORHA_CMD boot-login install"
+    if boot_login_stale "$new"; then
+        yorha_say "$(boot_login_stale_text)"
     fi
     return 0
+}
+boot_login_stale_text() {
+    printf 'the boot and login themes installed in the system are not the ones of this version; they stay as they are until you run: %s boot-login install' "$YORHA_CMD"
+}
+
+# The boot-login module's sources in version folder $1 against the copies it installed (spec 011's
+# module, place_tree): true (0) when the module's manifest is there and a file of the login theme,
+# the boot theme, the font, the boot sound or the SDDM drop-in differs from the installed one or is
+# missing. Only files the person can read count (the module installs them world-readable), so no
+# sudo; a file this version dropped is not noticed. The shell asks the same through `boot-login check`.
+boot_login_stale() {
+    local root=${1:-$(shell_root)} n=$YORHA_NAME f
+    [[ -e $(boot_login_manifest) && -d $root ]] || return 1
+    tree_differs "$root/system/login/sddm/$n" "/usr/share/$n/login" README.md theme.conf.user && return 0
+    tree_differs "$root/system/boot/plymouth/$n" "/usr/share/$n/boot" README.md gen && return 0
+    tree_differs "$root/shell/assets/fonts" "/usr/share/fonts/$n" && return 0
+    for f in "$root"/system/sounds/boot/boot-start-*.wav; do
+        file_differs "$f" "/usr/share/$n/boot/sound/${f##*/}" && return 0
+    done
+    file_differs "$root/system/boot-login/files/sddm.conf.d/$n.conf" "/etc/sddm.conf.d/$n.conf" && return 0
+    return 1
+}
+# tree_differs <source> <installed> [top-level names left out]: a regular file of the source (a
+# missing source is nothing to compare) that the installed tree lacks or has with other contents.
+tree_differs() {
+    local src=$1 dst=$2 f skip
+    shift 2
+    [[ -d $src ]] || return 1
+    [[ -d $dst ]] || return 0
+    while IFS= read -r -d '' f; do
+        f=${f#./}
+        for skip in "$@"; do [[ $f == "$skip" || $f == "$skip"/* ]] && continue 2; done
+        file_differs "$src/$f" "$dst/$f" && return 0
+    done < <(cd "$src" && find . -type f -print0)
+    return 1
+}
+file_differs() {
+    [[ -f $1 ]] || return 1
+    [[ -f $2 ]] || return 0
+    [[ -r $2 ]] || return 1
+    [[ $(sha256sum <"$1") != "$(sha256sum <"$2")" ]]
 }
 
 # Put the fetched version $2 in use over $1: copy the state, switch, migrate, prune, restart the shell.
@@ -488,6 +532,14 @@ BOOT_LOGIN() { printf '%s/system/boot-login/%s-boot-login' "$(shell_root)" "$YOR
 
 cmd_boot_login() {
     local sub=${1:-} mod rc
+    # One word, no sudo, for the shell (Updater.qml) and scripts: none (not installed), current (the
+    # installed themes are this version's) or stale (they are not: boot-login install refreshes them).
+    if [[ $sub == check ]]; then
+        if [[ ! -e $(boot_login_manifest) ]]; then echo none
+        elif boot_login_stale; then echo stale
+        else echo current; fi
+        return 0
+    fi
     mod=$(BOOT_LOGIN)
     [[ -x $mod ]] || yorha_fail "the boot and login module is not in this version"
     case $sub in

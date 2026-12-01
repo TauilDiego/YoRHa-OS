@@ -192,10 +192,10 @@ Singleton {
             "power.lockAfter": "Idle time before the session locks. The screen dims 10 seconds before, and moving the mouse or pressing a key stays.",
             "power.suspendAfter": "Idle time before the computer suspends. Programs that ask the system to stay awake still hold it.",
             "power.lockBeforeSuspend": "Locks the session before the computer sleeps, so it wakes up locked.",
-            "power.neverSleep": "The computer never sleeps on its own: idle time only locks and turns the screen off. On a laptop, closing the lid locks and turns the built-in screen off. Only on AC power: on battery, closing the lid still suspends. Plugged in it stays awake with the lid closed, so don't bag it like this. POWER › Suspend and a critical battery still put it to sleep, and with the lid closed and no other screen, overheating does too.",
+            "power.neverSleep": "The computer never sleeps on its own: idle time only locks and turns the screen off. On a laptop, closing the lid locks and turns the built-in screen off. Only on AC power: on battery, closing the lid still suspends. Plugged in it stays awake with the lid closed, so don't bag it like this. POWER › Suspend still puts it to sleep, and so does the system's critical battery action, where UPower has one. With the lid closed and no other screen, overheating does too.",
             "sys.power.lid": "What closing the laptop lid does now. It follows the system's rule, and YoRHa-Shell turns off the built-in screen when another screen is on. With Never sleep on and the power plugged in, closing it only locks and turns the built-in screen off.",
             "lock.clock": "The clock in the middle of the lock screen.",
-            "lock.info": "What the lock screen shows beside the password. Recommended: the battery, unread transmissions and when it locked. Minimum: only the battery."
+            "lock.info": "What the lock screen shows beside the password. Recommended: the battery, unread transmissions, when it locked and, with more than one layout, the keyboard. Minimum: only the battery."
         })
         readonly property var values: ({
             "power.screenOff": ["1 min", "2 min", "5 min", "10 min", "15 min", "30 min", "Never"],
@@ -366,6 +366,9 @@ Singleton {
         readonly property string enterCloses: "Enter closes this window."
         readonly property string noTerminalTitle: "No terminal to update in"
         readonly property string noTerminalBody: "Run in a terminal: %1 update"
+        // spec 015 (FR-024): the installed boot and login themes are not the version in use's
+        readonly property string bootLoginTitle: "Boot and login themes"
+        readonly property string bootLoginBody: "The ones installed in the system are not this version's. To refresh them, run in a terminal: %1 boot-login install"
         // spec 015 (contracts/sinal.md): the sign of a newer version
         readonly property string barTag: "UPDATE"             // the top bar's ■ UPDATE <version>
         readonly property var signLabels: ["Bar", "Menu", "Bar and menu", "Each login", "Off"]   // Settings "updates.sign", in order
@@ -848,6 +851,7 @@ Singleton {
         readonly property string wifiOffList: "Wi-Fi is off. Turn it on to see the networks around."
         readonly property string noService: "NetworkManager is not running, so the network can't be read here."
         readonly property string noWifi: "No Wi-Fi adapter on this machine."
+        readonly property string wifiFailed: "Wi-Fi adapter found, but its driver didn't start. Power the computer off completely, then on again."
         readonly property string wifiBlocked: "Wi-Fi is blocked by a switch or key on the machine."
         readonly property string noCable: "No network cable on this machine."
         readonly property string cableOut: "Cable unplugged"

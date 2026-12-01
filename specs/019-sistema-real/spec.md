@@ -46,8 +46,8 @@ contam como reais por ela (FR-012, SC-008); em SYSTEM › Display ficam Brightne
 | Bluetooth › Pair a device | 3 → **real pela spec 020** ([../020-rede-e-bluetooth/spec.md](../020-rede-e-bluetooth/spec.md)) | Procura enquanto ligado e a tela aberta; pareia com confirmação do código ou PIN na tela (agente pelo `bluetoothctl`) | bluez, `bluetoothctl` | Igual a Bluetooth |
 | Appearance › Interface scale | 1D | Muda o tamanho da UI na hora | `Settings.uiScale`; salvo na pasta de estado | Não depende de nada |
 | Appearance › Top bar height | 1D | Muda a altura da barra na hora | `Settings.barHeight`; salvo na pasta de estado | Não depende de nada |
-| Appearance › Cursor size | 2 | Muda o tamanho do ponteiro | Depende do cursor vir no instalador (D-21) | A definir com a D-21 |
-| Appearance › Language | 2 | Troca o idioma da UI | Fase U5b: `Strings.qml` e catálogo por idioma | A definir na U5b |
+| Appearance › Cursor size | 2 → **saiu (dono, 17.11: "esquece o cursor")** | — | — | A linha saiu do catálogo; `settings.appearance.cursor-size` nos `retired` (FR-007) |
+| Appearance › Language | 2 → **escondida na 0.1.0 (dono, 17.11: a 0.1.0 sai só em inglês)** | Volta com a fase U5b: troca o idioma da UI | Fase U5b: `Strings.qml` e catálogo por idioma | Até a U5b a linha não existe; `settings.appearance.language` nos `retired` (FR-007) |
 | Keyboard › Caps Lock | 1C | Muda o que a tecla faz | `input:kb_options` do Hyprland, pelo adaptador, somado ao que a pessoa já tem; salvo na pasta de estado | Compositor sem suporte: a linha some |
 | Keyboard › Repeat delay | 1C | Muda a espera antes de repetir | `input:repeat_delay`; salvo na pasta de estado | Igual a Caps Lock |
 | Keyboard › Repeat rate | 1C | Muda a velocidade da repetição | `input:repeat_rate`; salvo na pasta de estado | Igual a Caps Lock |
@@ -61,6 +61,10 @@ contam como reais por ela (FR-012, SC-008); em SYSTEM › Display ficam Brightne
 **Emenda da 017 (junção, T043):** entram 4 linhas novas em Power, do produto, com DEFAULT no card: Lock after (padrão 5 min),
 Lock before suspend (ON), Lock clock (Big) e Lock information (Recommended). O catálogo passa de 61 (depois da 018) pra 65. As
 três linhas da onda 3 acima (Screen off after, Suspend after, Lid closed) contam como reais pela 017 (FR-012, SC-008).
+
+**Emenda de 17.11 (fix-aviso-catalogo, decisões do dono):** "esquece o cursor": Appearance › Cursor size sai do
+catálogo. A 0.1.0 sai só em inglês: Appearance › Language fica escondida até a fase U5b (i18n). As duas chaves, que
+nada lia, entram nos `retired` (FR-007). Das 31, 29 ficam pra 0.1.0; Appearance passa a ter 7 linhas.
 
 ## Revisões de specs anteriores
 
@@ -408,7 +412,8 @@ O SYSTEM não supõe o Hyprland. Num compositor sem suporte, a linha não aparec
   adaptador (FR-044, FR-045) MUST estar prontos e estáveis antes das frentes 1A a 1D (princípio VI).
 - **FR-012**: A 0.1.0 MUST sair com as 31 opções reais, feitas na ordem das ondas (D1). Isso inclui as ondas 2
   e 3: as 16 linhas que as ondas 0 e 1 não cobrem e a mudança de Resolution, Refresh rate e Scale. Nenhum valor
-  inventado fica no catálogo do produto na release.
+  inventado fica no catálogo do produto na release. **Emenda de 17.11:** são 29: Cursor size saiu e Language fica
+  escondida até a U5b (decisões do dono); nenhuma das duas linhas está no catálogo da release.
 
 **Onda 1A: som**
 
@@ -540,8 +545,8 @@ na 018 (D6 de lá):** vale o arquivo, como na D2; "This menu wins" não existe.
 | Opções | Depende de |
 |---|---|
 | Mudar Resolution, Refresh rate e Scale | Spec 018 (aba de telas, com a confirmação que volta sozinha), que espera as decisões do dono. A proposta dela tira as três do Display |
-| Appearance › Cursor size | O cursor vir no instalador (D-21) |
-| Appearance › Language | Fase U5b: `Strings.qml` e o catálogo por idioma, pt-BR primeiro |
+| ~~Appearance › Cursor size~~ | Saiu (dono, 17.11) |
+| ~~Appearance › Language~~ | Escondida até a fase U5b (`Strings.qml` e o catálogo por idioma, pt-BR primeiro); a 0.1.0 sai só em inglês (dono, 17.11) |
 
 **Onda 3 (conversa com o dono, uma ferramenta por vez, nesta ordem):**
 
@@ -584,7 +589,8 @@ instalar (`lib/yorha/deps.sh`). Rede e Bluetooth já estão na emenda do princí
 - **SC-007**: A lista de testes de hardware (tabela de "Como cada coisa se prova") fica marcada como teste do dono,
   e nenhuma entrega da onda 1 se diz pronta nesses itens sem ele. **Evidência:** a lista na entrega da onda 1.
 - **SC-008**: Antes da 0.1.0, com as ondas 2 e 3 prontas, as 31 opções são reais, e o `settings dump` do catálogo do
-  produto na VM sem fixture não traz `home-5G`, `K2 Keyboard` nem outro valor inventado. **Evidência:** a busca no
+  produto na VM sem fixture não traz `home-5G`, `K2 Keyboard` nem outro valor inventado. Desde 17.11 são 29, e o
+  dump também não traz `appearance.cursor-size` nem `appearance.language` (o `check-019`, bloco `catalog`). **Evidência:** a busca no
   dump, feita na ref da release, e o resumo do relatório do `lab/perf`.
 - **SC-009**: Em todas as opções da User Story 6, um reload ou reinício sem edição mantém o valor do menu, e uma edição do
   arquivo faz valer o arquivo. **Evidência:** `results.txt` da check-019.
@@ -619,7 +625,8 @@ instalar (`lib/yorha/deps.sh`). Rede e Bluetooth já estão na emenda do princí
 
 **D1. As linhas que faltam: a 0.1.0 espera as 31.** "a gente faz a 0.1.0 com tudo isso... sem problema. o importante é
 implementar na ordem dessas atividades ai." A release inclui as ondas 2 (a 018, o cursor no instalador, Language) e 3.
-Não há estado intermediário de "ainda não feito" na release (FR-012, SC-008).
+Não há estado intermediário de "ainda não feito" na release (FR-012, SC-008). **17.11:** o cursor saiu ("esquece o
+cursor") e Language espera a U5b, porque a 0.1.0 sai só em inglês; as duas linhas não estão no catálogo.
 
 **D2. O arquivo editado vence, em todas as opções.** "se a pessoa editou pra ficar 30 deixa 30. ela editou um arquivo né."
 E depois: "vale pra todas". Um valor mudado no menu vale só enquanto o valor do arquivo não mudar. Se mudou, vale o

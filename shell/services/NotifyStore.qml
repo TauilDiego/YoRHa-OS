@@ -97,6 +97,7 @@ Singleton {
     Process {
         id: ownerQuery
         command: ["busctl", "--user", "status", "org.freedesktop.Notifications"]
+        environment: Product.plainEnv
         stdout: StdioCollector {
             onStreamFinished: {
                 const pid = Number((/^PID=(\d+)/m.exec(text) ?? [])[1] ?? 0);

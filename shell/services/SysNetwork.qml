@@ -55,7 +55,7 @@ Singleton {
         if (!Network.available)
             return Network.reason !== "" ? Network.reason : Strings.network.noService;
         if (key === "wifi" && !Network.wifiPresent)
-            return Strings.network.noWifi;
+            return Network.wifiAdapterFailed ? Strings.network.wifiFailed : Strings.network.noWifi;
         if (key === "wifi" && Network.wifiBlocked)
             return Strings.network.wifiBlocked;
         return "";

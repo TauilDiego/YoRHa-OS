@@ -287,6 +287,14 @@ resultado da verificação automática.
   GitHub); o espelho na VPS vem com a 016.
 - **FR-019**: SYSTEM › Updates MUST ter um interruptor pra conferência automática de versão. Desligada,
   o shell não faz nenhum pedido sozinho, e só o `yorha update` confere.
+- **FR-024** (17.11, fix-aviso-catalogo; o dono ficou com o tema do SDDM de 09.11 na 0.0.10): com o boot
+  e o login instalados, quando os temas copiados no sistema não são os da versão em uso, o produto MUST
+  avisar com o comando certo, `yorha boot-login install` (sem `sudo` na frente: o `sudo yorha` falha pelo
+  `secure_path`, e o próprio comando pede o `sudo`). A comparação é com o que está instalado, não entre a
+  versão velha e a nova, então vale depois de um update pulado e de um rollback seguido de update. Avisam
+  o `yorha update` e o `yorha rollback` (uma linha), o `yorha status` (linha `boot-login`) e o shell, pra
+  quem atualizou pelo "Update now": uma transmissão do sistema, uma vez por login e por versão
+  (`yorha boot-login check`, que responde `none`, `current` ou `stale` sem `sudo`). Nada roda sozinho.
 ### Key Entities
 
 - **Release**: um número de versão, o pacote, o checksum, o script de instalação e as notas;

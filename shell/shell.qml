@@ -928,6 +928,8 @@ ShellRoot {
         function check(): string { return Updater.check(); }
         function now(): string { return Updater.updateNow(); }
         function open(): void { shell.openUpdates(); }
+        // spec 015 (FR-024): compare the installed boot and login themes again (the dump's bootLogin)
+        function bootLogin(): void { Updater.checkBootLogin(); }
         // spec 015: signVisible.bar is what the bars really show (any monitor's UpdateTag).
         function dump(): string {
             const d = JSON.parse(Updater.dump());
