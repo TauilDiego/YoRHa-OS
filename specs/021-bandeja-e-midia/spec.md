@@ -58,9 +58,14 @@ Como a conta à direita sai (1920, com BAT e mídia): 766 − 578 (4 leituras) �
 a bandeja some atrás de um `+N` que também não cabe, e o `widthFit` entra. Com o UPDATE também, falta mais.
 
 **O que isso diz:** a metade direita é das leituras (578 px, três quartos dela). Em 1920 com bateria, a
-bandeja e a mídia brigam pelo pouco que sobra. Por isso o limite de ícones depende da largura (FR-011), e a
-pergunta 4 traz os números de verdade. As leituras compactas (sem o medidor) seriam a alavanca seguinte, mas
-ficam de fora desta spec.
+bandeja e a mídia brigam pelo pouco que sobra. E 1920 não é hipotético: o monitor externo do dono é um
+1920×1080 em escala 1 (DP-2, conferido no `hyprctl monitors` em 01.12), ao lado do notebook (2048 lógicos).
+
+**Por isso as leituras ficam compactas quando aperta (revisão do coordenador, 01.12).** Na FR-005, depois do
+texto da mídia e antes da bandeja, as leituras perdem o medidor e ficam só rótulo e número ("CPU 23"), cerca
+de 60 px a menos cada uma (≈ 71 px em vez de 131; a galeria confirma). Com isso, em 1920 com bateria, mídia
+e LOG, sobram ≈ 212 px pra bandeja: os 8 ícones cabem. Com o UPDATE à vista também, 2 ícones + `+N`. No
+notebook do dono, com tudo à vista, cabem os 8. O `widthFit` só entra se nem assim couber.
 
 ### O que o Quickshell 0.3.2 oferece
 
@@ -187,8 +192,9 @@ os três blocos nas posições certas, o do centro no meio da tela, e nenhuma ca
 4. **Given** Window title em Off, **When** troco, **Then** o título some e as abas ficam sozinhas à
    esquerda. **Evidência:** `hud dump`.
 5. **Given** a direita cheia, **When** falta espaço, **Then** cede nesta ordem: o texto da mídia até o
-   mínimo, depois ícones da bandeja pro `+N`; o `widthFit` só depois. **Evidência:** `hud dump` (largura da
-   mídia, número de ícones, `widthFit`) com 0, 4, 8 e 12 itens.
+   mínimo, depois as leituras ficam compactas (sem o medidor), depois ícones da bandeja pro `+N`; o
+   `widthFit` só depois. Quando volta a sobrar espaço, desfaz na ordem inversa. **Evidência:** `hud dump`
+   (largura da mídia, `readings.compact`, número de ícones, `widthFit`) com 0, 4, 8 e 12 itens, com e sem LOG.
 
 ---
 
@@ -395,8 +401,9 @@ exceção: sem ela o clima não aparece, e ela é coberta pela US4.
   as abas não couberem nem assim, entra o `widthFit`.
 - **O relógio muda de largura** a cada segundo (fonte proporcional): a caixa do relógio tem largura fixa (a do
   texto mais largo possível), pra o bloco do meio não tremer.
-- **LOG e UPDATE à vista em 1920 com bateria e mídia:** a bandeja vira só o `+N` ou some; se nem o `+N` cabe,
-  entra o `widthFit` (ver "O espaço"). É o pior caso medido.
+- **LOG e UPDATE à vista em 1920 com bateria e mídia:** as leituras ficam compactas e a bandeja mostra 2
+  ícones + `+N` (ver "O espaço"). É o pior caso estimado; se a galeria medir menos espaço, o `widthFit` entra
+  só aí.
 - **Duas telas:** cada barra faz a conta com a largura dela. O clima é um pedido só, pras duas.
 
 **Bandeja**
@@ -460,12 +467,15 @@ exceção: sem ela o clima não aparece, e ela é coberta pela US4.
 - **FR-004** Na esquerda, o título encolhe com reticências e some antes de chegar a menos de um vão (18 px)
   do bloco do centro. A opção Window title (On/Off, padrão On) esconde o título.
 - **FR-005** Na direita, quando falta espaço, cede nesta ordem: o texto da mídia até o mínimo (proposta: 120
-  px de jogo); depois a bandeja passa ícones pro `+N`, até sobrar só o `+N`. O `widthFit` (encolher a barra
-  inteira) é o último recurso, depois de tudo isso, e encolhe os lados sem tirar o centro do meio.
+  px de jogo); depois as quatro leituras ficam compactas juntas (sem o medidor, só rótulo e número, no mesmo
+  estilo); depois a bandeja passa ícones pro `+N`, até sobrar só o `+N`. Quando sobra espaço de novo, desfaz na
+  ordem inversa, sem piscar (uma folga de pelo menos um ícone antes de voltar o medidor). O `widthFit`
+  (encolher a barra inteira) é o último recurso, depois de tudo isso, e encolhe os lados sem tirar o centro do
+  meio.
 - **FR-006** Tamanhos em px de jogo × `s`; linhas finas por `Tokens.vline`; quadrados e ícones alinhados à
   grade de pixels físicos em 1,25 (sem rebarba de meio pixel). Cores pelas funções da barra (`ink(role)`, tom
   do papel de parede, Bar contrast High com a placa por trás).
-- **FR-007** O `hud dump` ganha `layout` (as caixas dos três blocos e o `widthFit`), `tray` (por item: `id`,
+- **FR-007** O `hud dump` ganha `layout` (as caixas dos três blocos, o `widthFit` e `readings.compact`), `tray` (por item: `id`,
   `title`, `status`, como o ícone foi desenhado, caixa; e o `+N`), `media` (player, título, artista, estado,
   caixa, se o painel está aberto, se o relógio da posição roda, a posição quando aberto) e `weather` (estado:
   `off`, `no-location`, `ok`, `stale`, `no-data`; ícone, temperatura, unidade, cidade, hora da última
@@ -595,9 +605,9 @@ exceção: sem ela o clima não aparece, e ela é coberta pela US4.
 - **SC-001** Em 1920×1080, 2048 lógicos (perfil hidpi) e 2560×1440, o centro do bloco do meio fica a ± 1 px
   físico do centro da tela, e a caixa dele é idêntica em todos os casos da US1 (título, áreas, 0 a 12 ícones,
   mídia, segundos).
-- **SC-002** Nos três tamanhos, com 5 áreas, bateria, mídia e 12 itens, sem LOG nem UPDATE: nenhuma caixa do
-  `hud dump` se sobrepõe, leituras e relógio aparecem inteiros, `widthFit` = 1, e o número de ícones à vista
-  bate com a tabela de "O espaço" (± 1).
+- **SC-002** Nos três tamanhos, com 5 áreas, bateria, mídia, LOG e 12 itens, sem UPDATE: nenhuma caixa do
+  `hud dump` se sobrepõe, leituras (inteiras ou compactas) e relógio aparecem sem corte, `widthFit` = 1, e o
+  número de ícones à vista bate com a conta de "O espaço" (± 1). Em 2560, as leituras não ficam compactas.
 - **SC-003** Um item de bandeja aparece e some em até 1 s depois de o app registrar ou sair (medido pelo
   `hud dump` a cada 100 ms na `check-021`).
 - **SC-004** O menu do app abre em até 150 ms depois do clique direito quando o app responde na hora, e o anel
@@ -638,7 +648,6 @@ exceção: sem ela o clima não aparece, e ela é coberta pela US4.
 
 ## O que fica de fora
 
-- Leituras compactas (sem o medidor) pra sobrar espaço à direita em telas de 1920.
 - Clique no relógio (o calendário é uma feature própria, a 5 da fila).
 - Alertas de clima, radar, qualidade do ar, várias cidades, previsão por hora.
 - Localização pelo GPS ou pelo Wi-Fi (geoclue).
@@ -658,17 +667,17 @@ exceção: sem ela o clima não aparece, e ela é coberta pela US4.
    na lista; (b) além disso, uma opção Location: Automatic, que acha a cidade pelo IP no `ipinfo.io`.
    **Recomendo (a), sem o (b)**: nenhum pedido sai do PC antes de você digitar, acerta a cidade, e nenhum
    serviço de fora recebe o seu IP. O automático costuma errar a cidade (VPN, operadora) e manda o IP pra mais
-   uma empresa.
+   uma empresa. *01.12: o coordenador avisou o dono que segue com (a), salvo objeção.*
 2. **Os ícones da bandeja em tinta ou nas cores dos apps?** **Recomendo tinta (Ink) como padrão**, com Original
    color na opção Tray icons: é o que combina com a barra bege e com o padrão de APPS. Em 17 px, alguns ícones
    coloridos podem ficar menos reconhecíveis em tinta; a galeria mostra os dois antes do código.
 3. **O painel de mídia (capa, progresso, anterior/próxima, troca de player) entra nesta spec ou fica pra
    depois?** **Recomendo entrar, como P2**: sai depois das P1 e não segura a bandeja.
-4. **Quantos ícones antes do `+N`?** Na barra nova, a direita é quase toda das leituras. Com bateria e mídia
-   tocando cabem: 1 ícone + `+N` em 1920×1080, 5 no seu notebook (2048 lógicos) e 8 em 2560. Com o LOG à
-   vista, em 1920 nem o `+N` cabe. **Recomendo o limite pela largura, no máximo 8**: cada tela mostra o que
-   cabe, e o resto fica no `+N`. Se 1920 com tão poucos ícones incomodar, a saída é uma spec pequena de
-   leituras compactas (sem o medidor), que libera ≈ 60 px por leitura.
+4. **Quando a direita aperta (o seu monitor Dell de 1920, com música e LOG), o que cede primeiro: as
+   barrinhas das leituras ou os ícones da bandeja?** Sem ceder nada, em 1920 cabe só 1 ícone + `+N`, e com o
+   LOG à vista nem isso (a barra inteira encolheria). **Recomendo as barrinhas**: as leituras ficam "CPU 23"
+   (sem o medidor) só enquanto falta espaço, e assim cabem os 8 ícones; no notebook e em telas largas nada
+   muda. A outra saída é deixar as leituras sempre inteiras e mostrar poucos ícones + `+N` em 1920.
 5. **As teclas de mídia continuam na sua config, ou o produto passa a oferecer os binds (play/pause, próxima,
    anterior) no arquivo que você inclui?** **Recomendo deixar de fora agora**: as suas já funcionam com
    `playerctl`, e mexer nisso pede teste no seu `hyprland.lua`.
