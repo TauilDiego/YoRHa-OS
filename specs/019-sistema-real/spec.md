@@ -518,6 +518,15 @@ O SYSTEM não supõe o Hyprland. Num compositor sem suporte, a linha não aparec
   fica pro que falta na máquina.
 - **FR-046**: Um compositor desconhecido, ou sem backend (Niri e Mango, hoje), MUST usar o `NullBackend` e nunca ser tratado
   como Hyprland.
+- **FR-068** *(T051, U89, 17.11)*: O shell é só a interface e MUST caber numa máquina com pouca memória. O supervisor do
+  `yorha shell start` MUST olhar a memória privada do `qs` (`RssAnon` + `VmSwap`) a cada 2 s, junto do guarda do log, e,
+  acima de `YORHA_MEM_CAP` MB (padrão **1024**; 0 desliga), matar o `qs`, escrever o motivo no fim do `shell.log`
+  (`memory guard: qs killed at … : memory N MB over 1024 MB`, sem cortar o log) e subir outro, com a mesma espera crescente
+  das enchentes. Motivo: em 06.11 um `qs` chegou a 3,4 GB em dois minutos e o OOM killer derrubou a sessão inteira; a
+  causa não se repetiu e segue desconhecida. O limite vem da medida: perto de 250 MB de PSS parado e no máximo
+  ~480 MB de RSS na rodada inteira (SC-012), então 1 GB é mais que o dobro do maior normal e menos de um terço da
+  máquina de 4 GB. O lab tem o mesmo guarda no `nier-ui-run` (`NIER_LAB_MEM_CAP`), que antes de matar guarda threads e
+  pilhas em `~/nier/ui.memkill/`.
 
 ### Ondas 2 e 3: só escopo e dependência
 
@@ -588,6 +597,12 @@ instalar (`lib/yorha/deps.sh`). Rede e Bluetooth já estão na emenda do princí
 - **SC-010**: Fora de `shell/services/compositor/`, a busca por `hyprctl` e `Quickshell.Hyprland` não acha código, e com
   `YORHA_COMPOSITOR=none` o SYSTEM abre sem linha que dependa do compositor. **Evidência:** a busca, o `settings dump` e
   o log do QML.
+
+- **SC-012** *(T051, U89)*: A memória do `qs` cabe no orçamento medido com o `lab/memwatch`, na VM de 4 GB, sem fixture:
+  parado (primeira fase `idle`, PSS mediano) ≤ 300 MB; depois da sessão de atividade (menus, notificações, papel de
+  parede, sons, bloqueio, Network, Bluetooth e DISPLAYS; última fase `rest`) ≤ 450 MB; crescimento entre as duas
+  ≤ 150 MB; pico de RSS ≤ 600 MB; e um segundo bloco igual de cada atividade não soma mais que 10 MB (platô, não
+  vazamento). **Evidência:** `summary.txt` e `mem.svg` do `lab/memwatch` em `central/memoria-qs/`.
 
 ## Assumptions
 
