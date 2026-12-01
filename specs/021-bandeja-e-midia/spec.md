@@ -122,6 +122,30 @@ Open-Meteo), DankMaterialShell (mídia na barra com painel) e o Serpantinum (`po
 `media/MusicPopup.qml`, clima na barra). Os travamentos de bandeja no DMS (#726) e no Caelestia (#918)
 vieram de menus D-Bus que demoram ou não respondem: aqui isso vira requisito (FR-016).
 
+### Armadilhas conhecidas (pesquisa de campo de 01.12)
+
+Fonte: `central/reports/Pesquisa de campo shells e sugestões.md` (repo privado), a tabela "As armadilhas
+que cada spec deve cobrir" e o item 1 das melhorias. Cada linha virou requisito ou teste, citado ao lado.
+
+| Área | Armadilha | Onde a spec cobre | Issue |
+|---|---|---|---|
+| Bandeja | Ícones pulam de lugar quando uma propriedade muda, porque o Repeater usa o índice | FR-013 | [Dux v2.0.0 (#3386)](https://github.com/duxlabs-dev/dux-shell/releases/tag/v2.0.0) |
+| Bandeja | Tooltip que muda toda hora redesenha a barra | FR-015 | [noctalia #5292](https://github.com/noctalia-dev/noctalia/issues/5292) |
+| Bandeja | Menu abre longe do ícone num monitor com x ≠ 0 | FR-012, SC-004 | [dux #4408](https://github.com/duxlabs-dev/dux-shell/issues/4408) |
+| Bandeja | App que registrou antes do shell subir fica de fora, também depois de reiniciar o shell | FR-008, SC-003 | [dux #4151](https://github.com/duxlabs-dev/dux-shell/issues/4151), [end-4 #2000](https://github.com/end-4/dots-hyprland/issues/2000), [end-4 #1510](https://github.com/end-4/dots-hyprland/issues/1510) |
+| Bandeja | Item Passive que nunca some; ícones X11 ausentes | FR-008, casos de borda | [caelestia #1964](https://github.com/caelestia-dots/shell/issues/1964), [caelestia #767](https://github.com/caelestia-dots/shell/issues/767) |
+| Mídia | O bloco pula pra outro player quando um app qualquer emite evento | FR-022 | [end-4 #3099](https://github.com/end-4/dots-hyprland/issues/3099), [caelestia #1351](https://github.com/caelestia-dots/shell/issues/1351) |
+| Mídia | Posição consultada em laço, em dobro | FR-025 | [end-4 #3569](https://github.com/end-4/dots-hyprland/issues/3569) |
+| Mídia | Progresso volta a zero depois do seek | FR-023 | [caelestia #1485](https://github.com/caelestia-dots/shell/issues/1485), [noctalia #3724](https://github.com/noctalia-dev/noctalia/issues/3724) |
+| Mídia | Capa cinza com URL repetida, `file://` apagado, capa achatada | FR-024 | [dux #4418](https://github.com/duxlabs-dev/dux-shell/issues/4418), [noctalia #5533](https://github.com/noctalia-dev/noctalia/issues/5533), [noctalia #5552](https://github.com/noctalia-dev/noctalia/issues/5552) |
+| Mídia | Artista que chega depois do título nunca aparece | FR-020 | [Players.qml (Caelestia)](https://github.com/caelestia-dots/shell/blob/main/services/Players.qml) |
+| Mídia | Navegador parado aparece como "Unknown"; Firefox não pausa | FR-020, smoke com Firefox e Chromium | [Ambxst #248](https://github.com/Axenide/Ambxst/issues/248), [dux #3795](https://github.com/duxlabs-dev/dux-shell/issues/3795) |
+| Clima | Open-Meteo devolve 403 pro User-Agent do curl | FR-034 | [weather/Panel.qml (Omarchy)](https://github.com/omacom/omarchy/blob/quattro/shell/plugins/panels/weather/Panel.qml) |
+| Clima | −0° na barra | FR-027 | [end-4 #3091](https://github.com/end-4/dots-hyprland/issues/3091) |
+| Clima | A cidade digitada é apagada por outras interações ou ignorada | FR-029, SC-006 | [dux #4107](https://github.com/duxlabs-dev/dux-shell/issues/4107), [noctalia #4003](https://github.com/noctalia-dev/noctalia/issues/4003), [caelestia #1048](https://github.com/caelestia-dots/shell/issues/1048) |
+| Clima | Configuração que não salva; painel "Undefined" | FR-029, FR-042 | [Ambxst #167](https://github.com/Axenide/Ambxst/issues/167), [caelestia #1559](https://github.com/caelestia-dots/shell/issues/1559) |
+| Geral | Memória que cresce ao abrir e fechar painéis | FR-043, SC-011 | [serpantinum #505](https://github.com/ilyamiro/serpantinum/issues/505) |
+
 ## Princípios
 
 - **II (sistema visual).** Bandeja e mídia só leem o que os apps publicam no D-Bus e mandam os comandos que
@@ -151,20 +175,27 @@ Nenhum app real nem a internet são precisos pra provar a spec. Três programas 
 - **`sni-test`** (python3 no D-Bus da sessão): publica um ou mais itens de bandeja. Parâmetros: nome do
   ícone do tema, ícone em pixmap, ícone quebrado; status (passive, active, attention); menu (nenhum, curto,
   longo com 40 linhas, com submenu, com caixas de marcar, que demora N s, que nunca responde); `onlyMenu`;
-  quantos itens; sair depois de N s. Cada clique recebido (Activate, SecondaryActivate, Scroll, a linha do
+  quantos itens; sair depois de N s; registrar uma vez só ou registrar de novo quando o vigia da bandeja
+  volta (os dois jeitos que os apps reais têm, dux #4151). Cada clique recebido (Activate, SecondaryActivate, Scroll, a linha do
   menu escolhida) vai pra um log. O log é a evidência de que o clique chegou no app.
 - **`mpris-fake`** (python3): publica um ou mais players `org.mpris.MediaPlayer2.yorhafake.*`, com título,
   artista, capa (arquivo local), duração e o que ele aceita (`CanGoNext` etc.). Recebe PlayPause, Next,
   Previous e Seek, muda o próprio estado e anota no log. O `playerctl`, instalado só na imagem do lab,
-  confere o estado de fora (`playerctl -p yorhafake status`), como um "comando que responde".
+  confere o estado de fora (`playerctl -p yorhafake status`), como um "comando que responde". Modos das
+  armadilhas: artista que chega 500 ms depois do título; troca de faixa com a mesma URL de capa e outra
+  imagem no arquivo; capa `file://` apagada; capa não quadrada; parado e sem título; um segundo player que
+  só emite eventos sem tocar.
 - **`weather-fake`** (python3, `http.server` local na VM): responde como o Open-Meteo, com JSON pronto
   (previsão por código WMO, dia e noite, °C e °F; busca de cidade com 0, 1 e 8 resultados). Modos: normal,
   lento (responde em 20 s), erro 500, fora do ar (porta fechada). Anota cada pedido (caminho e parâmetros)
   num log: é a prova de quais dados saíram e de quantos pedidos houve. O shell aponta pra ele por variáveis
   de ambiente só de teste (`YORHA_WEATHER_URL` e `YORHA_GEOCODING_URL`); sem elas, valem os hosts reais.
   O caso "sem rede" é o modo fora do ar mais uma VM sem rota pra fora.
-- **Smoke opcional com app real:** `mpv` com o plugin MPRIS tocando um som gerado, na saída nula que a 019
-  já usa.
+- **Smoke com apps reais** (instalados só na imagem do lab): Firefox e Chromium tocando um arquivo local de
+  áudio, na saída nula que a 019 já usa: o bloco mostra a faixa, pausa pelo botão e some quando a aba para e
+  fica sem título (Ambxst #248, dux #3795). Opcional: `mpv` com o plugin MPRIS, e `nm-applet --indicator`
+  como app de bandeja real no teste de reiniciar o shell (FR-008).
+- **Dois monitores:** o perfil de duas telas da 018, com a segunda em x ≠ 0, pro menu da bandeja (FR-012).
 
 Toda rodada abre com `lab/perf begin` e fecha com `lab/perf end --result …`, nos perfis 1080 e hidpi. As
 evidências saem de uma `lab/check-021` nova, no padrão das outras (PASS/FAIL, pasta com `summary.txt`).
@@ -410,10 +441,16 @@ exceção: sem ela o clima não aparece, e ela é coberta pela US4.
 - **Nenhum item:** a bandeja não ocupa espaço nenhum (nem margem).
 - **App que some** com o menu ou a dica abertos: o menu ou a dica fecham, o ícone sai, nenhum erro de QML.
 - **App que volta** (reinicia): o ícone volta no mesmo lugar (a ordem é estável, FR-013).
+- **App que registrou antes do shell subir**, ou shell reiniciado (`yorha shell restart`) com apps já
+  abertos: o ícone só volta se o app registrar de novo quando o vigia da bandeja reaparece. Não tem conserto
+  do lado do shell (dux #4151, end-4 #2000). O limite e o resultado do teste no lab ficam na FR-008.
+- **Tooltip que muda a cada segundo** (app de download, de música): a barra não redesenha; o texto só é lido
+  quando o mouse para no ícone (FR-015).
+- **Ícone na segunda tela** (x ≠ 0): o menu abre embaixo do ícone dessa tela, não deslocado (FR-012).
 - **Ícone que não carrega** (nome que o tema não tem, pixmap vazio): o quadrado do jogo com a inicial do app,
   como o `AppIcon` faz com `fallback`.
 - **NeedsAttention:** o ícone ganha a marca de alerta (FR-014); sem piscar com Reduce motion.
-- **Passive:** escondido, como manda o padrão SNI (o app diz que não precisa ser visto).
+- **Passive:** escondido, como manda o padrão SNI (o app diz que não precisa ser visto; caelestia #1964).
 - **Menu longo** (40 linhas): cabe na área entre a barra e a borda de baixo, rola por linha inteira (teclado e
   roda), nunca corta uma linha pela metade.
 - **Submenu:** abre ao lado (pra esquerda, já que a bandeja está no canto direito), como uma segunda janela de
@@ -425,15 +462,22 @@ exceção: sem ela o clima não aparece, e ela é coberta pela US4.
 - **Outro vigia da bandeja já no ar** (Waybar ou outro shell rodando junto, no caminho "lado a lado" de quem
   está migrando): os ícones aparecem nos dois; nada quebra.
 - **Apps antigos de bandeja XEmbed** (Wine, alguns apps velhos): não aparecem. Quem quiser usa um tradutor
-  como o `snixembed`, por conta própria (fica de fora).
+  como o `snixembed`, por conta própria (fica de fora; caelestia #767).
 
 **Mídia**
 - **Nenhum player, ou todos parados (Stopped):** o bloco de mídia some. Pausado continua visível, com ▶.
-- **Vários players:** o bloco mostra o que está tocando; se mais de um toca, o que começou por último; se
-  nenhum toca, o último pausado. A escolha feita no painel (US5) manda enquanto aquele player existir.
+- **Vários players:** o bloco fica no player atual até a pessoa trocar (painel, US5) ou até ele parar ou
+  sumir; só então passa pra outro que esteja tocando (ou, sem nenhum tocando, pro último pausado). Um evento
+  de outro player (faixa nova, volume) nunca tira o bloco do atual (end-4 #3099, caelestia #1351).
 - **Navegador tocando:** vale o que o navegador publicar (um player só, ou um por aba); a regra acima decide.
-- **Player sem título:** mostra o nome do player (`identity`). Sem artista: só o título.
-- **Capa que não carrega** (arquivo some, endereço remoto falha): o quadrado do jogo no lugar, sem erro no log.
+- **Player sem título:** tocando ou pausado, mostra o nome do player (`identity`). Parado e sem título, fica
+  escondido, nunca "Unknown" (Ambxst #248). Sem artista: só o título.
+- **Artista que chega depois do título:** aparece quando chega, sem precisar trocar de faixa (FR-020).
+- **Capa que não carrega** (arquivo some, endereço remoto falha, URL vazia): o quadrado do jogo no lugar, sem
+  erro no log. Faixa nova com a mesma URL de capa: a capa é lida de novo (dux #4418). Capa não quadrada:
+  mantém a proporção (noctalia #5552).
+- **Seek:** o progresso vai pro ponto escolhido e fica lá; não volta a zero nem pula pra posição antiga
+  enquanto o player confirma (caelestia #1485).
 
 **Clima**
 - **Sem cidade:** um traço, nenhum pedido; clique leva à linha City.
@@ -448,6 +492,12 @@ exceção: sem ela o clima não aparece, e ela é coberta pela US4.
   (fica o último valor), com um aviso no log.
 - **Servidor lento:** o pedido desiste em 10 s; a barra nunca espera por ele.
 - **Fuso:** a hora da barra continua a do sistema; o clima não muda o relógio.
+- **−0,4 °C:** arredonda pra "0°C", nunca "−0°C" (end-4 #3091).
+- **Outras opções mudam, o shell reinicia, o dump de fábrica roda (`settings reset` de outras linhas):** a
+  cidade escolhida continua a mesma. Só a própria linha City troca ou apaga a cidade (dux #4107, noctalia
+  #4003, caelestia #1048).
+- **Qualquer campo faltando:** a barra, a dica e o cartão mostram um traço ou o estado de erro desenhado,
+  nunca "undefined", "NaN" ou texto vazio no lugar (caelestia #1559).
 - **Temperatura com sinal e três dígitos** ("−12°C", "104°F"): a caixa do clima tem largura fixa pro mais
   largo, pra o bloco do meio não mudar de tamanho com o valor.
 
@@ -485,7 +535,12 @@ exceção: sem ela o clima não aparece, e ela é coberta pela US4.
 
 - **FR-008** A bandeja mostra os itens (`SystemTray.items`) no canto direito, depois do LOG, cada um num
   quadrado de `trayIconSize` px de jogo × `s` (proposta: 24; o plano fecha na galeria), alinhado à faixa das
-  abas. Itens Passive ficam escondidos.
+  abas. Itens Passive ficam escondidos (caelestia #1964). **Limite conhecido** (dux #4151, end-4 #2000,
+  end-4 #1510): um app que registrou o ícone num vigia que já não existe (o shell subiu depois dele, ou foi
+  reiniciado) só reaparece se registrar de novo quando o vigia volta; o shell não tem como buscar um item que
+  não se apresentou. A `check-021` reinicia o shell com o `sni-test` nos dois modos (registra uma vez /
+  registra de novo) e com o `nm-applet` já no ar, e o resultado vira fato aqui antes do código. *Resultado:
+  pendente, sondagem do plano.*
 - **FR-009** Clique esquerdo chama `activate()` (ou abre o menu, se o item for `onlyMenu`); direito abre o
   menu; meio chama `secondaryActivate()`; a roda chama `scroll()`.
 - **FR-010** O menu do app é desenhado pelo shell, no estilo da janela de escolha da 013 (linhas, separadores,
@@ -494,16 +549,21 @@ exceção: sem ela o clima não aparece, e ela é coberta pela US4.
 - **FR-011** O número de ícones à vista depende da largura: cabem os que sobram depois da FR-005, no máximo 8.
   Quando não cabem todos, o último quadrado vira `+N`, que abre uma lista com ícone e nome; dela, Enter ativa
   e o botão direito (ou →) abre o menu do app. A lista cabe na área e rola por linha inteira. Números
-  esperados em "O espaço" (1920 com BAT e mídia: 1 ícone + `+N`).
+  esperados em "O espaço" (1920 com BAT, mídia e LOG: os 8, com as leituras compactas).
 - **FR-012** O menu abre colado embaixo do ícone, dentro da tela (encostado na borda direita quando
-  precisa), cabe entre a barra e a borda de baixo e rola por linha inteira, pelo teclado e pela roda (regra do
-  dono). ↑↓ andam, Enter escolhe, → ou ← abre o submenu (do lado que couber), Esc e clique fora fecham.
+  precisa), posicionado pelas coordenadas do monitor onde foi o clique, nunca pelas globais (dux #4408); o
+  teste usa duas telas, a segunda em x ≠ 0. O menu cabe entre a barra e a borda de baixo e rola por linha
+  inteira, pelo teclado e pela roda (regra do dono). ↑↓ andam, Enter escolhe, → ou ← abre o submenu (do lado que couber), Esc e clique fora fecham.
 - **FR-013** A ordem dos ícones é estável: pelo nome do app (`id`), não pela ordem em que registraram. Um app
-  que reinicia volta no mesmo lugar.
+  que reinicia volta no mesmo lugar. O Repeater da bandeja (e a lista do `+N`) usa o `id` do item como chave,
+  nunca o índice, pra uma propriedade que muda (ícone, status) não recriar nem mover os vizinhos (Dux v2.0.0,
+  #3386).
 - **FR-014** NeedsAttention ganha uma marca na cor `alert` (proposta: um quadradinho embaixo do ícone), sem
   piscar. Um item com NeedsAttention escondido no `+N` marca o `+N`.
 - **FR-015** Parar o mouse 500 ms num ícone mostra a dica: `tooltipTitle` (ou `title`) e `tooltipDescription`
-  em texto puro, num cartão pequeno do jogo.
+  em texto puro, num cartão pequeno do jogo. O texto só é lido quando a dica abre (e enquanto ela está
+  aberta); a barra não tem binding no tooltip, então um app que troca o tooltip a cada segundo não redesenha a
+  barra (noctalia #5292).
 - **FR-016** Nenhuma chamada ao app trava a barra. Menu que demora mostra o anel; sem resposta em 3 s, mostra
   "No answer from the app.". O relógio continua andando durante tudo isso.
 - **FR-017** Ícone que não carrega cai no quadrado do jogo com a inicial do app; nenhum erro de QML no log.
@@ -517,33 +577,45 @@ exceção: sem ela o clima não aparece, e ela é coberta pela US4.
 
 - **FR-020** Com um player tocando ou pausado, a direita da barra começa com o bloco de mídia: o botão ▶/❚❚
   desenhado em tinta (sem glifo de fonte nem asset) e "Artista — Faixa" num `ScrollingLabel` de largura
-  máxima fixa em px de jogo (proposta: 260). Sem player, ou só players parados, o bloco não existe.
+  máxima fixa em px de jogo (proposta: 260). Sem player, ou só players parados, o bloco não existe. Título e
+  artista são observados cada um por si, não só na troca de faixa: o artista que chega depois do título
+  aparece (Players.qml do Caelestia). Player parado e sem título fica escondido; nenhum texto vira "Unknown"
+  (Ambxst #248). O smoke com Firefox e Chromium no lab confere pausar e esconder (dux #3795).
 - **FR-021** O botão chama `togglePlaying()`; se o player não aceita (`canTogglePlaying` falso), fica apagado.
-- **FR-022** O player mostrado segue a regra dos casos de borda (tocando > o que começou por último > o último
-  pausado); a escolha feita no painel manda enquanto aquele player existir.
+- **FR-022** O player mostrado só muda por ação explícita (a escolha no painel) ou quando o atual para ou some
+  (end-4 #3099, caelestia #1351). Aí passa pra um que esteja tocando (ou, sem nenhum, pro último pausado). Um
+  evento de outro player (faixa nova, volume, metadado) não muda o player mostrado. Na partida do shell, o
+  primeiro é o que estiver tocando.
 - **FR-023** Clique no texto abre o painel de mídia (US5): capa, título, artista, álbum, progresso com o tempo,
   anterior / play-pause / próxima, a linha de escolha do player quando há mais de um. Botões que o player não
-  aceita ficam apagados. Clique no `Meter` busca (`canSeek`). Clique no nome do player chama `raise()`
-  (`canRaise`).
-- **FR-024** A capa segue a opção Cover: Ink (duotone, padrão) ou Original color. Capa que falha vira o
-  quadrado do jogo.
+  aceita ficam apagados. Clique no `Meter` busca (`canSeek`); durante o seek, a posição mostrada é a pedida
+  e não é sobrescrita pela antiga até o player confirmar (caelestia #1485, noctalia #3724). Clique no nome
+  do player chama `raise()` (`canRaise`).
+- **FR-024** A capa segue a opção Cover: Ink (duotone, padrão) ou Original color. Ela é recarregada a cada
+  troca de faixa, não só quando a URL muda (dux #4418); URL vazia, arquivo apagado ou falha viram o quadrado
+  do jogo (noctalia #5533); a proporção da imagem é preservada, sem achatar (noctalia #5552).
 - **FR-025** O progresso só é acompanhado (atualizado uma vez por segundo) enquanto o painel está aberto. Com
-  ele fechado, nada da mídia roda em laço: nenhum relógio, nenhuma animação. O `hud dump` diz se o relógio da
-  posição está rodando.
+  ele fechado, nada da mídia roda em laço: nenhum relógio, nenhuma animação. Uma posição só, num serviço só,
+  pra barra e painel (end-4 #3569). O `hud dump` diz se o relógio da posição está rodando.
 - **FR-026** A opção Now playing tem Right (padrão) e Off. Não existe Center: o centro é do relógio e do clima.
 
 **Clima**
 
 - **FR-027** Com Weather On e uma cidade escolhida, o bloco do centro mostra, depois da hora, o ícone da
   condição (8 formas próprias em tinta, tabela em "O clima") e a temperatura atual arredondada, com a unidade
-  ("23°C"). A dica diz a cidade, a condição por extenso e a hora da última atualização.
+  ("23°C"). −0 é mostrado como 0 (end-4 #3091). A dica diz a cidade, a condição por extenso e a hora da
+  última atualização.
 - **FR-028** A previsão vem do Open-Meteo (`api.open-meteo.com/v1/forecast`), a cada 15 min, e logo depois de
   escolher a cidade, de trocar a unidade ou de ligar o Weather. Um pedido só por vez, compartilhado por todas
   as barras.
 - **FR-029** SYSTEM › Top bar › City: a pessoa digita o nome; Enter busca no geocoding do Open-Meteo
   (`geocoding-api.open-meteo.com/v1/search`) e mostra até 10 resultados (nome, região, país) numa lista que
   cabe na área e rola por linha inteira; a escolhida é guardada (nome, latitude, longitude, fuso) na pasta de
-  estado do produto. Nada é buscado enquanto a pessoa digita, só no Enter.
+  estado do produto. Nada é buscado enquanto a pessoa digita, só no Enter. A cidade escolhida é intocável: só
+  a própria linha City troca ou apaga; mudar outras opções, `settings reset` de outra linha, um update e
+  reiniciar o shell não mexem nela, e a busca nunca troca a escolha por um palpite (dux #4107, noctalia #4003,
+  caelestia #1048). Uma escrita que falha (pasta de estado sem permissão) aparece na linha, não some calada
+  (Ambxst #167).
 - **FR-030** Sem cidade, nenhum pedido sai; o lugar do clima mostra um traço, e o clique nele abre o menu em
   SYSTEM › Top bar com o cursor na linha City.
 - **FR-031** Sem rede ou com o serviço fora do ar, fica o último valor (guardado também pra próxima partida).
@@ -555,7 +627,10 @@ exceção: sem ela o clima não aparece, e ela é coberta pela US4.
 - **FR-034** Privacidade: os únicos hosts que o clima contata são `api.open-meteo.com` e
   `geocoding-api.open-meteo.com` (mais `ipinfo.io`, só se Location em Automatic existir e estiver escolhido,
   pergunta 1). Os únicos dados enviados são as coordenadas, as variáveis pedidas e a unidade (ou o nome
-  digitado, na busca). Nenhum identificador, nenhuma telemetria, nenhum cookie guardado.
+  digitado, na busca). Nenhum identificador, nenhuma telemetria, nenhum cookie guardado. Os pedidos levam um
+  User-Agent próprio e genérico, só com o nome e a versão do produto (ex.: `YoRHa-Shell/0.2`), sem usuário,
+  máquina nem nada pessoal: o Open-Meteo devolve 403 pro User-Agent padrão do curl (weather/Panel.qml do
+  Omarchy).
 - **FR-035** Os endereços só mudam por `YORHA_WEATHER_URL` e `YORHA_GEOCODING_URL`, variáveis só de teste,
   pro `weather-fake` do lab. Nenhuma opção do SYSTEM troca o host.
 - **FR-036** A atribuição do Open-Meteo (CC BY 4.0) entra no `CREDITS.md` e numa linha de ajuda no fim da
@@ -581,7 +656,12 @@ exceção: sem ela o clima não aparece, e ela é coberta pela US4.
 - **FR-041** Sem som de digitação (também na linha City); o anel `Loading_Circle` é a única animação de
   carregar (também na busca de cidade); texto cortado rola.
 - **FR-042** Nenhum erro ou aviso de QML no `ui.log` em todos os cenários acima, incluindo app que some no
-  meio, menu que não responde e clima sem rede (fora o aviso único da FR-031, marcado `expected-warn`).
+  meio, menu que não responde e clima sem rede (fora o aviso único da FR-031, marcado `expected-warn`). Os
+  estados vazio e de erro de bandeja, mídia e clima são desenhados (traço, quadrado do jogo, texto de motivo);
+  nenhum texto na tela é "undefined", "NaN", "null" ou vazio no lugar de um valor (caelestia #1559).
+- **FR-043** Cada painel novo (menu da bandeja, lista do `+N`, dica, painel da mídia, cartão do clima, lista
+  de cidades) nasce num `LazyLoader`: só existe enquanto está aberto e é destruído ao fechar. As imagens
+  (ícones, capas) usam um cache limitado, sem crescer com o uso (serpantinum #505).
 
 ### Key Entities
 
@@ -609,17 +689,28 @@ exceção: sem ela o clima não aparece, e ela é coberta pela US4.
   `hud dump` se sobrepõe, leituras (inteiras ou compactas) e relógio aparecem sem corte, `widthFit` = 1, e o
   número de ícones à vista bate com a conta de "O espaço" (± 1). Em 2560, as leituras não ficam compactas.
 - **SC-003** Um item de bandeja aparece e some em até 1 s depois de o app registrar ou sair (medido pelo
-  `hud dump` a cada 100 ms na `check-021`).
+  `hud dump` a cada 100 ms na `check-021`). Com 6 itens, um deles trocando ícone e status a cada segundo e
+  outro trocando o tooltip a cada segundo: nenhum ícone muda de caixa no `hud dump` e a barra não redesenha
+  pelo tooltip (rajada do `lab/burst` sem mudança fora do ícone que trocou). Reiniciando o shell com o
+  `sni-test` nos dois modos e o `nm-applet` no ar, o resultado de cada um fica registrado (FR-008).
 - **SC-004** O menu do app abre em até 150 ms depois do clique direito quando o app responde na hora, e o anel
   aparece em até 150 ms quando não responde. Com um menu que nunca responde, o relógio da barra continua
-  mudando a cada segundo (medido em rajada do `lab/burst`).
+  mudando a cada segundo (medido em rajada do `lab/burst`). Com duas telas, a segunda em x ≠ 0, o menu abre
+  com a borda de cima a menos de 2 px da barra e horizontalmente dentro da caixa do ícone ou encostado na borda
+  direita daquela tela (`hud dump`).
 - **SC-005** Play/pause chega no player em até 300 ms (o `playerctl status` muda), em 10 cliques seguidos sem
   falha. Com um player tocando e o painel fechado, o CPU do shell sobe no máximo 1 ponto percentual em relação
-  a sem player (média de 60 s, relatório do `lab/perf`).
+  a sem player (média de 60 s, relatório do `lab/perf`). Com dois `mpris-fake`, o segundo emitindo eventos a
+  cada 2 s por 1 min, o bloco não sai do primeiro; depois de um seek, as leituras do progresso nos 3 s
+  seguintes nunca ficam antes do ponto pedido; nos modos de capa (mesma URL, apagada, não quadrada) e de
+  artista tarde, o `hud dump` e o screenshot mostram o esperado. Smoke com Firefox e Chromium: pausa pelo botão
+  e some parado e sem título.
 - **SC-006** Clima: com o `weather-fake`, o valor aparece em até 2 s depois de escolher a cidade; em 1 h com
   o intervalo normal, saem exatamente 4 pedidos de previsão; sem cidade ou com Weather Off, 0 pedidos em 30
   min; o log do servidor nunca mostra outro dado além de coordenadas, variáveis e unidade (ou o nome, na
-  busca).
+  busca), e o User-Agent é o do produto, igual em todos os pedidos. Depois de mudar 5 outras opções da Top
+  bar, rodar `settings reset` numa delas e reiniciar o shell duas vezes, a cidade é a mesma. Com o servidor
+  respondendo −0,3, a barra mostra "0°C".
 - **SC-007** Clima sem rede por 2 h (servidor fora do ar): o último valor fica, a marca de "velho" aparece
   depois de 1 h, o `ui.log` tem 1 aviso só, e quando o servidor volta o valor novo aparece em até 1 min depois
   da tentativa seguinte.
@@ -632,6 +723,10 @@ exceção: sem ela o clima não aparece, e ela é coberta pela US4.
 - **SC-010** Homologação do dono, depois da release que trouxer a spec: Steam e Discord na bandeja da máquina
   dele, com o menu funcionando; o navegador (ou outro player) no bloco de mídia; o clima da cidade dele no
   centro.
+- **SC-011** Memória: num teste longo da `check-021` (1 h; 500 ciclos de abrir e fechar o menu da bandeja, a
+  lista do `+N`, o painel da mídia e o cartão do clima, com troca de faixa e de capa a cada ciclo), o RSS do
+  shell no fim fica a no máximo 10% (ou 20 MB, o que for maior) do RSS depois do primeiro ciclo, e com os
+  painéis fechados o `hud dump` diz que nenhum deles existe (serpantinum #505). Medido no `lab/perf`.
 
 ## Assumptions
 
