@@ -18,9 +18,17 @@ uma pasta de sons ([`docs/sons-do-jogo.md`](docs/sons-do-jogo.md)).
 
 - Arch Linux ou um derivado.
 - Hyprland 0.56 ou mais novo, com a config em Lua (`~/.config/hypr/hyprland.lua`).
+- Quickshell 0.3.1 ou mais novo (a 0.3.1 corrigiu quedas da tela de bloqueio e do PAM). Com o
+  `quickshell-git`, que não diz a versão ao pacman, o instalador avisa e segue.
 
-O instalador confere o resto (o Quickshell, o Qt e as outras dependências do shell) e pergunta antes
-de instalar qualquer pacote.
+O instalador confere o resto pela lista de [`system/deps`](system/deps): o Qt 6 e os módulos dele, o
+som (PipeWire, WirePlumber), o `uwsm`, o `curl` e o `libnotify`. Opcionais: o `brightnessctl` (teclas de
+brilho), o `power-profiles-daemon` (perfil de energia), o `hyprsunset` (luz noturna), o `kitty`
+(terminal do "Update now"), o NetworkManager (Wi-Fi em SYSTEM › Network) e o BlueZ com o `bluez-utils`
+(SYSTEM › Bluetooth). Ele pergunta antes de instalar qualquer pacote, e uma versão velha demais ele
+não troca: só diz que é preciso atualizar o sistema.
+
+A interface, por enquanto, é só em inglês. Outros idiomas, a começar pelo português, vêm depois.
 
 ## Instalar
 
@@ -52,12 +60,17 @@ bash <(curl -fsSL https://github.com/TauilDiego/YoRHa-Shell/releases/latest/down
 | Comando | O que faz |
 |---|---|
 | `yorha status` | Mostra a versão instalada, o canal e de onde vêm as versões |
+| `yorha version` | Mostra só a versão em uso |
 | `yorha update` | Traz a versão nova, se houver |
+| `yorha update --check` | Só diz se há versão nova (`--json` pra scripts), sem baixar nada |
 | `yorha rollback` | Volta pra versão anterior, com o estado de antes |
 | `yorha channel` | Mostra o canal: `stable` (o padrão) ou `testing` |
 | `yorha channel stable\|testing` | Troca o canal. No `testing` chegam também as versões de teste (pré-releases), que podem ter mais problemas |
 | `yorha boot-login install` | Põe as telas de boot (Plymouth) e de login (SDDM). Pede `sudo` e faz backup do que troca |
 | `yorha boot-login uninstall` | Tira as telas de boot e de login e volta o backup |
+| `yorha boot-login status` | Mostra o que as telas de boot e de login trocaram no sistema. Pede `sudo` |
+| `yorha shell restart` | Reinicia o shell, na versão em uso (também de um TTY, com a sessão trancada) |
+| `yorha shell start` | Sobe o shell; a linha do `hyprland.lua` já faz isso no login |
 | `yorha uninstall` | Tira o YoRHa-Shell. A sua config em `~/.config/yorha-shell` fica |
 
 - **Versão nova:** o shell confere 30 s depois de subir e depois a cada hora. Quando sai uma, uma
