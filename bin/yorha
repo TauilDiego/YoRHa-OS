@@ -98,7 +98,7 @@ update_fetch() {
     tar -xzf "$dl/$pkg" -C "$tmp" --strip-components=1
     # The list of what is missing and what works without it goes to the person, before the question
     # (until 09.11 it went to /dev/null and only the bare [y/N] showed); "all installed" stays quiet.
-    yorha_deps_ensure "$tmp/system/deps" quiet || yorha_say "a dependency of $v is missing (see: $YORHA_CMD status)"
+    yorha_deps_ensure "$tmp/system/deps" quiet || yorha_say "a dependency of $v is missing or too old (see above)"
     yorha_prepare "$tmp"
     test_stop unpacked
     mv -T "$tmp" "$YORHA_HOME/versions/$v"
