@@ -4,7 +4,7 @@
 
 **Created**: 01.12.2026
 
-**Status**: Rascunho do agente U95, pra revisão do coordenador. Ainda não foi ao dono. Pela regra "release
+**Status**: Rascunho revisado pelo coordenador (01.12), aguardando a aprovação do dono. Pela regra "release
 primeiro" (01.11), esta spec pode ser aprovada antes da 0.1.0, mas o código só começa depois dela.
 
 **Input**: plano dado ao dono em 01.12: depois da 0.1.0, a primeira feature é "bandeja + mídia na barra".
@@ -170,8 +170,10 @@ próxima/anterior chegam no log.
 2. **Given** o painel, **When** clico em próxima ou anterior, **Then** o player recebe Next ou Previous.
    Um botão que o player não aceita fica apagado. **Evidência:** log do `mpris-fake`, screenshot.
 3. **Given** a faixa tocando, **When** o painel está aberto, **Then** o progresso anda a cada segundo; com
-   o painel fechado, nada pergunta a posição. **Evidência:** `hud dump` duas vezes com 2 s; o log do
-   `mpris-fake` sem leituras de posição com o painel fechado.
+   o painel fechado, nenhum relógio da mídia roda. **Evidência:** `hud dump` duas vezes com 2 s (a posição
+   muda); com o painel fechado, o `hud dump` mostra o relógio da posição parado, e o CPU fica no limite da
+   SC-005. (O Quickshell calcula a posição na leitura, sem perguntar ao player a cada vez, então o log do
+   `mpris-fake` não serve de prova aqui.)
 4. **Given** dois players, **When** troco na linha de escolha, **Then** o bloco e o painel passam a mostrar
    o escolhido, e a escolha vale enquanto ele existir. **Evidência:** `hud dump`.
 5. **Given** um player que aceita `Seek`, **When** clico no `Meter`, **Then** a música pula pra aquele
@@ -205,9 +207,10 @@ pessoa não quer ver pode ser escondido em SYSTEM.
 
 ### User Story 5 - Ajustes da bandeja e da mídia (Priority: P3)
 
-Em SYSTEM, uma categoria nova, Top bar, junta as escolhas: mostrar a bandeja, o estilo dos ícones, onde fica
-a mídia, o estilo da capa e os ícones escondidos. Cada alternativa de desenho é uma opção trocada na hora,
-com a recomendada como padrão (regra do projeto).
+Em SYSTEM, uma categoria nova, Top bar (como a Pause menu já existe pro menu de pausa), junta tudo da barra:
+a altura e o contraste (que saem de Appearance), mostrar a bandeja, o estilo dos ícones, onde fica a mídia,
+o estilo da capa e os ícones escondidos. Cada alternativa de desenho é uma opção trocada na hora, com a
+recomendada como padrão (regra do projeto).
 
 **Why this priority**: Os padrões já servem; as opções são pra quem quer outra coisa.
 
@@ -230,7 +233,7 @@ com a recomendada como padrão (regra do projeto).
 - **Nenhum player, ou todos parados (Stopped):** o bloco de mídia some. Pausado continua visível, com ▶.
 - **Vários players:** o bloco mostra o que está tocando; se mais de um toca, o que começou por último; se
   nenhum toca, o último pausado. A escolha feita no painel (US3) manda enquanto aquele player existir.
-- **Navegador com várias abas tocando:** cada aba é um player; vale a regra acima.
+- **Navegador tocando:** vale o que o navegador publicar (um player só, ou um por aba); a regra acima decide.
 - **Player sem título:** mostra o nome do player (`identity`, ex. "Spotify"). Sem artista: só o título.
 - **Capa que não carrega** (arquivo some, endereço remoto falha): o quadrado do jogo no lugar, sem erro no log.
 - **App que some** com o menu ou a dica abertos: o menu ou a dica fecham, o ícone sai, nenhum erro de QML.
@@ -246,8 +249,8 @@ com a recomendada como padrão (regra do projeto).
 - **Menu que nunca responde:** depois de 3 s, a janela diz "No answer from the app." e fecha com Esc. A barra
   nunca trava (o relógio continua andando).
 - **Item sem menu** (`hasMenu` falso): clique direito não faz nada, pra não abrir janela sem querer.
-- **Outro vigia da bandeja já no ar** (Serpantinum ou Waybar junto, no caminho "lado a lado" da migração do
-  dono): os ícones aparecem nos dois; nada quebra.
+- **Outro vigia da bandeja já no ar** (Waybar ou outro shell rodando junto, no caminho "lado a lado" de quem
+  está migrando): os ícones aparecem nos dois; nada quebra.
 - **Apps antigos de bandeja XEmbed** (Wine, alguns apps velhos): não aparecem. Quem quiser usa um tradutor
   como o `snixembed`, por conta própria (fica de fora).
 - **Duas telas:** bandeja e mídia em todas as barras (cada monitor tem a sua). O menu abre na tela do clique.
@@ -304,8 +307,9 @@ com a recomendada como padrão (regra do projeto).
   (`canRaise`).
 - **FR-017** A capa segue a opção Cover: Ink (duotone, padrão) ou Original color. Capa que falha vira o
   quadrado do jogo.
-- **FR-018** A posição só é lida (um pedido por segundo) enquanto o painel está aberto. Com ele fechado, nada
-  da mídia roda em laço.
+- **FR-018** O progresso só é acompanhado (atualizado uma vez por segundo) enquanto o painel está aberto. Com
+  ele fechado, nada da mídia roda em laço: nenhum relógio, nenhuma animação. O `hud dump` diz se o relógio da
+  posição está rodando.
 - **FR-019** A opção Now playing escolhe onde o bloco fica: Right (padrão, à esquerda da bandeja), Center (no
   lugar do título da janela, enquanto houver mídia) ou Off.
 
@@ -323,9 +327,10 @@ com a recomendada como padrão (regra do projeto).
 
 **Ajustes, fixtures e limites**
 
-- **FR-023** SYSTEM ganha a categoria Top bar com: Tray (On/Off, padrão On), Tray icons (Ink / Original
-  color, padrão Ink), Hidden icons (FR-012), Now playing (Right / Center / Off, padrão Right) e Cover (Ink /
-  Original color, padrão Ink). Top bar height e Bar contrast ficam onde estão (Appearance).
+- **FR-023** SYSTEM ganha a categoria Top bar, logo depois de Appearance, com: Top bar height e Bar contrast
+  (as linhas de hoje, que saem de Appearance com as mesmas chaves, sem migração de valor), Tray (On/Off,
+  padrão On), Tray icons (Ink / Original color, padrão Ink), Hidden icons (FR-012), Now playing (Right /
+  Center / Off, padrão Right) e Cover (Ink / Original color, padrão Ink).
 - **FR-024** Os serviços de bandeja e mídia aceitam fixture (domínios `tray` e `media`), nos dois perfis.
   Com fixture, nada é lido do D-Bus e nenhum comando sai pros apps.
 - **FR-025** Nada desta spec chama `hyprctl` nem o compositor direto, instala pacote ou edita config da
@@ -366,12 +371,12 @@ com a recomendada como padrão (regra do projeto).
 - **SC-007** `lab/check-021` PASS nos perfis 1080 e hidpi; check-003, check-019 e as checks da barra sem FAIL
   novo; `ui.log` sem WARN/ERROR novo.
 - **SC-008** Homologação do dono, depois da release que trouxer a spec: Steam e Discord na bandeja da máquina
-  dele, com o menu funcionando, e o Spotify (ou o navegador) no bloco de mídia.
+  dele, com o menu funcionando, e o navegador (ou outro player) no bloco de mídia.
 
 ## Assumptions
 
-- Os apps que importam pro dono (Steam, Discord, Spotify, navegadores) publicam SNI e MPRIS, como fazem hoje
-  no Serpantinum dele.
+- Os apps de bandeja instalados na máquina do dono (Steam, Discord, EasyEffects; conferido no `pacman -Q` em
+  01.12) publicam SNI, e o navegador dele publica MPRIS, como faziam no Serpantinum.
 - A imagem do lab pode ganhar `python-gobject` (ou equivalente) e `playerctl` pros programas de teste; isso é
   do lab, não do produto.
 - A barra continua uma faixa só, sem segunda linha. A mídia compacta e a bandeja cabem nela.
