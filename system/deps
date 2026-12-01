@@ -22,5 +22,5 @@ power-profiles-daemon     optional  the power profile in SYSTEM (power saver, ba
 hyprsunset                optional  night light (Display › Night light)
 kitty                     optional  the terminal of "Update now" (any terminal in shell.json works)
 networkmanager            optional  Wi-Fi in SYSTEM › Network (networks, connect, forget, airplane mode); the cable shows without it
-bluez                     optional  SYSTEM › Bluetooth (the bluetooth service must be enabled: systemctl enable --now bluetooth)
-bluez-utils               optional  pairing with a code in SYSTEM › Bluetooth (bluetoothctl); devices without a code pair without it
+bluez                     optional  SYSTEM › Bluetooth (with the bluetooth service enabled)
+bluez-utils               optional  pairing with a code in SYSTEM › Bluetooth (bluetoothctl)
