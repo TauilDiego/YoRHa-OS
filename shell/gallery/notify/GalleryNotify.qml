@@ -246,10 +246,7 @@ Rectangle {
                             instant: true
                             position: tile.modelData
                             topInset: Tokens.px(68 + (tile.modelData === "top" ? 0 : 12), s)
-                            // Top band shows one at a time (the owner's decision of 09.11).
-                            items: tile.modelData === "top" ? [
-                                { key: "a", id: 1, entry: root.normal, speaker: root.normal.app, count: 1 }
-                            ] : [
+                            items: [
                                 { key: "a", id: 1, entry: root.normal, speaker: root.normal.app, count: 1 },
                                 { key: "b", id: 2, entry: root.actions, speaker: root.actions.app, count: 1 }
                             ]
