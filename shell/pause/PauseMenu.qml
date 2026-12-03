@@ -373,6 +373,7 @@ PopupWindow {
             extraKeys: [{ key: Strings.pause.keyTab, label: Strings.pause.nextTab }]
             category: root.systemCategory
             onCategoryChanged: root.systemCategory = category
+            onLeaving: root.leaving()
             onCloseRequested: root.closeRequested()
 
             function enter(): void {

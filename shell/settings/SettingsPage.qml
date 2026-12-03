@@ -34,6 +34,7 @@ FocusScope {
     property bool stretch: false
 
     signal closeRequested()
+    signal leaving()                             // the close that follows is an action's (as APPS's)
 
     readonly property var cats: SettingsModel.visibleCategories     // spec 019 (FR-045)
     readonly property var cat: cats.length > 0 ? cats[Math.max(0, Math.min(category, cats.length - 1))] : null
@@ -219,8 +220,11 @@ FocusScope {
     function activateOption(o: var): void {
         if (SettingsModel.opensPopup(o) && !SettingsModel.isDimmed(catId, o.id))
             openChoice();
-        else
-            SettingsModel.activate(catId, o.id);
+        else if (SettingsModel.activate(catId, o.id)) {
+            // Something opened outside the shell (a terminal): close the menu, as APPS does.
+            leaving();
+            closeRequested();
+        }
     }
 
     // "" on success, else why not.

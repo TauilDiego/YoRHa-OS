@@ -479,12 +479,14 @@ Singleton {
             Sounds.play("change");               // spec 013, front D: after the set, at the new volume
     }
 
-    // Enter: toggle flips; choice advances, wrapping; action shows its note for a while.
-    function activate(catId: string, optId: string): void {
+    // Enter: toggle flips; choice advances, wrapping; action shows its note for a while. True when the
+    // action opened something outside the shell (Update now's terminal): the menu closes then.
+    function activate(catId: string, optId: string): bool {
         const opt = find(catId, optId);
         if (!opt || isDimmed(catId, optId))
-            return;
+            return false;
         const v = value(catId, optId);
+        let left = false;
         if (opt.type === "toggle") {
             set(catId, optId, !v);
             Sounds.play("change");               // spec 013, front D
@@ -496,10 +498,10 @@ Singleton {
         } else if (opt.type === "action") {
             Sounds.play("confirm");              // spec 013, front D
             if (opt.updates === "now")           // spec 014: the terminal runs `yorha update`
-                Updater.updateNow();
+                left = Updater.updateNow() === "ok";
             if (opt.action === "pause-tab") {    // spec 018: SYSTEM › Display › Arrange displays…
                 openTab(String(opt.tab));
-                return;
+                return false;
             }
             // spec 013, front D: an action with `clears` saves "" for that setting (Sound › Use
             // ours: the sound folder back to the built-in sounds, even over a shell.json folder).
@@ -514,6 +516,7 @@ Singleton {
             if (l && typeof l.src.activate === "function" && l.src.activate(l.key))
                 Sounds.play("confirm");
         }
+        return left;
     }
 
     // A click on a slider's track: `v` is the clicked fraction, 0–1.
