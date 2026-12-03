@@ -4,10 +4,7 @@
 
 **Created**: 01.12.2026 · **Reescrita**: 03.12.2026
 
-**Status**: Rascunho, reescrito em 03.12 com as decisões do dono de 02.12 sobre a barra e enxugado na
-rodada 03.12 (e) (sem música, sem widgets, sem STATUS e sem LOG na barra). Aguarda a aprovação do dono.
-Pela regra "release primeiro" (01.11), a spec pode ser aprovada antes da 0.1.0, mas o código só começa
-depois dela.
+**Status**: Aprovada pelo dono em 03.12.2026 (ajustes depois do uso no dia a dia). Código só depois da 0.1.0.
 
 **Input**: plano dado ao dono em 01.12: depois da 0.1.0, a primeira feature é "bandeja + mídia na barra". No
 mesmo dia, o dono pediu o layout novo: "esquerda fica os workspaces, no meio fica hora e clima, e na direita
@@ -1131,6 +1128,11 @@ recomendação do coordenador era (a).
 
 Os IDs que saíram ficam como lacunas ("movido para a spec dos widgets" ou "removido pelo dono"), sem
 renumerar. O texto completo está em `para-spec-widgets.md`, nesta pasta.
+
+### Session 2026-12-03 (f) (aprovação)
+
+- Q: A spec está aprovada? → A: "specs têm minha aprovação. depois de usar no dia a dia eu vejo ajustes."
+  Aprovada em 03.12.2026; os ajustes vêm depois do uso no dia a dia. Código só depois da 0.1.0.
 
 ### Itens pro plano (não bloqueiam; não há item a confirmar com o dono)
 
