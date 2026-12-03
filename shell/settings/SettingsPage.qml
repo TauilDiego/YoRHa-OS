@@ -628,6 +628,7 @@ FocusScope {
         // spec 020: with a pane, only the rows' height; the live list takes the rest
         height: root.pane ? Math.min(fitHeight(root.bottomY - y), root.opts.length * pitch - (pitch - rowH) + 2 * railRoom) : fitHeight(root.bottomY - y)
         s: root.s
+        setKey: root.catId
         options: root.opts
         values: root.values
         dims: root.dims
@@ -665,6 +666,7 @@ FocusScope {
         visible: root.pane !== null
         s: root.s
         caption: root.pane?.caption ?? ""
+        setKey: root.cat?.pane ?? ""
         rows: root.pane?.rows ?? []
         busy: root.pane?.busy ?? false
         emptyText: root.pane?.emptyText ?? ""

@@ -12,13 +12,22 @@ import ".."
 //   options: the category's options; values / dims: maps option id → value / dimmed.
 //   focused: false → no row is highlighted (the options column without the focus).
 // spec 013 (front A): enter(delay, kiteAt) is the cascade over the rows in view (FR-005, as the
-// CursorList's). When the options change to another set (another category), the new rows come in
-// as the game's sublist (FR-008): hidden when made, then OptionRow.enterLevel, levelStep apart.
+// CursorList's). When the options change to another set (another category, `setKey`), the rows come
+// in as the game's sublist (FR-008): OptionRow.enterLevel, levelStep apart.
+// The rows are kept: row i always draws options[i], and a new `options` array only re-binds them
+// (a provider's value, a live list that re-sorts or grows by one). A row is made only when the list
+// is longer than it ever was; the rows past `count` wait hidden for the next longer set. A Repeater
+// over the array itself re-made every row on every change: a scan that moves 40 networks one by one
+// made ~1000 rows in a second, froze the page for 1–2 s and left hundreds of MB behind
+// (fix-settings-troca-rapida).
 Item {
     id: root
 
     property real s: 1
     property var options: []
+    // Which set the rows show (the page's category, the live list's pane): a new one comes in as a
+    // sublist (FR-008); a change inside the same set (values, re-sorting) never moves the rows.
+    property string setKey: ""
     property var values: ({})
     property var dims: ({})
     property int currentIndex: 0
@@ -44,7 +53,7 @@ Item {
         leaving = false;
         let d = delay, end = 0;
         const first = Math.round(scrollY / Math.max(1, pitch)) || 0;
-        for (let i = 0; i < rows.count; i++) {
+        for (let i = 0; i < shown; i++) {
             const row = rows.itemAt(i) as OptionRow;
             if (!row)
                 continue;
@@ -59,15 +68,25 @@ Item {
         return { next: d, end: end };
     }
 
-    // The ids of the options shown, and of the last set that came in.
-    readonly property string optionsKey: (options ?? []).map(o => String(o?.id ?? "")).join("|")
+    // The set that came in last; a new one (shown, with motion) runs levelIn once the rows are synced.
     property string shownKey: ""
     property bool levelArmed: false
-    Component.onCompleted: shownKey = optionsKey
-    function rowMade(row: OptionRow): void {
-        if (shownKey === optionsKey || !visible || Tokens.instant)
+    Component.onCompleted: {
+        shownKey = setKey;
+        sync();
+    }
+    function sync(): void {
+        while (slots.count < count)
+            slots.append({ slot: slots.count });
+        if (shownKey === setKey)
             return;
-        row.arrive = 0;
+        if (!visible || Tokens.instant) {
+            shownKey = setKey;
+            return;
+        }
+        // Hidden in this same frame (the new texts never flash in), then levelIn staggers them in.
+        for (let i = 0; i < shown; i++)
+            (rows.itemAt(i) as OptionRow)?.hide();
         if (!levelArmed) {
             levelArmed = true;
             Qt.callLater(root.levelIn);
@@ -75,10 +94,10 @@ Item {
     }
     function levelIn(): void {
         levelArmed = false;
-        shownKey = optionsKey;
+        shownKey = setKey;
         const first = Math.round(scrollY / Math.max(1, pitch)) || 0;
         let k = 0;
-        for (let i = 0; i < rows.count; i++) {
+        for (let i = 0; i < shown; i++) {
             const row = rows.itemAt(i) as OptionRow;
             if (!row)
                 continue;
@@ -88,12 +107,19 @@ Item {
                 row.enterLevel(k++ * Tokens.motion.levelStep);
         }
     }
-    onVisibleChanged: if (!visible) shownKey = optionsKey
+    // A row made while a level-in waits starts hidden too.
+    function rowMade(row: OptionRow): void {
+        if (levelArmed)
+            row.hide();
+    }
+    onVisibleChanged: if (!visible) shownKey = setKey
 
     // The row at `index` (OptionRow), e.g. for its geometry; null when out of range.
     function rowAt(index: int): var {
-        return rows.itemAt(index);
+        return index >= 0 && index < count ? rows.itemAt(index) : null;
     }
+    // The rows made that draw an option (the others wait hidden).
+    readonly property int shown: Math.min(rows.count, count)
 
     // How many whole rows fit; a parent that wants no partial row sizes the list with fitHeight().
     readonly property int visibleRows: Math.max(1, Math.floor((height - 2 * railRoom + pitch - rowH) / pitch))
@@ -150,6 +176,14 @@ Item {
         onWheel: event => root.wheelBy(event.angleDelta.y)
     }
     onOptionsChanged: {
+        const fresh = shownKey !== setKey;
+        sync();
+        if (fresh)
+            topRow = 0;
+        follow();
+    }
+    onSetKeyChanged: {
+        sync();
         topRow = 0;
         follow();
     }
@@ -167,19 +201,25 @@ Item {
             width: root.width - x - root.shadowRoom
             spacing: Tokens.px(Tokens.space.listItemGap, root.s)
 
+            // One slot per row ever needed, only grown (sync): the rows stay made.
+            ListModel {
+                id: slots
+            }
+
             Repeater {
                 id: rows
-                model: root.options
+                model: slots
 
                 OptionRow {
-                    required property var modelData
                     required property int index
+                    readonly property var entry: root.options[index] ?? null
 
+                    visible: index < root.count
                     width: column.width
                     s: root.s
-                    option: modelData
-                    value: root.values[modelData?.id] ?? null
-                    dimmed: root.dims[modelData?.id] === true
+                    option: entry ?? ({})
+                    value: root.values[entry?.id] ?? null
+                    dimmed: root.dims[entry?.id] === true
                     focused: root.focused && index === root.currentIndex
 
                     Component.onCompleted: root.rowMade(this)

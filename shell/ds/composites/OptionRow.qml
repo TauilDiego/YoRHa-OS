@@ -67,6 +67,12 @@ Item {
     property real arrive: 1
     opacity: arrive
     transform: Translate { x: -Math.round((1 - root.arrive) * Tokens.motion.levelDx * root.s) }
+    // Hidden at the start of the level-in (OptionList.sync), until enterLevel runs.
+    function hide(): void {
+        arriveAnim.stop();
+        if (!Tokens.instant)
+            arrive = 0;
+    }
     function enterLevel(delay: int): void {
         arriveAnim.stop();
         if (Tokens.instant) {
