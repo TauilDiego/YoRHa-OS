@@ -26,6 +26,7 @@ partida.
 | 01.12 | Primeira versão: relógio e clima no centro, bandeja e mídia à direita, clima pelo Open-Meteo. Revisão do coordenador: leituras compactas quando a direita aperta. Armadilhas da pesquisa de campo viram requisitos e testes. |
 | 02.12 | Decisões do dono: sem medidores de uso na barra; ícones de estado com janelinhas (animação do menu, sem escurecer); ícones em tinta; música é widget; gaveta com setinha no lugar do `+N`; teclas de mídia na config da pessoa. |
 | 03.12 | Esta reescrita. **Saem:** as leituras CPU/RAM/VOL/BAT, as leituras compactas, o `+N` e sua lista, a lista Hidden icons, a pergunta 4 antiga (o que cede primeiro) e as perguntas 2, 3 e 5 antigas (respondidas). **Entram:** ícones de estado (US6), a janelinha como peça comum (seção "A janelinha", FR-016 a FR-024), a gaveta da bandeja e a janelinha TRAY (US3), widgets Bar/Drawer/Off, as janelinhas SOUND, NETWORK, BLUETOOTH e POWER (US7) e DATE, LOG e UPDATE (US9). **Ficam:** relógio e clima fixos no meio; bandeja com o menu do app; play/pause com texto que rola; clima pelo Open-Meteo; painel da mídia (agora a janelinha MEDIA); cartão de previsão (agora dentro da DATE); a categoria Top bar; as armadilhas de 01.12. Os FR foram renumerados (tabela em Clarifications). |
+| 03.12 (b) | As janelinhas de estado (SOUND, NETWORK, BLUETOOTH e POWER, a US7) vão para a spec 023, com os FR-063 a FR-067, a armadilha do pareamento, a parte das listas de redes e aparelhos da SC-008 e os casos de borda só delas. Os IDs ficam como lacunas ("movido para a 023"), sem renumerar. A pergunta 3 saiu (respondida: 023). **Ficam aqui:** a janelinha como peça comum (FR-016 a FR-024), os ícones de estado (US6), que até a 023 existir abrem a categoria no SYSTEM, e as janelinhas TRAY, MEDIA, DATE, LOG e UPDATE. |
 
 ## Contexto
 
@@ -93,8 +94,8 @@ Lido nos `.qmltypes`, sem rodar nada.
   `togglePlaying()`, `next()`, `previous()`, `seek()`, `raise()`. O `position` não avisa quando muda: quem
   mostra o progresso precisa reler de tempos em tempos.
 - Estado (som, rede, Bluetooth, energia, layout do teclado): já chega pelos serviços que a 019 criou pras
-  categorias Sound, Network, Bluetooth e Power do SYSTEM. Os ícones e as janelinhas leem desses mesmos
-  serviços; nada novo é lido do sistema.
+  categorias Sound, Network, Bluetooth e Power do SYSTEM. Os ícones leem desses mesmos serviços (e, na
+  spec 023, as janelinhas de estado); nada novo é lido do sistema.
 - Clima: o Quickshell não tem serviço. Vem do Open-Meteo por HTTPS (ver "O clima").
 
 ### A janelinha
@@ -160,7 +161,7 @@ demoram ou não respondem: aqui isso vira requisito (FR-032).
 
 Fontes: a pesquisa de campo de 01.12 (relatório privado, tabela "As armadilhas que cada spec deve cobrir") e
 a pesquisa das janelinhas de 02.12 (Omarchy no commit 874548a e os outros shells). Cada linha virou requisito
-ou teste, citado ao lado.
+ou teste, citado ao lado. As que só valem pras janelinhas de estado foram com elas para a 023.
 
 | Área | Armadilha | Onde a spec cobre | Issue |
 |---|---|---|---|
@@ -175,7 +176,6 @@ ou teste, citado ao lado.
 | Janelinha | Painel fica aberto por cima da tela de bloqueio | FR-019 | [omarchy #11234](https://github.com/omacom/omarchy/issues/11234) |
 | Janelinha | Abrir no hover sem atraso irrita; usuários pedem clique | FR-018 (clique é o padrão) | [caelestia #372](https://github.com/caelestia-dots/shell/issues/372), [caelestia #1019](https://github.com/caelestia-dots/shell/issues/1019) |
 | Estado | Painel de energia em desktop sem bateria entra em laço | FR-011 | [omarchy #8536](https://github.com/omacom/omarchy/issues/8536) |
-| Estado | Bluetooth não pareia aparelho com código (sem agente) | FR-066 (parear fica no SYSTEM) | [omarchy #8485](https://github.com/omacom/omarchy/issues/8485) |
 | Mídia | O bloco pula pra outro player quando um app qualquer emite evento | FR-044 | [end-4 #3099](https://github.com/end-4/dots-hyprland/issues/3099), [caelestia #1351](https://github.com/caelestia-dots/shell/issues/1351) |
 | Mídia | Posição consultada em laço, em dobro | FR-047 | [end-4 #3569](https://github.com/end-4/dots-hyprland/issues/3569) |
 | Mídia | Progresso volta a zero depois do seek | FR-045 | [caelestia #1485](https://github.com/caelestia-dots/shell/issues/1485), [noctalia #3724](https://github.com/noctalia-dev/noctalia/issues/3724) |
@@ -191,8 +191,8 @@ ou teste, citado ao lado.
 ## Princípios
 
 - **II (sistema visual).** Bandeja e mídia só leem o que os apps publicam no D-Bus e mandam os comandos que
-  eles oferecem. Os ícones e as janelinhas de estado leem e mudam som, rede, Bluetooth e energia em tempo de
-  execução, pelos serviços da 019, como o princípio II permite desde a 2.2.0; nada é instalado e nenhum
+  eles oferecem. Os ícones de estado leem som, rede, Bluetooth e energia (e o do som muda o volume e o mudo) em
+  tempo de execução, pelos serviços da 019, como o princípio II permite desde a 2.2.0; nada é instalado e nenhum
   arquivo do sistema ou config pessoal é editado. As teclas de mídia continuam na config da pessoa.
 - **II e os pedidos de rede do clima.** A constituição não tem regra própria sobre o shell fazer pedidos de
   rede. O clima é da experiência (o dono pediu, a barra mostra), e não é um serviço instalado no sistema: são
@@ -412,8 +412,8 @@ do servidor mostra só as coordenadas nos pedidos.
 
 No canto direito, em tinta: o layout do teclado (só com mais de um), rede, Bluetooth, som e bateria com o
 número. Cada ícone muda com o estado (nível do Wi-Fi, mudo, carregando, bateria baixa). A roda em cima do som
-muda o volume; o clique direito silencia. O clique abre a janelinha daquele ícone (US7); enquanto a US7 não
-existir, abre a categoria dele no SYSTEM.
+muda o volume; o clique direito silencia. O clique abre a janelinha daquele ícone (spec 023); enquanto a 023
+não existir, abre a categoria dele no SYSTEM.
 
 **Why this priority**: Volume e bateria saem da barra como leituras; sem os ícones, a pessoa perderia essa
 informação.
@@ -442,41 +442,11 @@ serviço de som lê.
 
 ---
 
-### User Story 7 - Janelinhas de som, rede, Bluetooth e energia (Priority: P2)
+### User Story 7 - Movida para a 023
 
-Clicar num ícone de estado abre a janelinha dele, com a animação do menu e sem escurecer a tela: SOUND
-(volume, saída, mudo, microfone), NETWORK (Wi-Fi, avião, redes por perto, senha na própria janelinha),
-BLUETOOTH (ligar, aparelhos, conectar) e POWER (bateria, perfil, Never sleep, brilho, luz noturna). Clicar
-noutro ícone, ou Tab, troca de janelinha como se troca de aba no menu.
-
-**Why this priority**: É o pedido do dono de 02.12, mas o SYSTEM já faz tudo isso; as janelinhas são o
-atalho do dia a dia.
-
-**Independent Test**: Com os simuladores da check-019, cada janelinha abre embaixo do seu ícone, mostra o
-estado atual e muda o sistema pelos mesmos serviços do SYSTEM.
-
-**Acceptance Scenarios**:
-
-1. **Given** nenhuma janelinha aberta, **When** clico no ícone de som, **Then** a SOUND abre embaixo dele com
-   a grade, os triângulos e a montagem, e o fundo fora do cartão não muda de cor. **Evidência:** sequência de
-   screenshots (`lab/burst`) e comparação de pixels fora do cartão antes e depois.
-2. **Given** a SOUND aberta, **When** arrasto o medidor de volume ou uso ←→ na linha, **Then** o volume muda
-   de 5 em 5 e o ícone acompanha; **When** giro a roda dentro da janelinha, **Then** só a lista rola, o
-   volume não muda (omarchy #17105). **Evidência:** volume lido no lab e `hud dump`.
-3. **Given** a SOUND aberta, **When** clico no ícone de rede (ou aperto Tab), **Then** a moldura desliza até
-   ele e a NETWORK entra, sem triângulos. **Evidência:** `lab/burst` e `hud dump` (`popup.kind`).
-4. **Given** a NETWORK, **When** escolho uma rede com senha, **Then** a linha vira um campo de senha (pontos,
-   sem som), Enter conecta (o anel durante a espera) e o resumo e o ícone mudam. **Evidência:** screenshot e
-   o estado da rede no simulador.
-5. **Given** a BLUETOOTH, **When** clico num aparelho pareado, **Then** ele conecta ou desconecta (anel
-   durante a espera); `Pair a device ▸` abre SYSTEM › Bluetooth. **Evidência:** simulador e screenshot.
-6. **Given** a POWER, **When** mudo Profile, Never sleep, Brightness ou Night light, **Then** o efeito é o
-   mesmo da linha equivalente do SYSTEM. **Evidência:** o que a check-019 já lê pra cada linha.
-7. **Given** qualquer janelinha aberta, **When** aperto Esc, clico fora (também noutra tela) ou clico no mesmo
-   ícone, **Then** ela fecha com os triângulos, e o clique fora não passa pro app de baixo. **Evidência:**
-   `hud dump` e log do app de teste embaixo (nenhum clique recebido).
-8. **Given** Reduce motion, **When** abro, troco e fecho, **Then** tudo acontece na hora. **Evidência:**
-   `lab/burst`.
+As janelinhas de som, rede, Bluetooth e energia (SOUND, NETWORK, BLUETOOTH e POWER) viraram a spec
+`023-janelinhas-de-estado`. Aqui fica a peça que elas usam (seção "A janelinha", FR-016 a FR-024) e os ícones
+que as abrem (US6).
 
 ---
 
@@ -581,13 +551,12 @@ exceção: sem ela o clima não aparece, e ela é coberta pela US5.
   janelinha existe por vez, em todas as telas juntas.
 
 **Ícones de estado**
-- **Sem bateria, sem adaptador Bluetooth:** o ícone não existe (FR-011), e a janelinha dele não abre por
-  atalho.
+- **Sem bateria, sem adaptador Bluetooth:** o ícone não existe (FR-011).
 - **Volume acima de 100%** (o serviço permite): o ícone mostra 3 barras, a dica diz o número real.
 - **Roda rápida no som:** cada entalhe é um passo de 5, limitado de 0 a 100 (ou ao máximo que o SYSTEM
   permite); o touchpad acumula até um entalhe.
-- **Serviço de estado que não responde:** o ícone fica no último estado e ganha o tom apagado; a janelinha
-  mostra o anel e depois "No answer from the system."; a barra não trava.
+- **Serviço de estado que não responde:** o ícone fica no último estado e ganha o tom apagado; a barra não
+  trava. (O que a janelinha mostra está na 023.)
 - **Rede com portal cativo ou sem internet:** o ícone mostra a rede e a dica diz "No internet"; o login no
   portal fica com o navegador.
 - **Etiquetas de estado** (`■ AWAKE` com Never sleep, `■ NIGHT` com Night light ligada): ficam logo antes dos
@@ -597,7 +566,7 @@ exceção: sem ela o clima não aparece, e ela é coberta pela US5.
 - **Janelinha aberta e a tela bloqueia:** fecha antes de o bloqueio aparecer (omarchy #11234).
 - **Shell morto com uma janelinha aberta:** nada fica por cima, e o mouse volta a funcionar em todas as telas
   (omarchy #11061, #13382).
-- **Conteúdo que cresce depois de aberta** (lista de redes chegando): a altura cresce até o teto da área e
+- **Conteúdo que cresce depois de aberta** (menu do app que chega aos poucos): a altura cresce até o teto da área e
   depois a lista rola por linha inteira; a janelinha nunca passa da borda de baixo.
 - **Abrir por atalho** (os atalhos ficam pro plano): abre no monitor focado e recebe o teclado.
 - **Hover em vez de clique** (Open on: Hover): abre depois de 250 ms parado e fecha 500 ms depois de o mouse
@@ -707,8 +676,8 @@ exceção: sem ela o clima não aparece, e ela é coberta pela US5.
   carregando, e tudo em `alert` com 15% ou menos). O glifo muda em até 1 s depois do serviço.
 - **FR-011** Um ícone cujo hardware não existe (bateria num desktop, Bluetooth sem adaptador) não existe na
   barra nem ocupa espaço, e a janelinha dele não abre (omarchy #8536).
-- **FR-012** Interações: clique abre a janelinha do ícone (US7); até a US7 existir, abre a categoria dele no
-  SYSTEM. A roda **em cima do ícone de som** muda o volume de 5 em 5 (1 entalhe = 1 passo); o clique direito
+- **FR-012** Interações: clique abre a janelinha do ícone (spec 023); até a 023 existir, abre a categoria
+  dele no SYSTEM. A roda **em cima do ícone de som** muda o volume de 5 em 5 (1 entalhe = 1 passo); o clique direito
   no som liga e desliga o mudo. Parar o mouse 500 ms mostra uma dica de texto com o estado; a dica some ao
   abrir uma janelinha. Dentro de uma janelinha, a roda só rola listas, nunca muda um medidor (omarchy #17105).
 - **FR-013** Visual do ícone: normal; hover (placa de repouso atrás, como a aba em hover); aberto (placa de
@@ -722,10 +691,10 @@ exceção: sem ela o clima não aparece, e ela é coberta pela US5.
 
 **A janelinha**
 
-- **FR-016** Uma peça só, compartilhada por SOUND, NETWORK, BLUETOOTH, POWER, DATE, LOG, MEDIA, UPDATE, TRAY e
-  os menus dos apps da bandeja (este sem faixa de título). Aparência da seção "A janelinha". Largura padrão
-  560 px de jogo (≈ 392 px na tela); altura pelo conteúdo, até o teto entre a barra e a borda de baixo; lista
-  que passa do teto rola por linha inteira, pelo teclado e pela roda (1 entalhe = 1 linha).
+- **FR-016** Uma peça só, compartilhada por DATE, LOG, MEDIA, UPDATE, TRAY, os menus dos apps da bandeja (este
+  sem faixa de título) e, na 023, SOUND, NETWORK, BLUETOOTH e POWER. Aparência da seção "A janelinha".
+  Largura padrão 560 px de jogo (≈ 392 px na tela); altura pelo conteúdo, até o teto entre a barra e a borda
+  de baixo; lista que passa do teto rola por linha inteira, pelo teclado e pela roda (1 entalhe = 1 linha).
 - **FR-017** Posição: 6 px abaixo da barra, centrada no ícone que abriu e empurrada pra dentro da tela (margem
   de 10 px), calculada nas coordenadas do monitor do clique, nunca nas globais (dux #4408). A DATE fica
   centrada na tela. Pelo clique, abre no monitor do ícone; por atalho, no monitor focado.
@@ -746,9 +715,9 @@ exceção: sem ela o clima não aparece, e ela é coberta pela US5.
 - **FR-023** Depois de fechar, nenhuma superfície invisível fica por cima: o próximo clique chega no app de
   baixo, em qualquer tela. Matar o shell com uma janelinha aberta não deixa nada preso (omarchy #11061,
   #13382).
-- **FR-024** As linhas das janelinhas de estado são as mesmas peças das linhas do SYSTEM, ligadas aos mesmos
-  serviços; mexer numa muda a outra. O rodapé tem o atalho pra categoria (`SYSTEM › Sound ▸`), que abre o
-  menu nela.
+- **FR-024** As linhas de uma janelinha são as mesmas peças das linhas do SYSTEM; ligadas a um serviço (as
+  janelinhas de estado da 023), usam o mesmo, e mexer numa muda a outra. O rodapé tem o atalho pra categoria
+  (`SYSTEM › Sound ▸`, `SYSTEM › Top bar ▸`), que abre o menu nela.
 
 **Bandeja**
 
@@ -879,23 +848,9 @@ exceção: sem ela o clima não aparece, e ela é coberta pela US5.
 - **FR-062** Clique no selo UPDATE abre a UPDATE: "You have X.", a versão nova, até 3 linhas das notas,
   `Update now ▸` (a mesma ação do menu de hoje, 014/015) e `Notes ▸`.
 
-**Janelinhas de estado (US7)**
+**Janelinhas de estado (movidas para a 023)**
 
-- **FR-063** Toda janelinha de estado tem o valor que resume na faixa (`64%`, `MUTE`, o nome da rede,
-  `Cable`, `OFF`, `2 connected`, `87%`) e o rodapé pra categoria do SYSTEM.
-- **FR-064** SOUND: Volume (medidor arrastável e número), Output (`◂ Speakers ▸`), Mute; régua; Microphone
-  (medidor), Input, Mic mute. O volume por app fica de fora (ideia CS-25, do mixer).
-- **FR-065** NETWORK: Wi-Fi (`◂ ON ▸`), Airplane mode, a legenda `NETWORKS N` com o anel enquanto procura, a
-  lista das redes por perto (sinal, cadeado, `Connected` / `Saved` / `Open`), que rola por linha inteira;
-  escolher uma rede com senha troca a linha por um campo de senha (pontos, sem som de digitação) com
-  `Connect ▸`; Cable (só leitura). Wi-Fi Off apaga a lista ("Wi-Fi is off."). Redes que pedem mais do que
-  senha (WPA-Enterprise) mandam pro SYSTEM › Network.
-- **FR-066** BLUETOOTH: Bluetooth (`◂ ON ▸`), a legenda `DEVICES N` com os aparelhos pareados (nome, estado,
-  bateria quando o aparelho informa); clicar conecta ou desconecta, com o anel na espera; `Pair a device ▸`
-  abre SYSTEM › Bluetooth, que já pede o código (omarchy #8485).
-- **FR-067** POWER: Battery (medidor e "87% · 3 h 12 min", só leitura; o tempo restante é novo), Profile
-  (Power saver / Balanced / Performance), Never sleep, Brightness (medidor), Night light (Off / On /
-  Schedule / Sunset to sunrise). As linhas que mexem em descanso e suspensão herdam os testes da 019.
+- **FR-063** a **FR-067**: movidos para a 023 (FR-001 a FR-005 de lá). Os IDs ficam vagos aqui.
 
 **Ajustes, fixtures e limites**
 
@@ -912,8 +867,9 @@ exceção: sem ela o clima não aparece, e ela é coberta pela US5.
 - **FR-070** Nada desta spec chama `hyprctl` nem o compositor direto, instala pacote ou edita config da
   pessoa. Nenhuma dependência nova obrigatória (bandeja e mídia vêm no Quickshell 0.3.2; o estado vem dos
   serviços da 019; o pedido HTTPS usa o que o Qt ou o sistema base já têm).
-- **FR-071** Sem som de digitação (também na senha do Wi-Fi e na linha City); o anel `Loading_Circle` é a
-  única animação de carregar (busca de cidade, redes, aparelhos, menu que demora); texto cortado rola.
+- **FR-071** Sem som de digitação (também na linha City); o anel `Loading_Circle` é a única animação de
+  carregar (busca de cidade, menu que demora); texto cortado rola. (A senha do Wi-Fi e as listas de redes e
+  aparelhos estão na 023.)
 - **FR-072** Nenhum erro ou aviso de QML no `ui.log` em todos os cenários acima, incluindo app que some no
   meio, menu que não responde, serviço de estado parado e clima sem rede (fora o aviso único da FR-053,
   marcado `expected-warn`). Os estados vazio e de erro são desenhados; nenhum texto na tela é "undefined",
@@ -978,9 +934,9 @@ exceção: sem ela o clima não aparece, e ela é coberta pela US5.
 - **SC-007** Clima sem rede por 2 h: o último valor fica, a marca de "velho" aparece depois de 1 h, o
   `ui.log` tem 1 aviso só, e quando o servidor volta o valor novo aparece em até 1 min depois da tentativa
   seguinte.
-- **SC-008** Todo menu e lista desta spec (menu de 40 linhas, TRAY com 12 apps, redes, aparelhos, resultados
-  da busca de cidade) mostra a primeira e a última linha inteiras depois de ir ao fim pelo teclado e pela
-  roda (`cut` e `cutBottom` falsos).
+- **SC-008** Todo menu e lista desta spec (menu de 40 linhas, TRAY com 12 apps, resultados da busca de
+  cidade; redes e aparelhos foram pra 023) mostra a primeira e a última linha inteiras depois de ir ao fim
+  pelo teclado e pela roda (`cut` e `cutBottom` falsos).
 - **SC-009** `check-021` PASS nos perfis 1080 e hidpi; check-003, check-019 e as checks da barra sem FAIL novo
   (as que conferem as leituras e a posição do relógio são atualizadas pro layout novo, e a mudança fica no
   plano); `ui.log` sem WARN/ERROR novo.
@@ -1007,9 +963,9 @@ exceção: sem ela o clima não aparece, e ela é coberta pela US5.
 ## Assumptions
 
 - Apps comuns de bandeja (Steam, Discord, EasyEffects) publicam SNI, e os navegadores publicam MPRIS.
-- Os serviços da 019 (Sound, Network, Bluetooth, Power) cobrem o que os ícones e as janelinhas de estado
-  precisam; o que faltar (o tempo restante da bateria, a lista de redes por perto, se ainda não existir) é
-  acrescentado neles, não lido à parte.
+- Os serviços da 019 e da 020 (Sound, Network, Bluetooth, Power) cobrem o que os ícones de estado precisam;
+  o que faltar (o tempo restante da bateria, pra dica do ícone) é acrescentado neles, não lido à parte. O
+  que as janelinhas de estado pedem a mais está listado na 023.
 - O Open-Meteo continua grátis e sem chave pra uso não comercial, com limite bem acima de 96 pedidos por dia.
   Se mudar, o clima cai no caso "serviço fora do ar" sem quebrar nada.
 - A imagem do lab pode ganhar `python-gobject` (ou equivalente) e `playerctl` pros programas de teste; isso é
@@ -1029,7 +985,7 @@ exceção: sem ela o clima não aparece, e ela é coberta pela US5.
 - Letra da música, visualizador de áudio, fila, playlist, shuffle e loop.
 - Volume por app (ideia CS-25, do mixer).
 - Navegar entre meses, eventos e agenda na DATE (feature do calendário, item 5 da fila).
-- Parear Bluetooth e redes WPA-Enterprise na janelinha (ficam no SYSTEM).
+- As janelinhas SOUND, NETWORK, BLUETOOTH e POWER: spec 023.
 - Medidores de uso (CPU, RAM, temperatura) na barra, salvo a opção Meters, se o dono aceitar (pergunta 2).
 - Fundo escurecido na janelinha (o dono pediu sem; não vira opção).
 - Mídia e clima na tela de bloqueio.
@@ -1067,6 +1023,13 @@ estado), FR-016–024 (a janelinha), FR-059 (Location), FR-061–067 (LOG, UPDAT
 FR-074 (só na primeira vez). US antigas: US1 → US1; US2 → US2; US6 (`+N`) → US3 (gaveta); US3 → US4; US4 →
 US5; US5 → US8; US7 → US9 (DATE); US8 → US10. Novas: US6 e US7. SC-012 a SC-015 são novos.
 
+Separação (03.12, depois da reescrita): a US7 e os FR-063 a FR-067 foram para a 023 e ficam como lacunas
+aqui, sem renumerar o resto; a tabela de origem (021 → 023) está na própria 023.
+
+- Q: As janelinhas de som, rede, Bluetooth e energia ficam nesta spec ou viram a 023? → A: Viram a 023 (o dono
+  delegou a decisão ao coordenador, que escolheu separar). Ficam aqui a peça da janelinha e os ícones de
+  estado, que até lá abrem o SYSTEM.
+
 ### Itens em aberto (não bloqueiam; a spec segue o padrão proposto)
 
 - **Widgets em Drawer.** Proposta do coordenador: toda peça da direita (música e ícones de estado) tem Bar /
@@ -1090,8 +1053,3 @@ US5; US5 → US8; US7 → US9 (DATE); US8 → US10. Novas: US6 e US7. SC-012 a S
    que já mostra usuário, máquina, tempo ligado e bateria), e quem quiser as barrinhas liga SYSTEM › Top bar
    › Meters, que vem desligado. **Recomendo (b)**: custa pouco, e quem testa ou joga ainda vê o uso sem a
    barra pagar por isso.
-3. **As janelinhas de som, rede, Bluetooth e energia (US7) ficam nesta spec ou viram a 023?** **Recomendo a
-   023**: elas mexem no sistema (conectar Wi-Fi com senha, Bluetooth, energia) pelos serviços da 019, têm
-   testes próprios e não seguram a bandeja, a música e o clima. A 021 ficaria com a barra, os ícones de
-   estado (que até lá abrem o SYSTEM), a janelinha como peça (o menu dos apps já precisa dela), a gaveta, a
-   música, o clima e as janelinhas MEDIA, TRAY, DATE, LOG e UPDATE.
