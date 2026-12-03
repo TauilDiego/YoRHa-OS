@@ -518,15 +518,27 @@ O SYSTEM não supõe o Hyprland. Num compositor sem suporte, a linha não aparec
   fica pro que falta na máquina.
 - **FR-046**: Um compositor desconhecido, ou sem backend (Niri e Mango, hoje), MUST usar o `NullBackend` e nunca ser tratado
   como Hyprland.
-- **FR-068** *(T051, U89, 17.11)*: O shell é só a interface e MUST caber numa máquina com pouca memória. O supervisor do
-  `yorha shell start` MUST olhar a memória privada do `qs` (`RssAnon` + `VmSwap`) a cada 2 s, junto do guarda do log, e,
-  acima de `YORHA_MEM_CAP` MB (padrão **1024**; 0 desliga), matar o `qs`, escrever o motivo no fim do `shell.log`
-  (`memory guard: qs killed at … : memory N MB over 1024 MB`, sem cortar o log) e subir outro, com a mesma espera crescente
-  das enchentes. Motivo: em 06.11 um `qs` chegou a 3,4 GB em dois minutos e o OOM killer derrubou a sessão inteira; a
-  causa não se repetiu e segue desconhecida. O limite vem da medida: perto de 250 MB de PSS parado e no máximo
-  ~480 MB de RSS na rodada inteira (SC-012), então 1 GB é mais que o dobro do maior normal e menos de um terço da
-  máquina de 4 GB. O lab tem o mesmo guarda no `nier-ui-run` (`NIER_LAB_MEM_CAP`), que antes de matar guarda threads e
-  pilhas em `~/nier/ui.memkill/`.
+- **FR-068** *(T051, U89, 17.11; revisto em 03.12, U111)*: O shell é só a interface e MUST caber numa máquina com pouca
+  memória. O supervisor do `yorha shell start` MUST olhar a memória privada do `qs` (`RssAnon` + `VmSwap`) a cada 2 s, junto
+  do guarda do log. O limite vem da medida: perto de 250 MB de PSS parado e no máximo ~480 MB de RSS na rodada inteira
+  (SC-012), então `YORHA_MEM_CAP` (padrão **1024** MB; 0 desliga a guarda de memória) é mais que o dobro do maior normal.
+  - **Acima do limite, só avisa** (decisão do dono, 03.12: matar o shell pelo tamanho esconde o bug; melhor ver e
+    corrigir). Uma notificação do próprio produto (`Shell memory high`: "The shell is using N MB of memory (expected
+    under 1024 MB). Details in …/shell.log") e um relatório no fim do `shell.log` (`memory guard: warning at …`, com
+    a memória, o horário, os contadores do `qs` em `/proc`, a memória da máquina e o `pause dump` e o `hud dump` pelo
+    IPC, cada um com até 5 s e cortado em 2000 bytes). Uma vez por execução do `qs`, e de novo só a cada
+    `YORHA_MEM_WARN_STEP` MB acima do último aviso (padrão 512): um vazamento mostra a subida em poucas linhas, um
+    platô avisa uma vez. Nada é morto por passar do limite.
+  - **Só mata quando a máquina inteira vai ficar sem memória:** `MemAvailable` abaixo de `YORHA_MEM_EMERGENCY_PCT` % do
+    `MemTotal` (padrão 5; 0 nunca mata por memória), o `qs` acima do limite e o `qs` o maior consumidor de memória
+    privada entre os processos da pessoa. Aí o OOM killer do kernel ia agir de qualquer jeito, talvez no jogo ou no
+    navegador, ou na sessão inteira (em 06.11 um `qs` chegou a 3,4 GB em dois minutos e o OOM killer derrubou a sessão;
+    a causa não se repetiu e segue desconhecida); reiniciar só o shell é o mal menor. O supervisor mata o `qs`, escreve
+    o motivo no fim do `shell.log` (`memory guard: qs killed at …: memory: the machine was running out (MemAvailable …
+    under 5%) and qs was the largest user of memory …`, sem cortar o log) e sobe outro, com a mesma espera crescente
+    das enchentes. Pros testes, `YORHA_MEMINFO` aponta pra um `meminfo` falso.
+  - O lab tem um guarda parecido no `nier-ui-run` (`NIER_LAB_MEM_CAP`), que continua matando no limite (só nas VMs) e
+    antes guarda threads e pilhas em `~/nier/ui.memkill/`.
 
 ### Ondas 2 e 3: só escopo e dependência
 

@@ -345,10 +345,16 @@ shell_root() { readlink -f "$YORHA_HOME/current"; }
 #   growth over SHELL_LOG_FLOOD in one poll: a loop, not a chatty shell. Kill qs; the supervisor restarts it.
 #   shell.log over SHELL_LOG_CAP: keep the last part, in place (qs appends, so its offset follows).
 #   Quickshell's two files over SHELL_RUN_CAP: only a restart empties them. Kill qs.
-#   private memory (RssAnon + VmSwap) over SHELL_MEM_CAP: the shell is a UI and must fit a small machine; once
-#   (06.11, spec 019 T051) a qs grew to 3.4 GB in two minutes and the kernel's OOM killer took the whole
-#   session down with it. Kill qs before that; the supervisor restarts it. Measured (T051, U89): about
-#   250 MB at rest and under 450 MB after a full round, so the cap is more than twice the highest normal.
+#   private memory (RssAnon + VmSwap) over SHELL_MEM_CAP: the shell is a UI and must fit a small machine.
+#   Measured (T051, U89): about 250 MB at rest and under 450 MB after a full round, so the cap is more than
+#   twice the highest normal. Over it the guard only WARNS (owner's call, 03.12: a shell killed for its size
+#   hides the bug; better to see it and fix it): one notification and a report at the end of shell.log, once
+#   per qs run, and again only each SHELL_MEM_STEP higher (a leak shows its climb in a few lines; a plateau
+#   says it once). Nothing is killed for being over the cap.
+#   the whole machine about to run out (MemAvailable under SHELL_MEM_EMERGENCY % of MemTotal) while qs is over
+#   the cap and the largest private memory of the user's processes: the kernel's OOM killer would act anyway,
+#   and might take the person's game or browser, or the whole session (06.11, spec 019 T051: a qs grew to
+#   3.4 GB in two minutes). Kill qs, the lesser evil; the supervisor restarts it.
 # The supervisor waits longer after each kill in a row (up to 60 s), unless the qs that flooded had been up
 # for SHELL_FLOOD_FORGET: then it is an isolated flood, not the same loop coming back, and the count restarts.
 SHELL_LOG_POLL=${YORHA_LOG_POLL:-2}                   # seconds
@@ -357,7 +363,10 @@ SHELL_LOG_CAP=${YORHA_LOG_CAP:-$((20 * 1048576))}     # bytes
 SHELL_LOG_KEEP=$((1048576))                           # bytes kept when shell.log is cut
 SHELL_RUN_CAP=${YORHA_RUN_CAP:-$((128 * 1048576))}    # bytes
 SHELL_FLOOD_FORGET=${YORHA_FLOOD_FORGET:-300}         # seconds
-SHELL_MEM_CAP=${YORHA_MEM_CAP:-1024}                  # MB of private memory; 0 turns the check off
+SHELL_MEM_CAP=${YORHA_MEM_CAP:-1024}                  # MB of private memory; 0 turns the memory check off
+SHELL_MEM_STEP=${YORHA_MEM_WARN_STEP:-512}            # MB more over the last warning before another one
+SHELL_MEM_EMERGENCY=${YORHA_MEM_EMERGENCY_PCT:-5}     # % of MemTotal left available; 0 never kills for memory
+SHELL_MEMINFO=${YORHA_MEMINFO:-/proc/meminfo}         # tests point this at a fake one (little memory left)
 
 # The folder of a running qs (by-pid is a link Quickshell makes when it starts).
 qs_run_dir() { readlink -f "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/quickshell/by-pid/$1" 2>/dev/null || true; }
@@ -368,9 +377,45 @@ private_kb() {
     v=$(awk '/^RssAnon:/{a=$2} /^VmSwap:/{s=$2} END{print a + s}' "/proc/$1/status" 2>/dev/null) || true
     echo "${v:-0}"
 }
+# "<MemTotal kB> <MemAvailable kB>" of the machine (SHELL_MEMINFO).
+mem_available() { awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} END{print t + 0, a + 0}' "$SHELL_MEMINFO" 2>/dev/null || echo "0 0"; }
+# "<pid> <kB>" of the user's process with the most private memory (RssAnon + VmSwap). Read only when the machine
+# is nearly out of memory, so a pass over /proc every poll costs nothing the rest of the time.
+largest_private() {
+    awk -v uid="$(id -u)" '
+        function flush() { if (u == uid && a + s > best) { best = a + s; bp = p }; u = ""; a = 0; s = 0; p = "" }
+        FNR == 1 && NR > 1 { flush() }
+        /^Pid:/ { p = $2 } /^Uid:/ { u = $2 } /^RssAnon:/ { a = $2 } /^VmSwap:/ { s = $2 }
+        END { flush(); print bp + 0, best + 0 }' /proc/[0-9]*/status 2>/dev/null || true
+}
+
+# The warning over the cap: a report at the end of shell.log (what a bug report needs: the numbers, qs's own
+# counters, and the shell's state through its IPC, at most 5 s each and cut short) and one notification.
+# The shell is the notification daemon, so notify-send reaches it while it lives; it runs in the background,
+# so a qs that does not answer never holds the guard's poll.
+shell_mem_warn() {
+    local qspid=$1 log=$2 root=$3 mb=$4 next=$5 total avail up what out
+    read -r total avail < <(mem_available)
+    up=$(ps -o etime= -p "$qspid" 2>/dev/null | tr -d ' ')
+    {
+        printf '\n[%s memory guard: warning at %s: qs %s MB of private memory, over the %s MB cap; nothing killed; next warning at %s MB]\n' \
+            "$YORHA_CMD" "$(date -Is)" "$mb" "$SHELL_MEM_CAP" "$next"
+        printf '  qs: pid %s, up %s, %s\n' "$qspid" "${up:-?}" \
+            "$(awk '/^(VmRSS|RssAnon|RssFile|RssShmem|VmSwap|Threads):/{printf "%s %s%s ", $1, $2, ($3 ? " " $3 : "")}' "/proc/$qspid/status" 2>/dev/null)fds $(find "/proc/$qspid/fd" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l)"
+        printf '  machine: MemTotal %s MB, MemAvailable %s MB\n' "$((total / 1024))" "$((avail / 1024))"
+        for what in pause hud; do
+            out=$(timeout 5 qs -p "$root/shell" ipc call "$what" dump 2>&1 | head -c 2000) || true
+            printf '  %s dump: %s\n' "$what" "${out:-(no answer)}"
+        done
+        printf '[end of the memory guard report]\n'
+    } >>"$log" 2>/dev/null
+    timeout 10 notify-send -u normal -a "$YORHA_PRETTY" -- "Shell memory high" \
+        "The shell is using $mb MB of memory (expected under $SHELL_MEM_CAP MB). Details in $log" \
+        >/dev/null 2>&1 9>&- &
+}
 
 shell_log_guard() {
-    local qspid=$1 log=$2 flag=$3 dir now total last=-1 tmp mem
+    local qspid=$1 log=$2 flag=$3 root=$4 dir now total last=-1 tmp mem warned=0 memtotal avail big bigkb
     while kill -0 "$qspid" 2>/dev/null; do
         sleep "$SHELL_LOG_POLL"
         dir=$(qs_run_dir "$qspid")
@@ -388,9 +433,19 @@ shell_log_guard() {
         fi
         mem=$(private_kb "$qspid")
         if ((SHELL_MEM_CAP > 0 && mem > SHELL_MEM_CAP * 1024)); then
-            echo "memory $((mem / 1024)) MB over $SHELL_MEM_CAP MB" >"$flag"
-            kill -9 "$qspid" 2>/dev/null || true
-            return 0
+            read -r memtotal avail < <(mem_available)
+            if ((SHELL_MEM_EMERGENCY > 0 && memtotal > 0 && avail * 100 < memtotal * SHELL_MEM_EMERGENCY)); then
+                read -r big bigkb < <(largest_private)
+                if [[ $big == "$qspid" ]]; then
+                    echo "memory: the machine was running out (MemAvailable $((avail / 1024)) MB of $((memtotal / 1024)) MB, under ${SHELL_MEM_EMERGENCY}%) and qs was the largest user of memory ($((mem / 1024)) MB private, cap $SHELL_MEM_CAP MB)" >"$flag"
+                    kill -9 "$qspid" 2>/dev/null || true
+                    return 0
+                fi
+            fi
+            if ((warned == 0 || mem > (warned + SHELL_MEM_STEP) * 1024)); then
+                warned=$((mem / 1024))
+                shell_mem_warn "$qspid" "$log" "$root" "$warned" "$((warned + SHELL_MEM_STEP))"
+            fi
         fi
         if ((now > SHELL_LOG_CAP)); then
             tmp="$log.cut"
@@ -410,7 +465,8 @@ shell_log_after_flood() {
     why=$(cat -- "$flag"); rm -f -- "$flag"
     tmp="$log.cut"
     if [[ $why == memory* ]]; then
-        # Not a log loop: the log is small, and its end says what qs was doing. Keep it, with the reason.
+        # Not a log loop (the machine running out of memory, with qs the culprit): the log is small, and its end
+        # (the memory guard's warnings among it) says what qs was doing. Keep it, with the reason.
         printf '\n[%s memory guard: qs killed at %s: %s]\n' "$YORHA_CMD" "$(date -Is)" "$why" >>"$log"
         return 0
     fi
@@ -470,7 +526,7 @@ cmd_shell_start() {
         echo "$qspid" > "$rd/shell.pid"
         echo "$root" > "$rd/shell.root"
         flag="$rd/shell.flood"; rm -f "$flag"
-        shell_log_guard "$qspid" "$log" "$flag" 9>&- &
+        shell_log_guard "$qspid" "$log" "$flag" "$root" 9>&- &
         guardpid=$!
         # Quickshell makes its folder when it starts; the link to it is only good while qs lives.
         rundir=""
