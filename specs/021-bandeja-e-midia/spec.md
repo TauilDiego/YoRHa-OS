@@ -1,12 +1,13 @@
-# Feature Specification: Barra nova: estado em ícones, janelinhas, bandeja com gaveta, mídia e clima
+# Feature Specification: Barra nova: estado em ícones, janelinhas, bandeja com gaveta e clima
 
 **Feature Branch**: `021-bandeja-e-midia` (sai da `main`, commit b6e101b)
 
 **Created**: 01.12.2026 · **Reescrita**: 03.12.2026
 
-**Status**: Rascunho, reescrito em 03.12 com as decisões do dono de 02.12 sobre a barra. Aguarda a aprovação
-do dono. Pela regra "release primeiro" (01.11), a spec pode ser aprovada antes da 0.1.0, mas o código só
-começa depois dela.
+**Status**: Rascunho, reescrito em 03.12 com as decisões do dono de 02.12 sobre a barra e enxugado na
+rodada 03.12 (e) (sem música, sem widgets, sem STATUS e sem LOG na barra). Aguarda a aprovação do dono.
+Pela regra "release primeiro" (01.11), a spec pode ser aprovada antes da 0.1.0, mas o código só começa
+depois dela.
 
 **Input**: plano dado ao dono em 01.12: depois da 0.1.0, a primeira feature é "bandeja + mídia na barra". No
 mesmo dia, o dono pediu o layout novo: "esquerda fica os workspaces, no meio fica hora e clima, e na direita
@@ -17,7 +18,9 @@ como widget que se adiciona e remove, o que não cabe atrás de uma setinha que 
 teclas de mídia na config da pessoa. O protótipo "Spec 021 barra nova" (02.12) mostra a proposta viva. O
 roteiro da migração (03.11) já apontava a falta de bandeja, música e clima. As ideias CS-13 (bandeja), CS-16
 (tocando agora) e CS-24 (painel de mídia), da pesquisa de concorrentes de 03.11, seguem como ponto de
-partida.
+partida. Em 03.12 (e), olhando a página de aprovação, o dono tirou desta spec a música, o sistema de widgets
+e o widget STATUS (vão para uma futura spec dos widgets, ainda sem número; ver "Vai para a spec dos widgets
+(futura)", no fim) e tirou o LOG da barra. O nome da branch ficou `021-bandeja-e-midia`.
 
 ## O que mudou nesta versão
 
@@ -29,6 +32,7 @@ partida.
 | 03.12 (b) | As janelinhas de estado (SOUND, NETWORK, BLUETOOTH e POWER, a US7) vão para a spec 023, com os FR-063 a FR-067, a armadilha do pareamento, a parte das listas de redes e aparelhos da SC-008 e os casos de borda só delas. Os IDs ficam como lacunas ("movido para a 023"), sem renumerar. A pergunta 3 saiu (respondida: 023). **Ficam aqui:** a janelinha como peça comum (FR-016 a FR-024), os ícones de estado (US6), que até a 023 existir abrem a categoria no SYSTEM, e as janelinhas TRAY, MEDIA, DATE, LOG e UPDATE. |
 | 03.12 (c) | Resposta do dono à pergunta 2 (CPU e RAM). **Saem:** a opção Meters, as barrinhas de uso na barra e o cartão STATUS dentro do menu; a pergunta 2. **Entram:** o widget STATUS (um ícone de tinta, sem números na barra, padrão Off) e a janelinha STATUS, com CPU, RAM, GPU (quando der pra ler, uma linha por placa) e disco, lidos só enquanto ela está aberta (US11, FR-075 a FR-083, SC-016 a SC-019). O FR-008 deixa de ter [NEEDS CLARIFICATION] e aponta pra eles. |
 | 03.12 (d) | Resposta do dono à pergunta 1 (localização do clima): "b, como o Serpantinum". **Saem:** a pergunta 1 e o [NEEDS CLARIFICATION] da FR-059; o `ipinfo.io` como serviço único. **Entram:** SYSTEM › Top bar › Location: Automatic (padrão) / City. Automatic acha a cidade pelo IP uma vez por partida, numa cadeia de serviços só HTTPS e sem chave (proposta: `ipapi.co`, depois `ipwho.is`), e guarda o último local achado pra quando todos falharem (FR-059 reescrito, FR-084 novo); a linha diz que o IP vai a um serviço de localização, e o README e o `CREDITS.md` listam os serviços (FR-058); o `ipgeo-fake` no lab; os cenários de Automatic na US5; a SC-006 ampliada e a SC-020 nova. **Ficam:** City com a busca do Open-Meteo (escolher uma cidade passa pra City, e daí nenhum pedido de IP sai); quem escolheu City nunca volta sozinho pra Automatic. A spec fica sem perguntas bloqueantes. |
+| 03.12 (e) | Decisões do dono olhando a página de aprovação. **Saem, removidos pelo dono:** o contador `LOG N` (e o `DND N`) da barra e a janelinha LOG (FR-061, cenário 3 da US9); o LOG continua na aba LOG do menu. **Saem, para a futura spec dos widgets:** a música (US4, US8, FR-042 a FR-048, SC-005, o `mpris-fake`, o domínio `media`, as armadilhas e os casos de borda da mídia), o sistema de widgets Bar / Drawer / Off (FR-041, cenários 2 e 3 da US10) e o widget STATUS com a janelinha de monitoramento (US11, FR-075 a FR-083, SC-016 a SC-019, o domínio `usage`). O texto completo de tudo isso está em `para-spec-widgets.md`, nesta pasta, e o resumo em "Vai para a spec dos widgets (futura)". Os IDs ficam como lacunas, sem renumerar. **Confirmado:** clicar na setinha da gaveta (esquerdo ou direito) abre a TRAY (FR-038). **Refeitos:** o desenho e a ordem da direita (UPDATE, bandeja, ícones de estado), a tabela "O espaço" (direita cheia de 652 px para 356 px em 1920), a categoria Top bar, o título da spec, Itens em aberto e Perguntas (nenhuma pergunta nem item a confirmar do dono). |
 
 ## Contexto
 
@@ -41,20 +45,24 @@ tudo não cabe na largura, a barra encolhe inteira (`widthFit`), como último re
 **A barra nova:**
 
 ```
-| [01][02][03][04][05]  Título da janela…   |  2026.12.03 13:37:00  ☁ 23°C  |  ▶ Artista — Faixa  ■ UPDATE 0.0.13  LOG 3  ◂[■][■]  US  ≋  ᛒ  ◁)  ▭ 87 |
-  esquerda: abas e título                     centro: fixo no meio da TELA     direita: música, UPDATE, LOG, bandeja (seta + fixados), ícones de estado no canto
+| [01][02][03][04][05]  Título da janela…   |  2026.12.03 13:37:00  ☁ 23°C  |  ■ UPDATE 0.0.13  ◂[■][■]  US  ≋  ᛒ  ◁)  ▭ 87 |
+  esquerda: abas e título                     centro: fixo no meio da TELA     direita: UPDATE (só com versão nova), bandeja (seta + fixados), ícones de estado no canto
 ```
 
 - **Esquerda:** as abas das áreas e, logo depois, o título da janela, alinhado à esquerda. O título é o
   primeiro a encolher e se desliga em SYSTEM › Top bar › Window title.
 - **Centro:** a data e a hora (o relógio de hoje, `yyyy.MM.dd HH:mm:ss`) e o clima. O bloco fica no meio da
   tela, não entre os vizinhos, e nunca se move nem é coberto.
-- **Direita, nesta ordem:** o widget de música (só quando algo toca), UPDATE (só com versão nova), LOG, a
-  bandeja (a setinha da gaveta e os ícones fixados), o widget STATUS (só se a pessoa ligar) e, no canto, os
-  ícones de estado: layout do teclado (só com mais de um), rede, Bluetooth, som e bateria (com o número).
+- **Direita, nesta ordem:** UPDATE (só com versão nova), a bandeja (a setinha da gaveta e os ícones
+  fixados) e, no canto, os ícones de estado: layout do teclado (só com mais de um), rede, Bluetooth, som e
+  bateria (com o número).
+- **Sem LOG na barra** (decisão do dono, 03.12 (e): "o log ali some viu. muito feio. pode remover."): nem o
+  contador `LOG N` nem o `DND N`. O LOG continua na aba LOG do menu (text log, specs 008 e 013).
 - **Sem medidores de uso.** CPU e RAM saem da barra. Volume e bateria deixam de ser barrinhas e viram
-  ícones de estado. O uso do sistema (CPU, RAM, GPU e disco) passa a morar na janelinha STATUS, aberta por um
-  widget que a pessoa liga em SYSTEM › Top bar (US11).
+  ícones de estado. O uso do sistema não volta à barra nesta spec: um widget STATUS com janelinha de
+  monitoramento fica para a futura spec dos widgets.
+- **Sem música nesta spec.** O widget de música (play/pause, texto que rola, a janelinha MEDIA) também vai
+  para a futura spec dos widgets.
 
 ### O espaço
 
@@ -62,27 +70,29 @@ Medido no `hud dump` do lab (perfis 1080 e hidpi, 5 áreas, `s` ≈ 0,70, Interf
 aba 67 + 7 de vão; as 5 abas ocupam 379 px desde a margem; data + hora 244 px; vão entre blocos 18 px (26
 de jogo); margem 10 px. **Estimados**, pra o plano medir na galeria: o clima ≈ 70 px; cada ícone (bandeja ou
 estado) 17 px + 6 de vão (23); a setinha ≈ 14 px; o número da bateria ≈ 20 px; o layout do teclado ≈ 28 px;
-o LOG ≈ 55 px; o UPDATE ≈ 120 px; a música de 107 px (texto no mínimo de 120 px de jogo) a 205 px (máximo de
-260).
+o UPDATE ≈ 120 px.
 
 O bloco do centro tem ≈ 332 px. Cada metade é o que sobra entre ele e a borda, menos o vão e a margem. A
-direita "cheia" abaixo tem música no máximo, UPDATE, LOG, setinha com 2 fixados e os 5 itens de estado (com
-o layout do teclado): 205 + 120 + 55 + 60 + 140 + 4 vãos de 18 = **652 px**.
+direita "cheia" abaixo tem UPDATE, setinha com 2 fixados e os 5 itens de estado (com o layout do teclado):
+120 + 60 + 140 + 2 vãos de 18 = **356 px**. Sem versão nova (o caso comum), o UPDATE não existe e a direita
+cai pra 218 px (60 + 140 + 1 vão).
 
-| Tela (lógica) | Cada metade | Título (esquerda, 5 abas) | Direita cheia, gaveta fechada | Ícones de gaveta que cabem abertos sem encolher a música | com a música no mínimo |
+| Tela (lógica) | Cada metade | Título (esquerda, 5 abas) | Direita cheia, gaveta fechada | Ícones de gaveta que cabem abertos | sem o UPDATE |
 |---|---|---|---|---|---|
-| 1920×1080, escala 1 | 766 px | 369 px | 652 px, sobra 114 | 4 | 9 |
-| 2048 lógicos (2560×1600 em 1,25, perfil hidpi) | 830 px | 433 px | sobra 178 | 7 | 12 |
-| 2560×1440, escala 1 | 1086 px | 689 px | sobra 434 | 18 | 23 |
+| 1366×768, escala 1 | 489 px | 92 px | 356 px, sobra 133 | 5 | 11 |
+| 1920×1080, escala 1 | 766 px | 369 px | 356 px, sobra 410 | 17 | 23 |
+| 2048 lógicos (2560×1600 em 1,25, perfil hidpi) | 830 px | 433 px | sobra 474 | 20 | 26 |
+| 2560×1440, escala 1 | 1086 px | 689 px | sobra 730 | 31 | 37 |
 
-**O que isso diz:** sem as quatro leituras (578 px), a direita tem folga em 1920 com tudo à vista, sem
-ninguém precisar ceder e sem o `widthFit`. O aperto só volta com a gaveta aberta e cheia, e aí o texto da
-música encolhe (FR-005). As leituras compactas e o `+N` deixam de ser necessários. Uma tela de 1920×1080 em
-escala 1 é caso real do dono, ao lado de um notebook de 2048 lógicos.
+(Ícones que cabem = a sobra dividida por 23 px, arredondada pra baixo.)
 
-**O widget STATUS** (US11) vem desligado e por isso não entra na direita cheia acima. Ligado, ocupa o mesmo
-que um ícone (≈ 23 px, glifo de 17 + 6 de vão, sem número): a direita cheia passa a 675 px, e os ícones de
-gaveta que cabem abertos caem um em cada tela (3 e 8 em 1920; 6 e 11 em 2048 lógicos; 17 e 22 em 2560).
+**O que isso diz:** antes da rodada (e), a direita cheia de 1920 era 652 px: a música no máximo (205) e o
+LOG (55), com os vãos deles, ocupavam 296 px, e com a gaveta aberta só 4 ícones cabiam sem encolher o texto
+da música. Sem música, sem LOG e sem o widget STATUS (que, ligado, somaria 23 px), sobram 410 px em 1920:
+a gaveta abre com 17 ícones à vista, mais que os 12 dos testes, e nada precisa encolher em 1920, 2048 ou
+2560. As leituras compactas, o `+N` e o encolher da música deixam de ser necessários. O aperto só aparece
+em tela estreita (1366, ou Interface scale 125% em 1920), e aí a gaveta mostra só os ícones que cabem
+(FR-005). Uma tela de 1920×1080 em escala 1 é caso real do dono, ao lado de um notebook de 2048 lógicos.
 
 ### O que o Quickshell 0.3.2 oferece
 
@@ -95,19 +105,12 @@ Lido nos `.qmltypes`, sem rodar nada.
   `enabled`, `buttonType`, `checkState`, `hasChildren`, `triggered()`), o que permite desenhar o menu no
   estilo do jogo. Se nenhum outro programa for o "vigia" da bandeja (StatusNotifierWatcher), o Quickshell
   assume esse papel.
-- `Quickshell.Services.Mpris`: `Mpris.players`, e por player `identity`, `desktopEntry`, `trackTitle`,
-  `trackArtist`, `trackAlbum`, `trackArtUrl`, `playbackState` (Stopped, Playing, Paused), `isPlaying`,
-  `position`, `length`, `canTogglePlaying`, `canGoNext`, `canGoPrevious`, `canSeek`, `canRaise`; as ações
-  `togglePlaying()`, `next()`, `previous()`, `seek()`, `raise()`. O `position` não avisa quando muda: quem
-  mostra o progresso precisa reler de tempos em tempos.
 - Estado (som, rede, Bluetooth, energia, layout do teclado): já chega pelos serviços que a 019 criou pras
   categorias Sound, Network, Bluetooth e Power do SYSTEM. Os ícones leem desses mesmos serviços (e, na
   spec 023, as janelinhas de estado); nada novo é lido do sistema.
 - Clima: o Quickshell não tem serviço. Vem do Open-Meteo por HTTPS (ver "O clima").
-- Uso do sistema (janelinha STATUS): o Quickshell não tem serviço. CPU e RAM saem de `/proc/stat` e
-  `/proc/meminfo`, o disco do espaço livre da raiz, e a GPU do que o kernel e o driver publicam sem root
-  (ver "A GPU" na US11). Tudo é leitura de arquivo ou um comando curto; o plano escolhe o meio (`FileView`,
-  `Process`), sem dependência nova.
+- O que o Quickshell oferece pra mídia (`Quickshell.Services.Mpris`) e o que dá pra ler do uso do sistema
+  foram com a música e o STATUS para o arquivo de apoio `para-spec-widgets.md`.
 
 ### A janelinha
 
@@ -179,7 +182,8 @@ demoram ou não respondem: aqui isso vira requisito (FR-032).
 
 Fontes: a pesquisa de campo de 01.12 (relatório privado, tabela "As armadilhas que cada spec deve cobrir") e
 a pesquisa das janelinhas de 02.12 (Omarchy no commit 874548a e os outros shells). Cada linha virou requisito
-ou teste, citado ao lado. As que só valem pras janelinhas de estado foram com elas para a 023.
+ou teste, citado ao lado. As que só valem pras janelinhas de estado foram com elas para a 023, e as seis da
+mídia foram com a música para a futura spec dos widgets (texto em `para-spec-widgets.md`).
 
 | Área | Armadilha | Onde a spec cobre | Issue |
 |---|---|---|---|
@@ -194,12 +198,6 @@ ou teste, citado ao lado. As que só valem pras janelinhas de estado foram com e
 | Janelinha | Painel fica aberto por cima da tela de bloqueio | FR-019 | [omarchy #11234](https://github.com/omacom/omarchy/issues/11234) |
 | Janelinha | Abrir no hover sem atraso irrita; usuários pedem clique | FR-018 (clique é o padrão) | [caelestia #372](https://github.com/caelestia-dots/shell/issues/372), [caelestia #1019](https://github.com/caelestia-dots/shell/issues/1019) |
 | Estado | Painel de energia em desktop sem bateria entra em laço | FR-011 | [omarchy #8536](https://github.com/omacom/omarchy/issues/8536) |
-| Mídia | O bloco pula pra outro player quando um app qualquer emite evento | FR-044 | [end-4 #3099](https://github.com/end-4/dots-hyprland/issues/3099), [caelestia #1351](https://github.com/caelestia-dots/shell/issues/1351) |
-| Mídia | Posição consultada em laço, em dobro | FR-047 | [end-4 #3569](https://github.com/end-4/dots-hyprland/issues/3569) |
-| Mídia | Progresso volta a zero depois do seek | FR-045 | [caelestia #1485](https://github.com/caelestia-dots/shell/issues/1485), [noctalia #3724](https://github.com/noctalia-dev/noctalia/issues/3724) |
-| Mídia | Capa cinza com URL repetida, `file://` apagado, capa achatada | FR-046 | [dux #4418](https://github.com/duxlabs-dev/dux-shell/issues/4418), [noctalia #5533](https://github.com/noctalia-dev/noctalia/issues/5533), [noctalia #5552](https://github.com/noctalia-dev/noctalia/issues/5552) |
-| Mídia | Artista que chega depois do título nunca aparece | FR-042 | [Players.qml (Caelestia)](https://github.com/caelestia-dots/shell/blob/main/services/Players.qml) |
-| Mídia | Navegador parado aparece como "Unknown"; Firefox não pausa | FR-042, smoke com Firefox e Chromium | [Ambxst #248](https://github.com/Axenide/Ambxst/issues/248), [dux #3795](https://github.com/duxlabs-dev/dux-shell/issues/3795) |
 | Clima | Open-Meteo devolve 403 pro User-Agent do curl | FR-056 | [weather/Panel.qml (Omarchy)](https://github.com/omacom/omarchy/blob/quattro/shell/plugins/panels/weather/Panel.qml) |
 | Clima | −0° na barra | FR-049 | [end-4 #3091](https://github.com/end-4/dots-hyprland/issues/3091) |
 | Clima | A cidade digitada é apagada por outras interações ou ignorada | FR-051, SC-006 | [dux #4107](https://github.com/duxlabs-dev/dux-shell/issues/4107), [noctalia #4003](https://github.com/noctalia-dev/noctalia/issues/4003), [caelestia #1048](https://github.com/caelestia-dots/shell/issues/1048) |
@@ -208,12 +206,10 @@ ou teste, citado ao lado. As que só valem pras janelinhas de estado foram com e
 
 ## Princípios
 
-- **II (sistema visual).** Bandeja e mídia só leem o que os apps publicam no D-Bus e mandam os comandos que
-  eles oferecem. Os ícones de estado leem som, rede, Bluetooth e energia (e o do som muda o volume e o mudo) em
+- **II (sistema visual).** A bandeja só lê o que os apps publicam no D-Bus e manda os comandos que eles
+  oferecem. Os ícones de estado leem som, rede, Bluetooth e energia (e o do som muda o volume e o mudo) em
   tempo de execução, pelos serviços da 019, como o princípio II permite desde a 2.2.0; nada é instalado e nenhum
-  arquivo do sistema ou config pessoal é editado. As teclas de mídia continuam na config da pessoa. A
-  janelinha STATUS só lê o uso (CPU, RAM, GPU, disco) do que o kernel e o driver já publicam, sem root, sem
-  instalar ferramenta e sem mexer em nada; o `nvidia-smi`, quando existe, vem com o driver da pessoa.
+  arquivo do sistema ou config pessoal é editado. As teclas de mídia continuam na config da pessoa.
 - **II e os pedidos de rede do clima.** A constituição não tem regra própria sobre o shell fazer pedidos de
   rede. O clima é da experiência (o dono pediu, a barra mostra), e não é um serviço instalado no sistema: são
   pedidos HTTPS feitos pelo próprio shell, desligáveis (Weather: Off). Há precedente: o aviso de versão nova
@@ -222,15 +218,15 @@ ou teste, citado ao lado. As que só valem pras janelinhas de estado foram com e
   pessoa (o IP); ele é dito na linha, listado no README e no `CREDITS.md`, e some com City ou Weather: Off.
   **Não há conflito**, mas a constituição também não diz nada sobre privacidade de pedidos de rede; esta
   spec fixa a regra pra ela (FR-056, FR-057 e FR-084).
-- **III (padrões e arquivos da pessoa).** O produto só decide pela pessoa na primeira vez (onde fica cada
-  widget, o estado inicial de cada app da bandeja). Depois disso, vale o que ela escolheu, e nenhum update
+- **III (padrões e arquivos da pessoa).** O produto só decide pela pessoa na primeira vez (o estado inicial
+  de cada app da bandeja, a Location e as opções da Top bar). Depois disso, vale o que ela escolheu, e nenhum update
   mexe nisso (FR-074).
 - **Adaptador.** Nada desta spec chama `hyprctl` nem fala com o compositor direto. O layout do teclado e o
   bloqueio de tela chegam pelos serviços e pela fachada `Compositor` que já existem.
-- **Fixtures.** Os serviços aceitam fixture (domínios `tray`, `media`, `weather`, `status` e `usage`), pra
-  os screenshots saírem determinísticos.
-- **IV (evidência).** Tudo se prova no lab, com um app de bandeja de teste, um player falso, um servidor de
-  clima falso e os simuladores de estado que a check-019 já usa (ver "Como o lab simula").
+- **Fixtures.** Os serviços aceitam fixture (domínios `tray`, `weather` e `status`), pra os screenshots
+  saírem determinísticos.
+- **IV (evidência).** Tudo se prova no lab, com um app de bandeja de teste, um servidor de clima falso, um
+  servidor de IP falso e os simuladores de estado que a check-019 já usa (ver "Como o lab simula").
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -246,12 +242,6 @@ privado), rodam dentro da VM e não viram dependência do produto.
   volta (os dois jeitos que os apps reais têm, dux #4151). Cada clique recebido (Activate,
   SecondaryActivate, Scroll, a linha do menu escolhida) vai pra um log, que é a evidência de que o clique
   chegou no app.
-- **`mpris-fake`** (python3): publica um ou mais players `org.mpris.MediaPlayer2.yorhafake.*`, com título,
-  artista, capa (arquivo local), duração e o que ele aceita (`CanGoNext` etc.). Recebe PlayPause, Next,
-  Previous, Seek e Raise, muda o próprio estado e anota no log. O `playerctl`, instalado só na imagem do lab,
-  confere o estado de fora (`playerctl -p yorhafake status`). Modos das armadilhas: artista que chega 500 ms
-  depois do título; troca de faixa com a mesma URL de capa e outra imagem no arquivo; capa `file://`
-  apagada; capa não quadrada; parado e sem título; um segundo player que só emite eventos sem tocar.
 - **`weather-fake`** (python3, `http.server` local na VM): responde como o Open-Meteo, com JSON pronto
   (previsão por código WMO, dia e noite, °C e °F; busca de cidade com 0, 1 e 8 resultados). Modos: normal,
   lento (20 s), erro 500, fora do ar. Anota cada pedido (caminho, parâmetros, User-Agent) num log: é a prova
@@ -266,51 +256,47 @@ privado), rodam dentro da VM e não viram dependência do produto.
   nome final no plano); sem ela, valem os hosts reais.
 - **Estado:** os mesmos meios da check-019 pra Sound, Network, Bluetooth e Power (saída de áudio nula,
   rede e aparelhos simulados, bateria simulada), mais o perfil sem bateria e sem adaptador Bluetooth (FR-011).
-- **Smoke com apps reais** (só na imagem do lab): Firefox e Chromium tocando um arquivo local de áudio na
-  saída nula: o bloco mostra a faixa, pausa pelo botão e some quando a aba para e fica sem título (Ambxst
-  #248, dux #3795). Opcional: `mpv` com o plugin MPRIS, e `nm-applet --indicator` como app de bandeja real no
-  teste de reiniciar o shell (FR-025).
+- **App de bandeja real** (só na imagem do lab): `nm-applet --indicator`, no teste de reiniciar o shell
+  (FR-025).
 - **Dois monitores:** o perfil de duas telas da 018, com a segunda em x ≠ 0 (FR-017, FR-028).
-- **Uso do sistema (STATUS):** CPU, RAM e disco são os reais da VM, e o `stress-ng` (só na imagem do lab)
-  sobe o CPU pra um valor conhecido. A GPU da VM não publica uso, então a GPU se prova com uma árvore
-  `sysfs` falsa (placas AMD, Intel e NVIDIA, cada uma com `runtime_status` ativo ou `suspended`), apontada
-  por uma variável só de teste (FR-083), e um `nvidia-smi` falso no `PATH` do shell, que anota cada chamada
-  e tem os modos normal, lento (trava 30 s) e erro. O `inotifywait` na árvore falsa anota cada leitura: é a
-  prova de que nada é lido com a janelinha fechada.
+- O `mpris-fake`, o smoke com navegadores e os meios de prova do STATUS (árvore `sysfs` falsa,
+  `nvidia-smi` falso, `stress-ng`) foram com a música e o STATUS para `para-spec-widgets.md`.
 
 Toda rodada abre com `lab/perf begin` e fecha com `lab/perf end --result …`, nos perfis 1080 e hidpi. As
 evidências saem de uma `check-021` nova, no padrão das outras (PASS/FAIL, pasta com `summary.txt`).
 
 ### User Story 1 - A barra nova (Priority: P1)
 
-A barra fica com as abas e o título à esquerda, a data, a hora e o clima no meio da tela, e à direita a
-música, UPDATE, LOG, a bandeja e os ícones de estado. Não há mais CPU nem RAM na barra (o uso fica na
-janelinha STATUS, US11). O bloco do meio não se mexe, aconteça o que acontecer dos lados.
+A barra fica com as abas e o título à esquerda, a data, a hora e o clima no meio da tela, e à direita
+UPDATE (só com versão nova), a bandeja e os ícones de estado. Não há mais CPU, RAM nem LOG na barra. O bloco do meio
+não se mexe, aconteça o que acontecer dos lados.
 
 **Why this priority**: É o pedido do dono e a base das outras histórias: tudo entra nos lugares que ela
 define.
 
-**Independent Test**: Com fixture (`hud-default` mais título longo, 12 itens de bandeja, música e estado), o
+**Independent Test**: Com fixture (`hud-default` mais título longo, 12 itens de bandeja e estado), o
 `hud dump` mostra os três blocos nas posições certas, o do centro no meio da tela, nenhuma caixa se sobrepõe
-e não há leitura de CPU ou RAM.
+e não há leitura de CPU ou RAM nem contador LOG.
 
 **Acceptance Scenarios**:
 
 1. **Given** a barra em 1920, 2048 lógicos e 2560, **When** desenha, **Then** o centro do bloco do meio fica
    no centro da tela (± 1 px físico). **Evidência:** `hud dump` (`layout.center`) nos três tamanhos.
 2. **Given** a barra, **When** muda o título (curto, longo), o número de áreas, de ícones (0 a 12), a gaveta
-   (fechada, aberta), a música (com, sem, texto longo) e o segundo do relógio, **Then** a caixa do bloco do
+   (fechada, aberta), o UPDATE (com, sem) e o segundo do relógio, **Then** a caixa do bloco do
    meio fica igual, ao pixel. **Evidência:** `hud dump` em cada caso.
 3. **Given** um título longo, **When** falta espaço à esquerda, **Then** o título encolhe com reticências e
    nunca encosta no bloco do meio. **Evidência:** `hud dump` (caixas) e screenshot.
 4. **Given** Window title em Off, **When** troco, **Then** o título some e as abas ficam sozinhas à
    esquerda. **Evidência:** `hud dump`.
 5. **Given** a barra com o padrão de fábrica, **When** desenha, **Then** não existe leitura de CPU, RAM, VOL
-   nem BAT; volume e bateria aparecem como ícones de estado. **Evidência:** `hud dump` (sem `readings`) e
-   screenshot.
-6. **Given** a direita cheia em 1920 e a gaveta aberta com 12 ícones, **When** falta espaço, **Then** o
-   texto da música encolhe até o mínimo e a gaveta mostra só os ícones que cabem; o `widthFit` não entra.
-   **Evidência:** `hud dump` (largura da música, ícones da gaveta à vista, `widthFit` = 1).
+   nem BAT, nem o contador `LOG N`; volume e bateria aparecem como ícones de estado. **Evidência:** `hud
+   dump` (sem `readings` nem `log`) e screenshot.
+6. **Given** a direita cheia (UPDATE, 2 fixados, 5 itens de estado) e a gaveta aberta com 12 ícones,
+   **When** a barra desenha em 1920, 2048 lógicos e 2560, **Then** os 12 aparecem; **When** a tela é
+   estreita (1366), **Then** a gaveta mostra só os que cabem (5 ± 1, tabela de "O espaço") e o resto fica na
+   TRAY; o `widthFit` não entra em nenhum caso. **Evidência:** `hud dump` (ícones da gaveta à vista,
+   `widthFit` = 1).
 
 ---
 
@@ -362,11 +348,12 @@ hover revela os outros 3 no lugar; a TRAY muda um app de estado e a barra acompa
 1. **Given** 2 apps fixados e 3 na gaveta, **When** a barra desenha, **Then** mostra a setinha `◂` e os 2
    fixados. **Evidência:** `hud dump` (`tray.pinned`, `tray.drawer`, `tray.drawerOpen` = falso).
 2. **Given** a setinha, **When** paro o mouse nela, **Then** a gaveta abre pra esquerda em ≈ 200 ms, os
-   ícones entrando um a um, a setinha vira `▸`, e o que está à esquerda (LOG, UPDATE, música) é empurrado;
+   ícones entrando um a um, a setinha vira `▸`, e o que está à esquerda (o UPDATE) é empurrado;
    o bloco do meio não se mexe. **Evidência:** `hud dump` antes, durante e depois, e screenshot.
 3. **Given** a gaveta aberta, **When** o mouse sai da setinha e da gaveta, **Then** ela recolhe em ≈ 135 ms.
    Com o menu de um ícone da gaveta aberto, ela não recolhe. **Evidência:** `hud dump` com tempos.
-4. **Given** a setinha, **When** clico nela, **Then** abre a janelinha TRAY, com cada app (os da bandeja
+4. **Given** a setinha, **When** clico nela (esquerdo ou direito, confirmado pelo dono em 03.12 (e)),
+   **Then** abre a janelinha TRAY, com cada app (os da bandeja
    agora e os ocultos) e o valor `◂ Pinned ▸` / `Drawer` / `Hidden`; mudar o valor muda a barra na hora.
    **Evidência:** screenshot e `hud dump` antes e depois.
 5. **Given** um app oculto, **When** reinicio o shell, **Then** ele continua oculto; um app fixado continua
@@ -378,32 +365,12 @@ hover revela os outros 3 no lugar; a TRAY muda um app de estado e a barra acompa
 
 ---
 
-### User Story 4 - Ver o que toca e dar play/pause (Priority: P1)
+### User Story 4 - Movida para a spec dos widgets
 
-Tocando música ou um vídeo do navegador, aparece o widget de música: um botão ▶/❚❚ desenhado em tinta e
-"Artista — Faixa" no texto que rola quando não cabe. Clique no botão pausa e retoma. Quem não quer o widget
-tira em SYSTEM › Top bar.
-
-**Why this priority**: É o uso mais comum da mídia: saber o que toca e pausar sem procurar a janela.
-
-**Independent Test**: Com o `mpris-fake` tocando, o widget mostra título e artista, e o clique muda o estado
-que o `playerctl` lê.
-
-**Acceptance Scenarios**:
-
-1. **Given** nenhum player, **When** o `mpris-fake` sobe tocando, **Then** o widget aparece em até 1 s, no
-   começo da direita, com ❚❚ e "Artista — Faixa". **Evidência:** `hud dump` (o campo `media`) e screenshot.
-2. **Given** o widget tocando, **When** clico no botão, **Then** em até 300 ms o player fica pausado e o
-   botão vira ▶. **Evidência:** `playerctl -p yorhafake status` = `Paused` e `hud dump`.
-3. **Given** um título maior que o widget, **When** ele aparece, **Then** rola como o texto da 013; com
-   Reduce motion, é cortado com reticências. **Evidência:** dois screenshots com intervalo, e um com Reduce
-   motion.
-4. **Given** a faixa muda no player, **When** o player avisa, **Then** o widget troca o texto em até 1 s.
-   **Evidência:** `hud dump` antes e depois.
-5. **Given** o player fecha, **When** some do D-Bus, **Then** o widget some e o bloco do meio não se mexe.
-   **Evidência:** `hud dump`.
-6. **Given** Now playing em Off, **When** troco, **Then** o widget não aparece nem com algo tocando, e nada
-   da mídia roda. **Evidência:** `hud dump`.
+O widget de música (play/pause e "Artista — Faixa" no texto que rola) saiu desta spec em 03.12 (e): "o
+negócio da música vira widget cara. já conversamos. isso é opcional e outro teste até em uma outra
+atividade, onde vamos tratar especificamente dos widgets". Vai para a futura spec dos widgets. Resumo em
+"Vai para a spec dos widgets (futura)"; texto completo em `para-spec-widgets.md`.
 
 ---
 
@@ -506,44 +473,22 @@ que as abrem (US6).
 
 ---
 
-### User Story 8 - Janelinha da música (Priority: P2)
+### User Story 8 - Movida para a spec dos widgets
 
-Clique no texto do widget de música abre a janelinha MEDIA: a capa (em tinta, ou nas cores originais, por
-opção), título, artista e álbum, o progresso num `Meter` com o tempo, e anterior, play/pause e próxima. Com
-mais de um player, uma linha de escolha (`◂ Firefox ▸`) troca qual o widget mostra.
-
-**Why this priority**: Pular faixa e ver a capa é bom, mas o essencial já está na US4.
-
-**Independent Test**: Com dois `mpris-fake`, a janelinha mostra a capa e o progresso de um, troca pro outro, e
-próxima/anterior chegam no log.
-
-**Acceptance Scenarios**:
-
-1. **Given** o widget, **When** clico no texto, **Then** a MEDIA abre embaixo dele e cabe na tela.
-   **Evidência:** screenshot nos dois perfis.
-2. **Given** a MEDIA, **When** clico em próxima ou anterior, **Then** o player recebe Next ou Previous. Um
-   botão que o player não aceita fica apagado. **Evidência:** log do `mpris-fake`, screenshot.
-3. **Given** a faixa tocando, **When** a MEDIA está aberta, **Then** o progresso anda a cada segundo; com ela
-   fechada, nenhum relógio da mídia roda. **Evidência:** `hud dump` duas vezes com 2 s (a posição muda); com
-   ela fechada, o `hud dump` mostra o relógio da posição parado, e o CPU fica no limite da SC-005.
-4. **Given** dois players, **When** troco na linha de escolha, **Then** o widget e a janelinha passam a
-   mostrar o escolhido, e a escolha vale enquanto ele existir. **Evidência:** `hud dump`.
-5. **Given** um player que aceita `Seek`, **When** clico no `Meter`, **Then** a música pula pra aquele ponto.
-   **Evidência:** log do `mpris-fake`.
-6. **Given** a MEDIA, **When** clico no nome do player e ele aceita `Raise`, **Then** a janela dele vem pra
-   frente, pelo próprio player (sem `hyprctl`). **Evidência:** log do `mpris-fake`.
+A janelinha da música (MEDIA: capa, progresso, anterior / play-pause / próxima, escolha do player) foi com a
+música para a futura spec dos widgets (03.12 (e)). Texto completo em `para-spec-widgets.md`.
 
 ---
 
-### User Story 9 - Janelinhas da data, do LOG e do UPDATE (Priority: P3, pode ser cortada em partes)
+### User Story 9 - Janelinhas da data e do UPDATE (Priority: P3, pode ser cortada em partes)
 
 Clique no relógio ou no clima abre a DATE, centrada: a data com o dia da semana, a grade do mês (segunda
-primeiro, hoje num quadrado de tinta) e a previsão de hoje e dos próximos 3 dias. Clique no `LOG 3` abre a
-LOG: as últimas transmissões, Do not disturb e `Open LOG ▸`. Clique no selo UPDATE abre a UPDATE: a versão
-nova, o resumo das notas e `Update now ▸`.
+primeiro, hoje num quadrado de tinta) e a previsão de hoje e dos próximos 3 dias. Clique no selo UPDATE abre
+a UPDATE: a versão nova, o resumo das notas e `Update now ▸`. (A janelinha LOG, que abria do `LOG 3`, saiu
+com o contador em 03.12 (e).)
 
-**Why this priority**: Hoje o LOG e o UPDATE já abrem o menu inteiro, e o essencial do clima já está na
-barra. As três são conforto, e cada uma pode ser cortada sozinha.
+**Why this priority**: Hoje o UPDATE já abre o menu inteiro, e o essencial do clima já está na barra. As
+duas são conforto, e cada uma pode ser cortada sozinha.
 
 **Independent Test**: Com fixture, cada uma abre do seu gatilho, cabe na tela e mostra os dados da fixture.
 
@@ -554,8 +499,7 @@ barra. As três são conforto, e cada uma pode ser cortada sozinha.
 2. **Given** a DATE, **When** o dado do clima está velho (FR-053), **Then** ela diz há quanto tempo é; sem
    local (City sem cidade, ou Automatic que nunca achou), a parte da previsão vira a linha
    `Set your city ▸`. **Evidência:** screenshot.
-3. **Given** 4 transmissões, 3 não lidas, **When** clico no LOG, **Then** a LOG mostra as 4 com a marca nas
-   3; Do not disturb ligado vira `DND 3` na barra. **Evidência:** screenshot e `hud dump`.
+3. *Removido pelo dono em 03.12 (e): a janelinha LOG não existe mais (o LOG saiu da barra).*
 4. **Given** uma versão nova, **When** clico no selo, **Then** a UPDATE mostra a versão atual e a nova, e
    `Update now ▸` faz o mesmo que a ação de hoje no menu. **Evidência:** screenshot e o estado do update
    na fixture.
@@ -565,8 +509,9 @@ barra. As três são conforto, e cada uma pode ser cortada sozinha.
 ### User Story 10 - Ajustes da barra (Priority: P3)
 
 Em SYSTEM, uma categoria nova, Top bar, junta tudo da barra: a altura e o contraste (que saem de
-Appearance), o título da janela, onde fica cada widget (Bar / Drawer / Off, incluindo o STATUS), a bandeja e os apps dela, o
-estilo dos ícones e da capa, como a janelinha abre e anima, e o clima. Cada alternativa de desenho é uma
+Appearance), o título da janela, a bandeja e os apps dela, o estilo dos ícones da bandeja, como a
+janelinha abre e anima, e o clima. (Onde fica cada peça da direita, Bar / Drawer / Off, é do sistema de
+widgets, que foi para a futura spec dos widgets.) Cada alternativa de desenho é uma
 opção trocada na hora, com a recomendada como padrão.
 
 **Why this priority**: Os padrões já servem; as opções são pra quem quer outra coisa. As linhas
@@ -580,9 +525,8 @@ Location e City são cobertas pela US5.
 1. **Given** Tray icons em Ink, **When** troco pra Original color, **Then** os ícones da bandeja ficam nas
    cores do app, sem reiniciar. **Evidência:** dois screenshots e a fração de pixels coloridos
    (`color_share`).
-2. **Given** Now playing em Bar, **When** troco pra Drawer, **Then** o widget sai da barra e aparece na
-   gaveta, depois dos ícones de app, abrindo a MEDIA dali. **Evidência:** `hud dump`.
-3. **Given** Bluetooth em Bar, **When** troco pra Off, **Then** o ícone some. **Evidência:** `hud dump`.
+2. *Movido para a spec dos widgets (03.12 (e)): música em Drawer.*
+3. *Movido para a spec dos widgets (03.12 (e)): esconder um ícone de estado (Bar / Off).*
 4. **Given** Tray em Off, **When** um app sobe item, **Then** nada aparece na barra, nem a setinha.
    **Evidência:** `hud dump`.
 5. **Given** Popup animation em Triangles: Half, **When** troco pra Menu size, **Then** a próxima janelinha
@@ -592,61 +536,12 @@ Location e City são cobertas pela US5.
 
 ---
 
-### User Story 11 - Widget STATUS e a janelinha de monitoramento (Priority: P3)
+### User Story 11 - Movida para a spec dos widgets
 
-Quem quer ver o uso da máquina liga o widget STATUS em SYSTEM › Top bar. Ele aparece na direita como mais
-um ícone de tinta, sem número nenhum na barra. Um clique abre a janelinha STATUS, com a animação do menu e
-sem escurecer nada: a faixa de título STATUS e uma linha por medida, cada uma com o rótulo, uma barrinha e a
-porcentagem: CPU, RAM, GPU (quando der pra ler) e DISK (a raiz). Os números andam enquanto ela está aberta;
-fechada, nada é lido.
-
-**Why this priority**: O dono tirou os medidores da barra (02.12) e, na resposta à pergunta 2 (03.12), pediu
-"um widget pra mostrar a caixinha" com a animação do menu e a GPU "se possível". É conforto, desligado por
-padrão, e não bloqueia o resto da barra.
-
-**Independent Test**: Com o widget ligado e a fixture `usage` (CPU 12%, RAM 41%, duas GPUs, uma delas
-dormindo, disco 63%), a STATUS abre do widget, mostra as linhas na ordem e com os valores da fixture, e
-fecha. Sem fixture, com a árvore `sysfs` falsa e o `nvidia-smi` falso, nada é lido nem chamado com ela
-fechada.
-
-**A GPU** (FR-079 a FR-082). Lida só com a janelinha aberta, sem root e sem ferramenta nova:
-
-| Driver | De onde vem | Observação |
-|---|---|---|
-| AMD (`amdgpu`) | `gpu_busy_percent` da placa (`/sys/class/drm/cardN/device/`) | porcentagem de verdade |
-| NVIDIA (driver proprietário) | `nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits`, pedido só pra aquela placa | só se o `nvidia-smi` existir; nunca consultada se a placa estiver dormindo |
-| Intel (`i915`, `xe`) | não há porcentagem total sem privilégio | o plano decide: frequência rotulada como frequência, ou a linha some (FR-082) |
-| Outros (`nouveau`, placa virtual, sem driver) | nada | a linha não existe |
-
-**A armadilha dos notebooks híbridos:** perguntar algo à placa dedicada acorda ela do descanso (runtime
-suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runtime_status` da placa; se for
-`suspended`, não lê nem chama nada, e a linha mostra `Asleep`.
-
-**Acceptance Scenarios**:
-
-1. **Given** a barra de fábrica, **When** desenha, **Then** o widget STATUS não existe (padrão Off) e não
-   ocupa espaço. **Evidência:** `hud dump` (sem `status-widget`).
-2. **Given** SYSTEM › Top bar › Status em Off, **When** troco pra Bar, **Then** o ícone STATUS aparece logo
-   antes dos ícones de estado, em tinta, sem número, e a direita cresce ≈ 23 px. **Evidência:** `hud dump`
-   (caixa do widget) e screenshot antes e depois.
-3. **Given** o widget, **When** clico, **Then** a janelinha STATUS abre embaixo dele com a animação do menu,
-   sem escurecer, com a faixa STATUS e as linhas CPU, RAM, GPU e DISK com rótulo, barrinha e porcentagem.
-   **Evidência:** screenshot nos dois perfis, `hud dump` (`popup.kind` = `status`, `usage.rows`) e `lab/burst`.
-4. **Given** a STATUS aberta, **When** o `stress-ng` ocupa metade dos núcleos da VM, **Then** a linha CPU
-   chega a 50 ± 10% em até 4 s. **Evidência:** `hud dump` (`usage.rows`) com horários.
-5. **Given** a STATUS aberta, **When** passam 10 s, **Then** os valores foram relidos de 2 em 2 s (proposta);
-   **When** fecho, **Then** o relógio da leitura para e nenhum arquivo de uso é lido. **Evidência:** `hud dump`
-   (`usage.polling`) e o log do `inotifywait` na árvore falsa.
-6. **Given** a árvore falsa com uma Intel e uma NVIDIA dormindo, **When** abro a STATUS, **Then** aparecem
-   `GPU0 Intel` (como o plano decidir, FR-082) e `GPU1 NVIDIA` com `Asleep`, e o `nvidia-smi` falso não
-   recebe nenhuma chamada. **Evidência:** screenshot, `hud dump` e o log do `nvidia-smi` falso vazio.
-7. **Given** a NVIDIA acordada e o `nvidia-smi` falso no modo lento, **When** abro a STATUS, **Then** a linha
-   dela mostra `—` depois do tempo limite, as outras linhas continuam andando e nunca há duas chamadas ao
-   mesmo tempo. **Evidência:** `hud dump`, log do `nvidia-smi` falso (horários) e lista de processos.
-8. **Given** nenhuma GPU legível (a VM sem árvore falsa), **When** abro a STATUS, **Then** a linha GPU não
-   existe e a janelinha fica com CPU, RAM e DISK. **Evidência:** screenshot e `hud dump`.
-9. **Given** outra janelinha aberta (LOG, por exemplo), **When** clico no widget STATUS ou aperto Tab até
-   ele, **Then** é a troca de aba do menu (FR-020), sem triângulos. **Evidência:** `lab/burst`.
+O widget STATUS e a janelinha de monitoramento (CPU, RAM, GPU, disco) saíram desta spec em 03.12 (e), com o
+sistema de widgets: "não acho tão interessante decidir sobre os widgets agora. depois vemos sobre." Vão
+para a futura spec dos widgets. Resumo em "Vai para a spec dos widgets (futura)"; texto completo em
+`para-spec-widgets.md`.
 
 ---
 
@@ -654,14 +549,14 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
 
 **Layout**
 - **Tela estreita** (1366, ou Interface scale 125% em 1920): o centro continua no meio; a esquerda fica só com
-  as abas (o título some antes de encostar); à direita, o texto da música encolhe até o mínimo; o `widthFit`
-  entra só depois disso.
+  as abas (o título some antes de encostar; em 1366 sobram ≈ 92 px pra ele); à direita, com a gaveta
+  fechada, tudo cabe (356 px numa metade de 489); o `widthFit` só entra se nem assim couber.
 - **Muitas áreas** (10 abas ≈ 750 px): em 1920 as abas sozinhas enchem a metade esquerda; o título some. Se
   as abas não couberem nem assim, entra o `widthFit`.
 - **O relógio muda de largura** a cada segundo (fonte proporcional): a caixa do relógio tem largura fixa (a do
   texto mais largo possível), pra o bloco do meio não tremer.
-- **Gaveta aberta e cheia em tela estreita:** a música encolhe até o mínimo, e a gaveta mostra só os ícones
-  que cabem; os outros ficam na TRAY. A gaveta nunca aciona o `widthFit`.
+- **Gaveta aberta e cheia em tela estreita:** a gaveta mostra só os ícones que cabem (5 em 1366 com o
+  UPDATE à vista, 11 sem ele); os outros ficam na TRAY. A gaveta nunca aciona o `widthFit`.
 - **Duas telas:** cada barra faz a conta com a largura dela. O clima é um pedido só, pras duas. Só uma
   janelinha existe por vez, em todas as telas juntas.
 
@@ -711,18 +606,7 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
 - **Apps antigos XEmbed** (Wine): não aparecem; quem quiser usa um tradutor como o `snixembed`, por conta
   própria (caelestia #767).
 
-**Mídia**
-- **Nenhum player, ou todos parados:** o widget some. Pausado continua visível, com ▶.
-- **Vários players:** o widget fica no atual até a pessoa trocar (MEDIA) ou até ele parar ou sumir; só então
-  passa pra outro que esteja tocando (ou pro último pausado). Um evento de outro player nunca tira o widget
-  do atual (end-4 #3099, caelestia #1351).
-- **Player sem título:** tocando ou pausado, mostra o nome do player (`identity`). Parado e sem título, fica
-  escondido, nunca "Unknown" (Ambxst #248). Sem artista: só o título.
-- **Artista que chega depois do título:** aparece quando chega (FR-042).
-- **Capa que não carrega:** o quadrado do jogo, sem erro no log. Faixa nova com a mesma URL: a capa é lida
-  de novo (dux #4418). Capa não quadrada: mantém a proporção (noctalia #5552).
-- **Seek:** o progresso vai pro ponto escolhido e fica lá enquanto o player confirma (caelestia #1485).
-- **Widget na gaveta e algo começa a tocar:** nada pula pra barra; o widget aparece dentro da gaveta.
+**Mídia:** os casos de borda da música foram com ela para a futura spec dos widgets (`para-spec-widgets.md`).
 
 **Clima**
 - **Sem cidade (City):** um traço, nenhum pedido; clique leva à linha City.
@@ -756,31 +640,8 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
   (caelestia #1559).
 - **"−12°C", "104°F":** a caixa do clima tem largura fixa pro mais largo.
 
-**STATUS**
-- **Sem GPU legível** (desktop com placa sem driver que publique uso, VM, `nouveau`): a linha GPU some; a
-  janelinha fica com CPU, RAM e DISK, sem buraco.
-- **GPU dormindo** (`runtime_status` = `suspended`): nada é lido nem chamado; a linha mostra `Asleep` com a
-  barrinha vazia. Se ela acordar com a janelinha aberta, a próxima leitura já mostra o uso.
-- **`nvidia-smi` que trava ou demora:** desiste no tempo limite (proposta: 2 s, o plano mede); a linha mostra
-  `—` até a próxima resposta boa. A chamada seguinte só sai depois de a anterior terminar ou ser morta;
-  nunca acumula processo.
-- **`nvidia-smi` que não existe ou dá erro** (driver sem a ferramenta, versão estranha, saída fora de 0–100):
-  a linha da NVIDIA mostra `—`; sem a ferramenta, a linha não existe. Nenhum erro de QML, um aviso só no log.
-- **Consultar mantém a placa acordada:** se a sondagem do plano mostrar que a pergunta de 2 em 2 s impede uma
-  NVIDIA ociosa de voltar a dormir, a consulta dela fica mais espaçada (proposta: 10 s) ou só na abertura.
-  Fechada a janelinha, a placa volta ao descanso como antes.
-- **Várias GPUs:** uma linha por placa, na ordem do sistema (`card0`, `card1`…), com o rótulo `GPU0 Intel`,
-  `GPU1 NVIDIA`; com uma só, só `GPU`. A NVIDIA é ligada à placa certa pelo endereço PCI.
-- **Janelinha aberta por horas:** a memória não cresce (SC-019); cada leitura reaproveita o mesmo objeto, e o
-  `nvidia-smi` é um processo curto por vez.
-- **Primeira leitura do CPU:** o CPU precisa de duas amostras. A janelinha abre com `—` na linha CPU e mostra
-  o valor na segunda amostra (proposta: 500 ms depois de abrir); as outras linhas aparecem na hora.
-- **Valor fora da faixa ou arquivo que some no meio** (placa removida, eGPU desligada): a linha mostra `—` e,
-  se a placa sumir de vez, a linha sai na leitura seguinte.
-- **Disco:** só a raiz (`/`), como o `df` mostra (usado sobre o total visível à pessoa). Outras partições e o
-  `/home` separado ficam de fora.
-- **Widget em Drawer** (se o dono confirmar o Drawer): o ícone aparece na gaveta e a STATUS abre dali, como
-  os outros widgets (FR-039).
+**STATUS:** os casos de borda do widget STATUS foram com ele para a futura spec dos widgets
+(`para-spec-widgets.md`).
 
 ## Requirements *(mandatory)*
 
@@ -789,9 +650,9 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
 **Layout**
 
 - **FR-001** A barra tem três blocos. Esquerda: as abas das áreas e o título da janela, alinhado à esquerda.
-  Centro: a data, a hora e o clima. Direita, nesta ordem: o widget de música, UPDATE, LOG, a bandeja (a
-  setinha e os ícones fixados; a gaveta abre entre a setinha e o LOG), o widget STATUS (quando ligado,
-  FR-075) e, no canto, os ícones de estado.
+  Centro: a data, a hora e o clima. Direita, nesta ordem: UPDATE (só com versão nova), a bandeja (a
+  setinha e os ícones fixados; a gaveta abre entre a setinha e o UPDATE) e, no canto, os ícones de estado.
+  Nada de LOG nem de música na barra (03.12 (e)).
 - **FR-002** O bloco do centro fica centralizado na tela (± 1 px físico) e nunca se move nem é coberto. A
   largura dele só muda quando muda o que ele tem (Weather On/Off, °C/°F), não com o valor: o relógio e o clima
   têm caixas de largura fixa.
@@ -799,9 +660,9 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
   Bar contrast High).
 - **FR-004** Na esquerda, o título encolhe com reticências e some antes de chegar a menos de um vão (18 px)
   do bloco do centro. A opção Window title (On/Off, padrão On) esconde o título.
-- **FR-005** Na direita, quando falta espaço (tela estreita ou gaveta aberta), o texto da música encolhe até
-  o mínimo (proposta: 120 px de jogo); se ainda faltar com a gaveta aberta, a gaveta mostra só os ícones que
-  cabem, e os outros ficam na TRAY. Nada mais cede sozinho: nenhum ícone muda de estado (fixado, gaveta) por
+- **FR-005** Na direita, quando falta espaço com a gaveta aberta (tela estreita, ver "O espaço"), a gaveta
+  mostra só os ícones que cabem, e os outros ficam na TRAY. Nada mais cede sozinho: nenhum ícone muda de
+  estado (fixado, gaveta) por
   causa da largura. O `widthFit` é o último recurso, só com a gaveta fechada, e encolhe os lados sem tirar o
   centro do meio.
 - **FR-006** Tamanhos em px de jogo × `s`; linhas finas por `Tokens.vline`; quadrados, ícones e glifos
@@ -810,16 +671,15 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
 - **FR-007** O `hud dump` ganha `layout` (as caixas dos três blocos e o `widthFit`), `status` (por ícone:
   tipo, estado, caixa), `tray` (por item: `id`, `title`, `status`, estado fixado/gaveta/oculto, como o ícone
   foi desenhado, caixa; e `drawerOpen`), `popup` (qual janelinha está aberta, `kind`, caixa, fase da
-  animação), `media` (player, título, artista, estado, caixa, se o relógio da posição roda, a posição quando
-  a MEDIA está aberta) e `weather` (estado: `off`, `locating`, `no-location`, `ok`, `stale`, `no-data`;
+  animação) e `weather` (estado: `off`, `locating`, `no-location`, `ok`, `stale`, `no-data`;
   ícone, temperatura, unidade, cidade, hora da última atualização, caixa; e `location`: `mode` (`auto` ou
   `city`), `source` (o serviço que respondeu, `cache` ou `city`), o nome achado e `ipRequests`, quantos
   pedidos de IP desde a partida). As caixas de texto entram em `texts`, pros
   testes de contraste.
 - **FR-008** A barra não mostra uso do sistema. As leituras CPU, RAM, VOL e BAT saem; volume e bateria viram
-  ícones de estado (FR-009). Não existe opção Meters, barrinha de uso na barra nem cartão STATUS no menu. O
-  uso do sistema (CPU, RAM, GPU e disco) fica na janelinha STATUS, aberta pelo widget STATUS (FR-075 a
-  FR-083). *Resolvido em 03.12 (antiga pergunta 2).*
+  ícones de estado (FR-009). Não existe opção Meters, barrinha de uso na barra nem cartão STATUS no menu.
+  O widget STATUS com a janelinha de monitoramento (resposta do dono à antiga pergunta 2, 03.12 (c)) foi
+  para a futura spec dos widgets (03.12 (e)); até lá, a barra não tem nada de uso do sistema.
 
 **Ícones de estado**
 
@@ -844,12 +704,14 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
   layout do teclado pela fachada `Compositor`), sem ler nada novo do sistema e sem laço próprio de
   consulta.
 - **FR-015** Etiquetas de estado no estilo do selo, logo antes dos ícones e só quando ligadas: `■ AWAKE`
-  (Never sleep) e `■ NIGHT` (Night light ligada agora). O `LOG N` vira `DND N` com Do not disturb, como hoje.
+  (Never sleep) e `■ NIGHT` (Night light ligada agora). Não há `LOG N` nem `DND N` na barra (removidos pelo
+  dono em 03.12 (e)); o Do not disturb continua em SYSTEM › Notifications e nas opções da aba LOG do menu, e
+  a linha de ajuda dele deixa de dizer que a barra mostra DND e a contagem.
 
 **A janelinha**
 
-- **FR-016** Uma peça só, compartilhada por DATE, LOG, MEDIA, UPDATE, TRAY, STATUS, os menus dos apps da bandeja (este
-  sem faixa de título) e, na 023, SOUND, NETWORK, BLUETOOTH e POWER. Aparência da seção "A janelinha".
+- **FR-016** Uma peça só, compartilhada por DATE, UPDATE, TRAY, os menus dos apps da bandeja (este sem faixa
+  de título) e, na 023, SOUND, NETWORK, BLUETOOTH e POWER. Aparência da seção "A janelinha".
   Largura padrão 560 px de jogo (≈ 392 px na tela); altura pelo conteúdo, até o teto entre a barra e a borda
   de baixo; lista que passa do teto rola por linha inteira, pelo teclado e pela roda (1 entalhe = 1 linha).
 - **FR-017** Posição: 6 px abaixo da barra, centrada no ícone que abriu e empurrada pra dentro da tela (margem
@@ -919,43 +781,25 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
   gerenciar"): todos os apps da bandeja agora e os ocultos, cada um com `◂ Pinned ▸` / `Drawer` / `Hidden`;
   mudar o valor muda a barra na hora. Enter numa linha ativa o app; clique direito (ou →) abre o menu dele.
   A lista cabe na área e rola por linha inteira. SYSTEM › Top bar › Tray apps mostra as mesmas linhas.
-  Clique direito na setinha também abre a TRAY (proposta do coordenador, igual ao Omarchy).
-- **FR-039** A gaveta não é automática: um app nunca muda de estado sozinho, nem por largura. Widgets em
-  Drawer (FR-041) aparecem na gaveta depois dos ícones de app e abrem a janelinha deles dali.
+  Clique esquerdo e clique direito na setinha abrem a TRAY (igual ao Omarchy; confirmado pelo dono em 03.12
+  (e): "sim clique na seta abre a lista"). Segurar a gaveta aberta pelo clique não entra.
+- **FR-039** A gaveta não é automática: um app nunca muda de estado sozinho, nem por largura. A gaveta só tem
+  ícones de app; se um dia existir gaveta pra widgets, isso é da spec dos widgets (futura).
 - **FR-040** A gaveta aberta é a única coisa da direita que pode empurrar os vizinhos; ela nunca encosta no
   bloco do centro (FR-005).
 
 **Widgets**
 
-- **FR-041** As peças da direita são widgets com lugar escolhido em SYSTEM › Top bar: Now playing, Network,
-  Bluetooth, Sound, Power e Keyboard layout, cada um com Bar (padrão) / Drawer / Off, e Status (FR-075), com
-  Bar / Drawer / Off e padrão Off. UPDATE e LOG ficam sempre na barra. Confirmado pelo dono: a música se adiciona e remove (Bar / Off). Proposta do coordenador,
-  a confirmar: Drawer pra música e pros ícones de estado (ver "Itens em aberto").
+- **FR-041** *Movido para a spec dos widgets (03.12 (e)).* O sistema de widgets (cada peça da direita com
+  Bar / Drawer / Off em SYSTEM › Top bar) sai desta spec. Aqui, a direita é fixa: UPDATE (só com versão nova),
+  a bandeja e os ícones de estado, que aparecem sempre que o hardware existe (FR-011) e não têm opção de
+  esconder nem de ir pra gaveta.
 
 **Mídia**
 
-- **FR-042** Com um player tocando ou pausado, o widget de música mostra o botão ▶/❚❚ desenhado em tinta (sem
-  glifo de fonte nem asset) e "Artista — Faixa" num `ScrollingLabel` de largura máxima fixa em px de jogo
-  (proposta: 260). Sem player, ou só players parados, o widget não existe. Título e artista são observados
-  cada um por si: o artista que chega depois do título aparece (Players.qml do Caelestia). Player parado e
-  sem título fica escondido; nenhum texto vira "Unknown" (Ambxst #248). O smoke com Firefox e Chromium
-  confere pausar e esconder (dux #3795).
-- **FR-043** O botão chama `togglePlaying()`; se o player não aceita (`canTogglePlaying` falso), fica apagado.
-- **FR-044** O player mostrado só muda por ação explícita (a escolha na MEDIA) ou quando o atual para ou some
-  (end-4 #3099, caelestia #1351). Aí passa pra um que esteja tocando (ou pro último pausado). Na partida do
-  shell, o primeiro é o que estiver tocando.
-- **FR-045** Clique no texto abre a MEDIA (US8): capa, título, artista, álbum, progresso com o tempo, anterior
-  / play-pause / próxima, a linha de escolha do player quando há mais de um. Botões que o player não aceita
-  ficam apagados. Clique no `Meter` busca (`canSeek`); durante o seek, a posição mostrada é a pedida e não é
-  sobrescrita pela antiga até o player confirmar (caelestia #1485, noctalia #3724). Clique no nome do player
-  chama `raise()` (`canRaise`).
-- **FR-046** A capa segue a opção Cover: Ink (duotone, padrão) ou Original color. É recarregada a cada troca
-  de faixa (dux #4418); URL vazia, arquivo apagado ou falha viram o quadrado do jogo (noctalia #5533); a
-  proporção é preservada (noctalia #5552).
-- **FR-047** O progresso só é acompanhado (uma vez por segundo) enquanto a MEDIA está aberta. Fora isso, nada
-  da mídia roda em laço. Uma posição só, num serviço só (end-4 #3569). O `hud dump` diz se o relógio roda.
-- **FR-048** Now playing não tem Center: o centro é do relógio e do clima. As teclas de mídia continuam na
-  config da pessoa; o produto não as toma (decisão do dono de 02.12).
+- **FR-042** a **FR-048**: *movidos para a spec dos widgets (03.12 (e))*, com a música. Os IDs ficam vagos
+  aqui. A decisão do dono de 02.12 sobre as teclas de mídia (continuam na config da pessoa) segue valendo e
+  está em "O que fica de fora".
 
 **Clima**
 
@@ -1002,7 +846,7 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
   City nunca volta sozinho pra Automatic, nem por update, nem por `settings reset` de outra linha, nem por
   falha de rede; só a própria linha Location muda isso. Trocar pra Automatic não apaga a cidade de City.
 
-**Janelinhas da data, do LOG e do UPDATE (US9)**
+**Janelinhas da data e do UPDATE (US9)**
 
 - **FR-060** Clique no relógio ou no clima (com local) abre a DATE, centrada: faixa com a data e o dia da
   semana; a grade do mês atual (segunda primeiro, hoje num quadrado de tinta); régua; a previsão de hoje e
@@ -1011,8 +855,8 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
   linha `Set your city ▸`. Navegar entre
   meses e eventos ficam pra feature do calendário (item 5 da fila). Se a parte da previsão for cortada, a
   DATE mostra só o mês; se a DATE inteira for cortada, o clique no relógio não faz nada.
-- **FR-061** Clique no `LOG N` abre a LOG: as 4 últimas transmissões (app, título, hora), as não lidas
-  marcadas; Do not disturb (`◂ OFF ▸`); `Open LOG ▸` abre o LOG inteiro no menu, como o clique de hoje.
+- **FR-061** *Removido pelo dono em 03.12 (e)* ("o log ali some viu. muito feio. pode remover."): sem
+  contador `LOG N` na barra e sem janelinha LOG. O LOG continua na aba LOG do menu, como hoje.
 - **FR-062** Clique no selo UPDATE abre a UPDATE: "You have X.", a versão nova, até 3 linhas das notas,
   `Update now ▸` (a mesma ação do menu de hoje, 014/015) e `Notes ▸`.
 
@@ -1024,18 +868,17 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
 
 - **FR-068** SYSTEM ganha a categoria Top bar, logo depois de Appearance, com: Top bar height e Bar contrast
   (as linhas de hoje, que saem de Appearance com as mesmas chaves, sem migração de valor), Window title
-  (On/Off, padrão On), os widgets da FR-041 (Now playing, Network, Bluetooth, Sound, Power, Keyboard layout,
-  Status),
-  Tray (On/Off, padrão On), Tray icons (Ink / Original color, padrão Ink), Tray apps (FR-038), Cover (Ink /
-  Original color, padrão Ink), Open on, Popup triangles e Popup pace (FR-018), Weather (On/Off, padrão On),
-  Location (FR-059), City (FR-051), Units (°C / °F, padrão °C) e a linha de ajuda do crédito (FR-058).
-- **FR-069** Os serviços de bandeja, mídia, clima, estado e uso aceitam fixture (domínios `tray`, `media`,
-  `weather`, `status` e `usage`), nos dois perfis. Com fixture, nada é lido do D-Bus, nenhum comando sai pros apps ou
+  (On/Off, padrão On), Tray (On/Off, padrão On), Tray icons (Ink / Original color, padrão Ink), Tray apps
+  (FR-038), Open on, Popup triangles e Popup pace (FR-018), Weather (On/Off, padrão On),
+  Location (FR-059), City (FR-051), Units (°C / °F, padrão °C) e a linha de ajuda do crédito (FR-058). Saíram em
+  03.12 (e), com a música e os widgets: as linhas de lugar dos widgets (Now playing, Network, Bluetooth,
+  Sound, Power, Keyboard layout, Status) e Cover. Não há linha de LOG na Top bar.
+- **FR-069** Os serviços de bandeja, clima e estado aceitam fixture (domínios `tray`, `weather` e `status`),
+  nos dois perfis. Com fixture, nada é lido do D-Bus, nenhum comando sai pros apps ou
   pro sistema e nenhum pedido de rede sai (nem de IP: a fixture `weather` traz o local).
 - **FR-070** Nada desta spec chama `hyprctl` nem o compositor direto, instala pacote ou edita config da
-  pessoa. Nenhuma dependência nova obrigatória (bandeja e mídia vêm no Quickshell 0.3.2; o estado vem dos
-  serviços da 019; o pedido HTTPS usa o que o Qt ou o sistema base já têm; o uso do sistema lê `/proc` e
-  `/sys`, e o `nvidia-smi` é opcional, FR-081).
+  pessoa. Nenhuma dependência nova obrigatória (a bandeja vem no Quickshell 0.3.2; o estado vem dos
+  serviços da 019; o pedido HTTPS usa o que o Qt ou o sistema base já têm).
 - **FR-071** Sem som de digitação (também na linha City); o anel `Loading_Circle` é a única animação de
   carregar (busca de cidade, menu que demora); texto cortado rola. (A senha do Wi-Fi e as listas de redes e
   aparelhos estão na 023.)
@@ -1044,65 +887,16 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
   da cadeia de IP da FR-084, marcados `expected-warn`). Os estados vazio e de erro são desenhados; nenhum texto na tela é "undefined",
   "NaN", "null" ou vazio no lugar de um valor (caelestia #1559).
 - **FR-073** Cada janelinha, a dica e a lista de cidades nascem num `LazyLoader`: só existem enquanto
-  abertos e são destruídos ao fechar. As imagens (ícones, capas) usam um cache limitado (serpantinum #505).
-- **FR-074** O produto decide pela pessoa só na primeira vez: o lugar inicial de cada widget e o estado
-  inicial de cada app (Drawer) valem até ela mudar. Um update nunca reescreve o que ela escolheu (lugar dos
-  widgets, estado dos apps, Location, cidade, opções da Top bar). Location: Automatic vale só pra quem nunca
+  abertos e são destruídos ao fechar. As imagens (ícones) usam um cache limitado (serpantinum #505).
+- **FR-074** O produto decide pela pessoa só na primeira vez: o estado inicial de cada app (Drawer) vale até
+  ela mudar. Um update nunca reescreve o que ela escolheu (estado dos apps, Location, cidade, opções da Top
+  bar). Location: Automatic vale só pra quem nunca
   escolheu.
 
 **Widget STATUS e a janelinha de monitoramento (US11)**
 
-- **FR-075** O widget STATUS é um widget da direita (FR-041): Bar / Drawer / Off em SYSTEM › Top bar ›
-  Status, **padrão Off** (escolha do coordenador, pra barra continuar limpa por padrão como o dono pediu em
-  02.12; pode mudar). Na barra, fica logo antes dos ícones de estado. É um ícone de tinta de glifo próprio,
-  na grade de 16 × 16 da FR-009 (ponto de partida: três colunas de alturas diferentes dentro de um quadrado;
-  a galeria confirma), sem fonte de terceiros nem asset do jogo, e **sem número na barra**. Ocupa 23 px +
-  vão, como um ícone de estado, e segue os estados visuais da FR-013. A dica (500 ms) diz só "Status", sem
-  ler nada.
-- **FR-076** Clique no widget abre a janelinha STATUS, a peça comum (FR-016 a FR-024): animação do menu, sem
-  escurecer, uma por vez, troca como aba (o widget entra na ordem do Tab na posição dele na barra), fecha com
-  Esc, clique fora ou no próprio widget. Clique direito e roda não fazem nada.
-- **FR-077** Conteúdo da STATUS (a "caixinha"): a faixa de tinta com o título STATUS (o valor à direita da
-  faixa é o CPU, `12%`); uma linha por medida, nesta ordem: `CPU`, `RAM`, as GPUs (FR-079) e `DISK`; cada
-  linha com o rótulo, uma barrinha no estilo do `Meter` (preenchida na proporção, em tinta, `alert` a partir
-  de 90%, proposta) e a porcentagem em algarismos tabulares à direita; rodapé com `SYSTEM › Top bar ▸`. As
-  linhas são só de leitura: a pipa anda por elas, mas ←→, Enter e a roda não mudam nada. A STATUS cabe na
-  área e não rola com até 4 GPUs.
-- **FR-078** As medidas: **CPU** = parte do tempo ocupado de todos os núcleos entre duas amostras de
-  `/proc/stat` (`—` até a segunda amostra, proposta: 500 ms depois de abrir); **RAM** = (`MemTotal` −
-  `MemAvailable`) / `MemTotal`, de `/proc/meminfo` (o rótulo é RAM, nunca MEM); **DISK** = usado / total da
-  raiz (`/`), como o `df` mostra. Tudo é relido **só enquanto a STATUS está aberta**, de 2 em 2 s (proposta,
-  dentro de 1–2 s). Ao fechar, o relógio para e nenhum arquivo ou processo de uso roda. Nenhuma leitura
-  começa com o widget sozinho na barra.
-- **FR-079** GPU: uma linha por placa de vídeo, na ordem do sistema (`card0`, `card1`…; as saídas como
-  `card0-HDMI-A-1` não contam), rotulada `GPU0 Intel`, `GPU1 NVIDIA` (o fabricante pelo driver da placa:
-  `amdgpu`, `nvidia`, `i915`/`xe`); com uma placa só, o rótulo é `GPU` mais o fabricante na dica. Uma placa
-  sem leitura possível (outro driver, placa virtual) não tem linha; sem nenhuma GPU legível, nenhuma linha
-  GPU. **Regra geral:** nunca mostrar um número que não seja o que diz ser; o que não se lê vira `—` ou some.
-  **Antes de qualquer leitura de qualquer placa**, a STATUS lê `power/runtime_status` da placa (o mesmo que
-  `/sys/bus/pci/devices/<endereço>/power/runtime_status`); se for `suspended`, não lê nem chama nada pra ela,
-  e a linha mostra `Asleep` com a barrinha vazia.
-- **FR-080** AMD: o uso vem de `gpu_busy_percent` da placa (`/sys/class/drm/cardN/device/gpu_busy_percent`),
-  sem root. Valor fora de 0–100 ou erro de leitura: `—`.
-- **FR-081** NVIDIA (driver proprietário): o uso vem de `nvidia-smi --query-gpu=utilization.gpu
-  --format=csv,noheader,nounits`, pedido só pra placa daquela linha (pelo endereço PCI, `--id=<endereço>`),
-  só com a STATUS aberta e só com a placa acordada (FR-079). Uma chamada por vez; tempo limite curto
-  (proposta: 2 s, o plano mede), e passado o limite o processo é morto e a linha mostra `—`. Sem o
-  `nvidia-smi` no sistema, a NVIDIA não tem linha. O `nvidia-smi` vem com o driver: não vira dependência nem
-  pacote novo; se o produto mostrar avisos de dependências opcionais, ele entra como opcional, no padrão que
-  o produto já usa pra isso. Se consultar de 2 em 2 s impedir uma placa ociosa de voltar a dormir (sondagem
-  do plano), a consulta da NVIDIA fica mais espaçada.
-- **FR-082** Intel (`i915`, `xe`): não existe porcentagem de uso total sem privilégio, e a STATUS não inventa
-  uma. **Para o plano decidir**, entre: (a) mostrar a frequência atual sobre a máxima
-  (`gt_act_freq_mhz` / `gt_max_freq_mhz` no `i915`, ou o equivalente do `xe`), rotulada como frequência
-  (`GPU0 Intel · clock`, valor em MHz, nunca com `%`), com a barrinha na proporção; ou (b) esconder a linha.
-  Até o plano decidir, vale (b). A regra da FR-079 vale aqui: nada de `%` que não seja uso.
-- **FR-083** O `hud dump` ganha `usage`: `polling` (se o relógio da leitura roda), o intervalo, e por linha
-  `kind` (`cpu`, `ram`, `gpu`, `disk`), rótulo, valor, estado (`ok`, `asleep`, `no-data`), de onde veio
-  (`proc`, `sysfs`, `nvidia-smi`, `freq`) e caixa; e `gpuQueries` (quantas chamadas ao `nvidia-smi` desde a
-  partida). A fixture `usage` dá os valores sem ler nada. Pro lab, a raiz do `/sys` lida pela GPU e o
-  caminho do `nvidia-smi` mudam só por variáveis só de teste (nomes no plano, no padrão de
-  `YORHA_WEATHER_URL`); nenhuma opção do SYSTEM troca isso.
+- **FR-075** a **FR-083**: *movidos para a spec dos widgets (03.12 (e))*, com o widget STATUS. Os IDs ficam
+  vagos aqui.
 
 **Localização automática do clima (pergunta 1, 03.12 (d))**
 
@@ -1125,25 +919,18 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
 - **Ícone de estado:** tipo (layout, rede, Bluetooth, som, bateria), estado atual, se o hardware existe, a
   janelinha que abre e a categoria do SYSTEM correspondente.
 - **Janelinha:** tipo, gatilho (ícone ou bloco), monitor, caixa, fase da animação, linhas.
-- **Widget:** uma peça da direita com um lugar: Bar, Drawer ou Off.
 - **Item da bandeja:** um app que publicou um StatusNotifierItem. Tem `id` (a chave do estado e da ordem),
   nome, ícone, status, dica, talvez um menu, e o estado Pinned / Drawer / Hidden.
 - **Menu do app:** uma árvore de linhas (texto, ícone, separador, marcar, apagada, submenu) que o app manda
   por D-Bus e pode mudar enquanto aberto.
-- **Player:** um app que publicou MPRIS. Tem nome, faixa (título, artista, álbum, capa, duração), estado e o
-  que ele aceita.
 - **Cidade:** nome, região, país, latitude, longitude e fuso, escolhida na busca (City).
 - **Local achado pelo IP:** os mesmos campos, mais o serviço que respondeu e a hora; o último fica guardado,
   à parte da cidade de City.
 - **Leitura do clima:** temperatura, unidade, código WMO, dia ou noite, hora da leitura e a previsão de 4
   dias. A última fica guardada.
-- **Leitura de uso:** medida (CPU, RAM, GPU, disco), valor ou estado (`ok`, `asleep`, `no-data`), de onde
-  veio e a hora. Só existe com a STATUS aberta; nada é guardado.
-- **GPU:** a placa (`cardN`), o endereço PCI, o driver (que diz o fabricante e como ler), se está dormindo
-  (`runtime_status`) e se há leitura possível.
-- **Escolhas guardadas:** o estado de cada app da bandeja por `id`, o lugar de cada widget, a Location, a
-  cidade, o último local achado pelo IP, a última leitura do clima e as opções da Top bar, na pasta de estado do produto. A escolha do player na
-  MEDIA não é guardada.
+- Widget, Player, Leitura de uso e GPU foram com a música e o STATUS para a futura spec dos widgets.
+- **Escolhas guardadas:** o estado de cada app da bandeja por `id`, a Location, a cidade, o último local
+  achado pelo IP, a última leitura do clima e as opções da Top bar, na pasta de estado do produto.
 
 ## Success Criteria *(mandatory)*
 
@@ -1151,11 +938,12 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
 
 - **SC-001** Em 1920×1080, 2048 lógicos (perfil hidpi) e 2560×1440, o centro do bloco do meio fica a ± 1 px
   físico do centro da tela, e a caixa dele é idêntica em todos os casos da US1 (título, áreas, 0 a 12 ícones,
-  gaveta aberta e fechada, música, segundos).
-- **SC-002** Nos três tamanhos, com 5 áreas, bateria, Bluetooth, dois layouts de teclado, música, UPDATE, LOG
-  e 2 apps fixados de 12: com a gaveta fechada, nenhuma caixa do `hud dump` se sobrepõe, tudo aparece sem
-  corte, `widthFit` = 1 e a música fica no máximo. Com a gaveta aberta, o número de ícones de gaveta à vista
-  bate com a tabela de "O espaço" (± 1) e o `widthFit` continua 1. Nenhuma leitura de CPU ou RAM no dump.
+  gaveta aberta e fechada, UPDATE com e sem, segundos).
+- **SC-002** Nos três tamanhos, com 5 áreas, bateria, Bluetooth, dois layouts de teclado, UPDATE e 2 apps
+  fixados de 12: com a gaveta fechada, nenhuma caixa do `hud dump` se sobrepõe, tudo aparece sem corte e
+  `widthFit` = 1. Com a gaveta aberta, os 12 ícones aparecem nos três tamanhos; em 1366, o número à vista
+  bate com a tabela de "O espaço" (± 1); o `widthFit` continua 1 em todos. Nenhuma leitura de CPU ou RAM nem
+  contador LOG no dump.
 - **SC-003** Um item de bandeja aparece e some em até 1 s depois de o app registrar ou sair (`hud dump` a
   cada 100 ms). Com 6 itens, um trocando ícone e status a cada segundo e outro trocando o tooltip a cada
   segundo: nenhum ícone muda de caixa e a barra não redesenha pelo tooltip (rajada do `lab/burst`).
@@ -1165,12 +953,7 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
   na hora, e o anel aparece em até 150 ms quando não responde. Com um menu que nunca responde, o relógio
   continua mudando a cada segundo. Com duas telas, a segunda em x ≠ 0, o menu abre a 6 ± 2 px da barra e
   horizontalmente centrado no ícone ou encostado na margem daquela tela.
-- **SC-005** Play/pause chega no player em até 300 ms, em 10 cliques seguidos sem falha. Com um player
-  tocando e a MEDIA fechada, o CPU do shell sobe no máximo 1 ponto percentual em relação a sem player (média
-  de 60 s, `lab/perf`). Com dois `mpris-fake`, o segundo emitindo eventos a cada 2 s por 1 min, o widget não
-  sai do primeiro; depois de um seek, o progresso nos 3 s seguintes nunca fica antes do ponto pedido; nos
-  modos de capa e de artista tarde, o `hud dump` e o screenshot mostram o esperado. Smoke com Firefox e
-  Chromium: pausa pelo botão e some parado e sem título.
+- **SC-005** *Movido para a spec dos widgets (03.12 (e)), com a música.*
 - **SC-006** Clima: com o `weather-fake`, o valor aparece em até 2 s depois de escolher a cidade; em 1 h,
   saem exatamente 4 pedidos de previsão; com City sem cidade ou com Weather Off, 0 pedidos (de previsão e de
   IP) em 30 min. Com Automatic e o `ipgeo-fake` normal, o valor aparece em até 3 s depois de o shell subir,
@@ -1190,10 +973,10 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
   (as que conferem as leituras e a posição do relógio são atualizadas pro layout novo, e a mudança fica no
   plano); `ui.log` sem WARN/ERROR novo.
 - **SC-010** Homologação do dono, depois da release que trouxer a spec: os apps de bandeja dele na gaveta e
-  fixados, com o menu funcionando; o navegador no widget de música; o clima da cidade dele no centro; volume,
+  fixados, com o menu funcionando; o clima da cidade dele no centro; volume,
   rede e bateria pelos ícones.
 - **SC-011** Memória: num teste longo da `check-021` (1 h; 500 ciclos de abrir e fechar cada janelinha, o
-  menu da bandeja e a gaveta, com troca de faixa e de capa a cada ciclo), o RSS do shell no fim fica a no
+  menu da bandeja e a gaveta), o RSS do shell no fim fica a no
   máximo 10% (ou 20 MB, o que for maior) do RSS depois do primeiro ciclo, e com tudo fechado o `hud dump` diz
   que nenhuma janelinha existe (serpantinum #505). Medido no `lab/perf`.
 - **SC-012** Janelinha: o papel aparece em até 450 ms depois do clique (160 + 100 + 300 ms com folga, sem
@@ -1208,21 +991,7 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
 - **SC-015** Ícones de estado: cada mudança de estado da FR-010 aparece em até 1 s; a roda no som muda o
   volume em passos de 5 em 10 entalhes sem perder nenhum; no perfil sem bateria e sem Bluetooth, os dois
   ícones não existem no dump.
-- **SC-016** STATUS: o papel aparece dentro do mesmo tempo das outras janelinhas (SC-012: até 450 ms, na hora
-  com Reduce motion); RAM, DISK e GPU têm valor na montagem, e o CPU em até 1 s depois do clique. Com o
-  `stress-ng` em metade dos núcleos, o CPU mostra 50 ± 10% em até 4 s. Medido com `lab/burst` e `hud dump`.
-- **SC-017** Com o widget ligado e a STATUS fechada por 10 min (e de novo depois de 20 ciclos de abrir e
-  fechar): zero chamadas ao `nvidia-smi` falso (log vazio e `gpuQueries` parado), zero leituras na árvore
-  `sysfs` falsa (log do `inotifywait`), nenhum processo filho de uso vivo e `usage.polling` falso. Com o
-  widget em Off, o mesmo. Medido no lab, com `lab/perf`.
-- **SC-018** GPU dormindo: com a NVIDIA da árvore falsa em `suspended`, abrir e fechar a STATUS seguidamente
-  por 1 min dá zero chamadas ao `nvidia-smi` e a linha `Asleep` em todas as aberturas; a placa continua
-  `suspended`. Com o `nvidia-smi` falso travando, a linha mostra `—` em até 3 s, as outras continuam a mudar
-  e nunca há mais de um processo dele vivo. Numa máquina híbrida real, a homologação confere que a placa
-  dedicada ociosa continua dormindo depois de 1 min de abre e fecha.
-- **SC-019** STATUS aberta por 2 h (teste longo da `check-021`, com a fixture de GPU acordada): o RSS do shell
-  no fim fica a no máximo 10% (ou 20 MB, o que for maior) do RSS depois do primeiro minuto, e o número de
-  processos filhos nunca passa de 1. Medido no `lab/perf`.
+- **SC-016** a **SC-019**: *movidos para a spec dos widgets (03.12 (e))*, com o widget STATUS.
 - **SC-020** Cadeia de IP: com o primeiro serviço do `ipgeo-fake` em erro, o clima do segundo aparece em até
   3 s; com o primeiro lento, em até 8 s (tempo limite + resposta); com todos fora do ar e um local guardado,
   o clima do local guardado aparece em até 12 s, com 1 aviso só no `ui.log`; sem local guardado, o traço e
@@ -1230,7 +999,7 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
 
 ## Assumptions
 
-- Apps comuns de bandeja (Steam, Discord, EasyEffects) publicam SNI, e os navegadores publicam MPRIS.
+- Apps comuns de bandeja (Steam, Discord, EasyEffects) publicam SNI.
 - Os serviços da 019 e da 020 (Sound, Network, Bluetooth, Power) cobrem o que os ícones de estado precisam;
   o que faltar (o tempo restante da bateria, pra dica do ícone) é acrescentado neles, não lido à parte. O
   que as janelinhas de estado pedem a mais está listado na 023.
@@ -1240,12 +1009,10 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
   limite bem acima de um pedido por partida. Se um deles cair ou fechar, a cadeia passa pro próximo; se
   todos, vale o local guardado ou a pessoa usa City. Os limites e os termos de uso (inclusive uso num app
   open source) o plano confere antes do código.
-- A imagem do lab pode ganhar `python-gobject` (ou equivalente), `playerctl` e `stress-ng` pros programas de
-  teste; isso é do lab, não do produto.
-- O kernel publica `gpu_busy_percent` nas placas AMD e `power/runtime_status` em toda placa PCI, legíveis sem
-  root; o `nvidia-smi` do driver proprietário aceita `--id` com o endereço PCI. O plano confirma na sondagem.
+- A imagem do lab pode ganhar `python-gobject` (ou equivalente) pros programas de teste; isso é do lab, não
+  do produto.
 - A barra continua uma faixa só, sem segunda linha.
-- As larguras estimadas (clima, ícones, setinha, LOG, UPDATE, música) são confirmadas na galeria antes do
+- As larguras estimadas (clima, ícones, setinha, layout do teclado, UPDATE) são confirmadas na galeria antes do
   código; a tabela de "O espaço" é refeita com os números medidos no plano.
 - O código só começa depois da 0.1.0 (regra "release primeiro").
 
@@ -1259,16 +1026,15 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
 - Bandeja XEmbed (apps antigos, Wine).
 - Teclas de mídia: continuam na config da pessoa.
 - OSD ou transmissão do Pod na troca de faixa e na roda do volume.
-- Letra da música, visualizador de áudio, fila, playlist, shuffle e loop.
+- A música (widget, janelinha MEDIA, MPRIS), o sistema de widgets (Bar / Drawer / Off) e o widget STATUS
+  com a janelinha de monitoramento: futura spec dos widgets (ver a seção no fim).
+- O LOG na barra (contador e janelinha): removido pelo dono; o LOG fica na aba LOG do menu.
 - Volume por app (ideia CS-25, do mixer).
 - Navegar entre meses, eventos e agenda na DATE (feature do calendário, item 5 da fila).
 - As janelinhas SOUND, NETWORK, BLUETOOTH e POWER: spec 023.
-- Medidores de uso na barra (o uso fica só na janelinha STATUS) e a opção Meters.
-- Na STATUS: temperatura, uso por processo ou por núcleo, gráfico de histórico, memória de vídeo, outras
-  partições além da raiz e o uso total de GPUs Intel (não existe sem privilégio).
+- Medidores de uso na barra e a opção Meters.
 - Fundo escurecido na janelinha (o dono pediu sem; não vira opção).
-- Mídia e clima na tela de bloqueio.
-- Impedir o descanso de tela enquanto toca (fica com a ideia de idle por mídia).
+- Clima na tela de bloqueio.
 - Abrir janelas de apps ou mudar de área pelo compositor a partir da bandeja.
 - Os atalhos de teclado pra cada janelinha: o plano escolhe as teclas, no arquivo que a pessoa inclui.
 
@@ -1282,13 +1048,15 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
   sem o fundo escuro".
 - Q: Ícones da bandeja em tinta ou nas cores dos apps (antiga pergunta 2)? → A: Tinta, na bandeja e nos de
   estado. Original color fica como opção, não como padrão.
-- Q: A música? → A: É um widget que a pessoa adiciona e remove.
+- Q: A música? → A: É um widget que a pessoa adiciona e remove. (Em 03.12 (e), foi para a futura spec dos
+  widgets.)
 - Q: O que cede quando a direita aperta (antiga pergunta 4)? → A: A pergunta caiu com as leituras. O que não
   cabe fica atrás de uma setinha que expande, como no Omarchy, no lugar do `+N`. Passar o mouse revela a
   gaveta no lugar; clicar na seta abre a lista de gerenciar. Não é automático por largura.
 - Q: Teclas de mídia (antiga pergunta 5)? → A: Ficam na config da pessoa.
 - Q: Painel da mídia nesta spec (antiga pergunta 3)? → Sem resposta explícita; o protótipo aprovado como
-  direção inclui a MEDIA. Fica como P2 (US8).
+  direção inclui a MEDIA. Fica como P2 (US8). (Em 03.12 (e), foi com a música para a futura spec dos
+  widgets.)
 
 ### Session 2026-12-03 (reescrita)
 
@@ -1325,6 +1093,9 @@ sumir de vez.
 - Q: E a GPU Intel, que não dá porcentagem sem root? → A: Fica pro plano (FR-082), com a regra de nunca
   mostrar número que não seja o que diz ser; até lá, a linha some.
 
+Em 03.12 (e), o widget STATUS inteiro (US11, FR-075 a FR-083, SC-016 a SC-019) foi para a futura spec dos
+widgets; as respostas acima valem lá.
+
 ### Session 2026-12-03 (d) (resposta do dono à pergunta 1)
 
 A pergunta oferecia (a) só a cidade digitada em City e (b) além disso Location: Automatic, pelo IP; a
@@ -1343,31 +1114,100 @@ recomendação do coordenador era (a).
   README e o `CREDITS.md` listam os serviços, e quem escolhe City não manda pedido de IP nenhum. Quem
   escolheu City nunca volta sozinho pra Automatic (FR-074).
 
-### Itens em aberto (não bloqueiam; a spec segue o padrão proposto)
+### Session 2026-12-03 (e) (o dono olhando a página de aprovação)
 
-- **Widgets em Drawer.** Proposta do coordenador: toda peça da direita (música e ícones de estado) tem Bar /
-  Drawer / Off. Confirmado só o "adicionar e remover" da música. Se o dono preferir, fica Bar / Off e a
-  gaveta é só de apps.
-- **Botão da setinha.** O dono disse "clicar na seta abre a lista de gerenciar". A spec usa o clique
-  esquerdo e acrescenta o direito (igual ao Omarchy e ao protótipo). A alternativa do protótipo, clique
-  esquerdo segurando a gaveta aberta, não entra.
+- Q: E o contador LOG na barra? → A: "o log ali some viu. muito feio. pode remover." Saem o `LOG N` (e o
+  `DND N`) e a janelinha LOG (FR-061, US9 cenário 3). O LOG continua na aba LOG do menu, como hoje (FR-015).
+- Q: E a música (widget, MEDIA)? → A: "o negócio da música vira widget cara. já conversamos. isso é opcional
+  e outro teste até em uma outra atividade, onde vamos tratar especificamente dos widgets". Saem a US4, a
+  US8, os FR-042 a FR-048, a SC-005, o `mpris-fake`, o domínio `media` e as armadilhas e casos de borda da
+  mídia, para a futura spec dos widgets.
+- Q: Widgets em Drawer (o item a confirmar)? → A: "não acho tão interessante decidir sobre os widgets agora.
+  depois vemos sobre." Sai o sistema de widgets inteiro (FR-041, US10 cenários 2 e 3) e, com ele, o widget
+  STATUS (US11, FR-075 a FR-083, SC-016 a SC-019), para a mesma futura spec. O Drawer de widgets não está
+  decidido; a gaveta desta spec é só de apps (FR-039). A barra fica sem medidores e sem STATUS por enquanto.
+- Q: Clique na setinha (o outro item a confirmar)? → A: "sim clique na seta abre a lista". Confirmado o que a
+  spec já propunha: clique esquerdo e direito na setinha abrem a TRAY (FR-038).
+
+Os IDs que saíram ficam como lacunas ("movido para a spec dos widgets" ou "removido pelo dono"), sem
+renumerar. O texto completo está em `para-spec-widgets.md`, nesta pasta.
+
+### Itens pro plano (não bloqueiam; não há item a confirmar com o dono)
+
 - **Tempos da gaveta** (150 ms de espera, 300 ms de folga ao sair) e o número de ícones por linha das
   janelinhas: a galeria confirma.
-- **STATUS, pro plano:** GPU Intel (frequência rotulada ou esconder, FR-082); o tempo limite do `nvidia-smi`
-  e se consultar de 2 em 2 s mantém uma NVIDIA ociosa acordada (FR-081); se a NVIDIA aparece em
-  `/sys/class/drm` com o driver de hoje ou precisa ser achada pela PCI; o intervalo exato (1 ou 2 s); o glifo
-  do widget e o padrão Off (FR-075).
-- **Open on: Hover** e as opções de triângulos e ritmo existem pela regra "alternativas viram opção"; o dono
-  pode pedir pra tirar.
+- **Open on: Hover** e as opções de triângulos e ritmo existem pela regra "alternativas viram opção", com o
+  padrão recomendado; ficam assim até o dono pedir o contrário.
 - **Clima, pro plano:** os serviços de IP da cadeia e a ordem (`ipapi.co`, `ipwho.is`; avaliar o
   `ipinfo.io`): os limites do plano grátis, os termos de uso (se permitem uso num app open source e o que
   pedem de crédito), o formato do JSON de cada um e se algum recusa o User-Agent do produto; o tempo limite
   exato (5 s proposto); se o shell acha o local de novo quando a rede volta (FR-084); o texto final da
   linha de ajuda da Location.
+- **Larguras medidas na galeria** (clima, ícones, setinha, layout do teclado, UPDATE): a tabela de "O espaço"
+  é refeita com elas.
+- **FR-025:** o resultado da sondagem de reiniciar o shell com apps de bandeja já no ar.
 
 ## Perguntas pro dono
 
-Nenhuma pergunta bloqueante. A pergunta 1 (localização do clima) foi respondida em 03.12 (d) e a pergunta 2
-(CPU e RAM) em 03.12 (c): ver Clarifications, a FR-059, a FR-084 e a US11. Restam, sem bloquear, dois itens
-a confirmar (widgets em Drawer; clique esquerdo e direito na setinha) e os itens pro plano, todos em "Itens
-em aberto".
+Nenhuma. As perguntas 1 (localização do clima) e 2 (CPU e RAM) foram respondidas em 03.12 (d) e (c), e os
+dois itens a confirmar (widgets em Drawer; clique na setinha) foram resolvidos em 03.12 (e): ver
+Clarifications. O que resta são os itens pro plano, acima.
+
+## Vai para a spec dos widgets (futura)
+
+A futura spec dos widgets (ainda sem número) trata as peças opcionais da barra. Saíram desta spec em 03.12
+(e). O texto completo, copiado sem edição da versão anterior, está em `para-spec-widgets.md`, nesta pasta;
+abaixo, o resumo de cada item, com as decisões do dono que já valem.
+
+**Decisões do dono que valem lá:** a música é um widget que a pessoa adiciona e remove (02.12); sem
+medidores de uso na barra, ícones em tinta (02.12); STATUS é um ícone de tinta sem número na barra, que abre
+uma janelinha com a animação do menu e sem escurecer, com CPU, RAM, GPU (só quando legível sem acordar uma
+placa dedicada suspensa) e disco (03.12 (c)); o Drawer (widget dentro da gaveta da bandeja) **não está
+decidido** (03.12 (e)).
+
+**O sistema de widgets**
+- **FR-041** Cada peça da direita (Now playing, Network, Bluetooth, Sound, Power, Keyboard layout, Status)
+  com lugar em SYSTEM › Top bar: Bar / Drawer / Off. Decidido só o "adicionar e remover" (Bar / Off) da
+  música; Drawer em aberto. UPDATE ficava sempre na barra.
+- **FR-039 (parte)** Widgets em Drawer apareceriam na gaveta depois dos ícones de app e abririam a
+  janelinha deles dali. Depende do Drawer.
+- **FR-068 (parte)** As linhas de lugar dos widgets e a linha Cover (capa em Ink / Original color) na Top
+  bar.
+- **FR-074 (parte)** O lugar inicial de cada widget vale até a pessoa mudar; update não reescreve.
+- **US10 cenários 2 e 3** Música em Drawer aparece na gaveta e abre a MEDIA dali; Bluetooth em Off some
+  da barra.
+
+**A música**
+- **US4 / FR-042 a FR-044** Widget com botão ▶/❚❚ em tinta e "Artista — Faixa" num texto que rola (máximo
+  260 px de jogo); some sem player ou com todos parados; nunca "Unknown"; o player mostrado só muda por
+  escolha ou quando o atual para ou some. Proposta antiga: no começo da direita, antes do UPDATE.
+- **US8 / FR-045 a FR-047** Janelinha MEDIA: capa (Ink ou Original color), título, artista, álbum,
+  progresso clicável (seek), anterior / play-pause / próxima, escolha do player, `raise()`; o progresso só é
+  acompanhado com ela aberta.
+- **FR-048** Música sem Center (o centro é do relógio e do clima); teclas de mídia na config da pessoa
+  (decisão de 02.12, que continua valendo também aqui).
+- **SC-005** Play/pause em até 300 ms; CPU no máximo +1 ponto com player tocando e MEDIA fechada; outro
+  player emitindo eventos não rouba o widget; seek sem voltar; smoke com Firefox e Chromium.
+- **Lab:** `mpris-fake` (players falsos com os modos das armadilhas) e `playerctl` na imagem do lab;
+  domínio de fixture `media`; campo `media` do `hud dump`.
+- **Armadilhas:** seis da mídia (pulo de player, posição em laço, seek que volta, capa, artista tarde,
+  navegador "Unknown").
+- **Espaço:** a música ia de ≈ 107 px (texto no mínimo de 120 px de jogo) a ≈ 205 px (máximo de 260).
+
+**O widget STATUS**
+- **US11 / FR-075 / FR-076** Ícone de tinta, glifo próprio, sem número na barra (≈ 23 px como um ícone de
+  estado), padrão Off (escolha do coordenador); clique abre a janelinha STATUS, a peça comum.
+- **FR-077 / FR-078** Linhas CPU, RAM, GPUs e DISK, cada uma com rótulo, barrinha e porcentagem; leitura de
+  2 em 2 s só com ela aberta; fechada, nada é lido.
+- **FR-079 a FR-082** GPU: uma linha por placa; antes de qualquer leitura olha o `runtime_status` e, se
+  `suspended`, mostra `Asleep` sem acordar a placa; AMD por `gpu_busy_percent`; NVIDIA por `nvidia-smi`
+  (opcional, uma chamada por vez, tempo limite); Intel sem porcentagem sem privilégio (frequência rotulada ou
+  esconder, para o plano); nunca um número que não seja o que diz ser.
+- **FR-083** Campo `usage` do `hud dump`, fixture `usage`, variáveis só de teste pro `/sys` e o
+  `nvidia-smi`.
+- **SC-016 a SC-019** Tempo de abrir igual às outras janelinhas; zero leituras e chamadas com ela fechada;
+  GPU dormindo continua dormindo; memória estável em 2 h.
+- **Lab:** árvore `sysfs` falsa, `nvidia-smi` falso, `stress-ng`, `inotifywait`.
+
+**Não vai para a spec dos widgets:** o LOG na barra (contador `LOG N`, `DND N` e a janelinha LOG, FR-061)
+foi removido pelo dono. O texto que saiu está no fim do mesmo arquivo de apoio, só como registro.
