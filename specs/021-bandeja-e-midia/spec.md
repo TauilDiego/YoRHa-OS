@@ -28,6 +28,7 @@ partida.
 | 03.12 | Esta reescrita. **Saem:** as leituras CPU/RAM/VOL/BAT, as leituras compactas, o `+N` e sua lista, a lista Hidden icons, a pergunta 4 antiga (o que cede primeiro) e as perguntas 2, 3 e 5 antigas (respondidas). **Entram:** ícones de estado (US6), a janelinha como peça comum (seção "A janelinha", FR-016 a FR-024), a gaveta da bandeja e a janelinha TRAY (US3), widgets Bar/Drawer/Off, as janelinhas SOUND, NETWORK, BLUETOOTH e POWER (US7) e DATE, LOG e UPDATE (US9). **Ficam:** relógio e clima fixos no meio; bandeja com o menu do app; play/pause com texto que rola; clima pelo Open-Meteo; painel da mídia (agora a janelinha MEDIA); cartão de previsão (agora dentro da DATE); a categoria Top bar; as armadilhas de 01.12. Os FR foram renumerados (tabela em Clarifications). |
 | 03.12 (b) | As janelinhas de estado (SOUND, NETWORK, BLUETOOTH e POWER, a US7) vão para a spec 023, com os FR-063 a FR-067, a armadilha do pareamento, a parte das listas de redes e aparelhos da SC-008 e os casos de borda só delas. Os IDs ficam como lacunas ("movido para a 023"), sem renumerar. A pergunta 3 saiu (respondida: 023). **Ficam aqui:** a janelinha como peça comum (FR-016 a FR-024), os ícones de estado (US6), que até a 023 existir abrem a categoria no SYSTEM, e as janelinhas TRAY, MEDIA, DATE, LOG e UPDATE. |
 | 03.12 (c) | Resposta do dono à pergunta 2 (CPU e RAM). **Saem:** a opção Meters, as barrinhas de uso na barra e o cartão STATUS dentro do menu; a pergunta 2. **Entram:** o widget STATUS (um ícone de tinta, sem números na barra, padrão Off) e a janelinha STATUS, com CPU, RAM, GPU (quando der pra ler, uma linha por placa) e disco, lidos só enquanto ela está aberta (US11, FR-075 a FR-083, SC-016 a SC-019). O FR-008 deixa de ter [NEEDS CLARIFICATION] e aponta pra eles. |
+| 03.12 (d) | Resposta do dono à pergunta 1 (localização do clima): "b, como o Serpantinum". **Saem:** a pergunta 1 e o [NEEDS CLARIFICATION] da FR-059; o `ipinfo.io` como serviço único. **Entram:** SYSTEM › Top bar › Location: Automatic (padrão) / City. Automatic acha a cidade pelo IP uma vez por partida, numa cadeia de serviços só HTTPS e sem chave (proposta: `ipapi.co`, depois `ipwho.is`), e guarda o último local achado pra quando todos falharem (FR-059 reescrito, FR-084 novo); a linha diz que o IP vai a um serviço de localização, e o README e o `CREDITS.md` listam os serviços (FR-058); o `ipgeo-fake` no lab; os cenários de Automatic na US5; a SC-006 ampliada e a SC-020 nova. **Ficam:** City com a busca do Open-Meteo (escolher uma cidade passa pra City, e daí nenhum pedido de IP sai); quem escolheu City nunca volta sozinho pra Automatic. A spec fica sem perguntas bloqueantes. |
 
 ## Contexto
 
@@ -146,13 +147,20 @@ Tudo que pendura da barra é a mesma peça: o cartão dos menus do jogo, colado 
   jogo. Os códigos WMO: 0 → limpo (dia ou noite pelo `is_day`); 1–2 → poucas nuvens; 3 → nublado; 45, 48 →
   neblina; 51–57, 61–67, 80–82 → chuva/garoa; 71–77, 85, 86 → neve; 95, 96, 99 → tempestade. Código
   desconhecido: nublado.
-- **Localização (em aberto, pergunta 1).** (a) A cidade digitada uma vez em SYSTEM › Top bar › City, com a
-  busca de cidades do Open-Meteo e uma lista de resultados (nome, região, país); nenhum pedido sai do PC
-  antes de a pessoa digitar; guarda-se o nome, as coordenadas e o fuso, na pasta de estado do produto. (b)
-  Além disso, Location: City / Automatic, em que Automatic acha a cidade pelo IP, uma vez por partida do
-  shell, em `ipinfo.io` (HTTPS, sem chave; o `ip-api.com` só responde por HTTP no plano grátis). O custo de
-  (b): o serviço recebe o IP da pessoa, e o palpite costuma errar a cidade (VPN, operadora). Esta spec
-  escreve (a) como padrão e marca o que (b) acrescenta.
+- **Localização (decidida em 03.12 (d): "b, como o Serpantinum").** SYSTEM › Top bar › Location tem duas
+  saídas. **Automatic (padrão):** o shell acha a cidade pelo IP, uma vez por partida, perguntando a serviços
+  de geolocalização por IP em sequência, só HTTPS e sem chave (proposta: `ipapi.co`, depois `ipwho.is`; o
+  `ipinfo.io` fica como alternativa a avaliar no plano; o `ip-api.com` fica de fora porque o plano grátis só
+  responde por HTTP), com tempo limite curto em cada um. O serviço devolve cidade, região, país, latitude,
+  longitude e fuso, e a previsão usa essas coordenadas direto, sem passar pela busca de cidades. O último
+  local achado fica guardado na pasta de estado do produto e é usado quando todos os serviços falham.
+  **City:** a cidade digitada uma vez em SYSTEM › Top bar › City, com a busca de cidades do Open-Meteo e uma
+  lista de resultados (nome, região, país); guarda-se o nome, as coordenadas e o fuso. Com City, nenhum
+  pedido de IP sai do PC. O custo do Automatic, dito na própria linha: o serviço recebe o IP da pessoa, e o
+  palpite pode errar a cidade (VPN, operadora); por isso o nome achado aparece na linha Location, na dica e
+  na DATE, pra pessoa ver e trocar pra City. **Referência:** o Serpantinum (2.7.1, 03.12) faz o mesmo: clima
+  pelo Open-Meteo sem chave (largou o OpenWeather com chave), local automático por IP em cadeia (`ipapi.co`,
+  `ip-api.com`, `ipwho.is`, 5 s cada), local manual como alternativa, e o local salvo e reaproveitado.
 
 ### O jogo e as referências
 
@@ -210,8 +218,10 @@ ou teste, citado ao lado. As que só valem pras janelinhas de estado foram com e
   rede. O clima é da experiência (o dono pediu, a barra mostra), e não é um serviço instalado no sistema: são
   pedidos HTTPS feitos pelo próprio shell, desligáveis (Weather: Off). Há precedente: o aviso de versão nova
   (014/015) já consulta a rede, com Check automatically pra desligar. "Segredos" não se aplica (o Open-Meteo
-  não tem chave). **Não há conflito**, mas a constituição também não diz nada sobre privacidade de pedidos
-  de rede; esta spec fixa a regra pra ela (FR-056 e FR-057).
+  e os serviços de IP não têm chave). O pedido de IP do Location: Automatic é o único que revela algo da
+  pessoa (o IP); ele é dito na linha, listado no README e no `CREDITS.md`, e some com City ou Weather: Off.
+  **Não há conflito**, mas a constituição também não diz nada sobre privacidade de pedidos de rede; esta
+  spec fixa a regra pra ela (FR-056, FR-057 e FR-084).
 - **III (padrões e arquivos da pessoa).** O produto só decide pela pessoa na primeira vez (onde fica cada
   widget, o estado inicial de cada app da bandeja). Depois disso, vale o que ela escolheu, e nenhum update
   mexe nisso (FR-074).
@@ -247,6 +257,13 @@ privado), rodam dentro da VM e não viram dependência do produto.
   lento (20 s), erro 500, fora do ar. Anota cada pedido (caminho, parâmetros, User-Agent) num log: é a prova
   de quais dados saíram e de quantos pedidos houve. O shell aponta pra ele por variáveis só de teste
   (`YORHA_WEATHER_URL` e `YORHA_GEOCODING_URL`); sem elas, valem os hosts reais.
+- **`ipgeo-fake`** (python3, `http.server` local na VM): responde como os serviços de IP da cadeia (o formato
+  JSON de cada um: `ipapi.co`, `ipwho.is` e, se o plano o puser, `ipinfo.io`), cada um num caminho próprio,
+  com um modo por serviço: normal (uma cidade conhecida, com coordenadas), lento (20 s), erro 500, limite
+  (429), JSON quebrado, resposta sem coordenadas e fora do ar. Anota cada pedido (serviço, caminho,
+  cabeçalhos, User-Agent) num log: é a prova de quantos pedidos de IP saíram, em que ordem, e de que com City
+  nenhum saiu. O shell aponta pra ele por uma variável só de teste (`YORHA_IPGEO_URLS`, a cadeia em ordem;
+  nome final no plano); sem ela, valem os hosts reais.
 - **Estado:** os mesmos meios da check-019 pra Sound, Network, Bluetooth e Power (saída de áudio nula,
   rede e aparelhos simulados, bateria simulada), mais o perfil sem bateria e sem adaptador Bluetooth (FR-011).
 - **Smoke com apps reais** (só na imagem do lab): Firefox e Chromium tocando um arquivo local de áudio na
@@ -392,37 +409,58 @@ que o `playerctl` lê.
 
 ### User Story 5 - Ver o clima no centro (Priority: P1)
 
-Ao lado da hora, um ícone em tinta e a temperatura: "☁ 23°C". A pessoa escolhe a cidade uma vez em SYSTEM ›
-Top bar › City, digitando o nome e escolhendo na lista. Dali em diante, o clima se atualiza sozinho a cada 15
+Ao lado da hora, um ícone em tinta e a temperatura: "☁ 23°C". Por padrão (Location: Automatic), o shell acha
+a cidade pelo IP quando sobe, sem a pessoa fazer nada, e mostra o nome achado pra ela conferir. Quem prefere
+(ou quando o palpite erra) escolhe a cidade uma vez em SYSTEM › Top bar › City, digitando o nome e escolhendo
+na lista; daí em diante nenhum pedido de IP sai. Nos dois casos, o clima se atualiza sozinho a cada 15
 minutos.
 
-**Why this priority**: É parte do pedido do dono ("no meio fica hora e clima"), e o Serpantinum tinha.
+**Why this priority**: É parte do pedido do dono ("no meio fica hora e clima"), e o Serpantinum tinha. O
+Automatic como padrão é a resposta do dono à pergunta 1 (03.12 (d)).
 
-**Independent Test**: Com o `weather-fake`, escolher a cidade mostra o ícone e a temperatura certos; o log
-do servidor mostra só as coordenadas nos pedidos.
+**Independent Test**: Com o `ipgeo-fake` e o `weather-fake`, o shell novo mostra o clima do local achado
+sem configurar nada; escolher uma cidade em City mostra o ícone e a temperatura certos e corta os pedidos de
+IP; os logs dos dois servidores mostram só o esperado.
 
 **Acceptance Scenarios**:
 
-1. **Given** nenhuma cidade escolhida, **When** o shell sobe, **Then** o lugar do clima mostra só um traço, e
-   o `weather-fake` não recebe nenhum pedido. **Evidência:** `hud dump` (`weather.state` = `no-location`) e
-   o log do servidor vazio.
-2. **Given** o traço, **When** clico nele, **Then** o menu abre em SYSTEM › Top bar com o cursor na linha
-   City. **Evidência:** `settings dump` e screenshot.
-3. **Given** a linha City, **When** digito "Porto Alegre" e confirmo, **Then** aparece a lista de resultados
-   (nome, região, país), que cabe na área e rola por linha inteira; escolho um. **Evidência:** screenshot e o
-   log do servidor (um pedido de busca, só com o nome).
-4. **Given** a cidade escolhida, **When** a previsão chega, **Then** o ícone e a temperatura aparecem em até
+1. **Given** uma config nova (Location: Automatic, o padrão) e o `ipgeo-fake` normal, **When** o shell sobe,
+   **Then** sai um pedido ao primeiro serviço da cadeia, depois um pedido de previsão com as coordenadas que
+   ele devolveu, e o ícone e a temperatura aparecem em até 3 s; o nome achado aparece na dica, na linha
+   Location e no rodapé da DATE. **Evidência:** `hud dump` (`weather.location.mode` = `auto`,
+   `weather.location.source` = o serviço), screenshot da linha e os logs dos dois servidores (1 pedido de IP,
+   1 de previsão).
+2. **Given** Automatic, com o primeiro serviço do `ipgeo-fake` em erro 500 (e, noutra rodada, lento, e
+   noutra, com limite 429), **When** o shell sobe, **Then** ele passa pro segundo serviço (no lento, depois
+   do tempo limite da FR-084) e mostra o clima do local dele. **Evidência:** log do `ipgeo-fake` (ordem e
+   horários) e `hud dump`.
+3. **Given** Automatic, um local já achado numa partida anterior e todos os serviços do `ipgeo-fake` fora
+   do ar, **When** o shell sobe, **Then** usa o local guardado (`source` = `cache`), mostra o clima dele e o
+   log ganha um aviso só. Sem local guardado, o lugar do clima mostra um traço, e a dica diz "Location not
+   found." **Evidência:** `hud dump`, `ui.log` e screenshot.
+4. **Given** Location: City e nenhuma cidade escolhida, **When** o shell sobe, **Then** o lugar do clima
+   mostra só um traço, e nem o `weather-fake` nem o `ipgeo-fake` recebem pedido. **Evidência:** `hud dump`
+   (`weather.state` = `no-location`) e os dois logs vazios.
+5. **Given** o traço, **When** clico nele, **Then** o menu abre em SYSTEM › Top bar com o cursor na linha
+   City (ou na Location, se o traço vier do Automatic sem local). **Evidência:** `settings dump` e screenshot.
+6. **Given** a linha City, **When** digito "Porto Alegre" e confirmo, **Then** aparece a lista de resultados
+   (nome, região, país), que cabe na área e rola por linha inteira; escolho um, e a Location passa pra City.
+   Daí em diante, por 30 min e duas partidas do shell, o `ipgeo-fake` não recebe nenhum pedido.
+   **Evidência:** screenshot, `settings dump`, o log do `weather-fake` (um pedido de busca, só com o nome) e
+   o log do `ipgeo-fake` sem nenhuma linha nova.
+7. **Given** a cidade escolhida, **When** a previsão chega, **Then** o ícone e a temperatura aparecem em até
    2 s, e o pedido leva só latitude, longitude, as variáveis e a unidade. **Evidência:** `hud dump` e o log do
    servidor.
-5. **Given** o `weather-fake` respondendo cada um dos 8 grupos de código WMO, de dia e de noite, **When** o
+8. **Given** o `weather-fake` respondendo cada um dos 8 grupos de código WMO, de dia e de noite, **When** o
    shell atualiza, **Then** o ícone é o da tabela de "O clima". **Evidência:** um screenshot por forma e o
    `hud dump` (`weather.icon`).
-6. **Given** Units em °F, **When** troco, **Then** a temperatura passa a °F (um pedido novo, com a unidade).
+9. **Given** Units em °F, **When** troco, **Then** a temperatura passa a °F (um pedido novo, com a unidade).
    **Evidência:** `hud dump` e log do servidor.
-7. **Given** o clima no ar, **When** passam 15 min (intervalo de teste), **Then** sai exatamente um pedido
-   novo. **Evidência:** log do servidor (contagem e horários).
-8. **Given** Weather em Off, **When** troco, **Then** o clima some, o bloco do meio fica só com a data e a
-   hora (centralizado de novo), e nenhum pedido sai. **Evidência:** `hud dump` e log do servidor.
+10. **Given** o clima no ar, **When** passam 15 min (intervalo de teste), **Then** sai exatamente um pedido
+    novo de previsão e nenhum de IP. **Evidência:** os logs dos dois servidores (contagem e horários).
+11. **Given** Weather em Off, **When** troco (e reinicio o shell), **Then** o clima some, o bloco do meio fica
+    só com a data e a hora (centralizado de novo), e nenhum pedido sai, nem de previsão nem de IP.
+    **Evidência:** `hud dump` e os logs dos dois servidores.
 
 ---
 
@@ -514,7 +552,8 @@ barra. As três são conforto, e cada uma pode ser cortada sozinha.
 1. **Given** o clima no ar, **When** clico no relógio ou no clima, **Then** a DATE abre centrada na tela,
    com o mês e a previsão de 4 dias. **Evidência:** screenshot nos dois perfis e `hud dump`.
 2. **Given** a DATE, **When** o dado do clima está velho (FR-053), **Then** ela diz há quanto tempo é; sem
-   cidade, a parte da previsão vira a linha `Set your city ▸`. **Evidência:** screenshot.
+   local (City sem cidade, ou Automatic que nunca achou), a parte da previsão vira a linha
+   `Set your city ▸`. **Evidência:** screenshot.
 3. **Given** 4 transmissões, 3 não lidas, **When** clico no LOG, **Then** a LOG mostra as 4 com a marca nas
    3; Do not disturb ligado vira `DND 3` na barra. **Evidência:** screenshot e `hud dump`.
 4. **Given** uma versão nova, **When** clico no selo, **Then** a UPDATE mostra a versão atual e a nova, e
@@ -530,8 +569,8 @@ Appearance), o título da janela, onde fica cada widget (Bar / Drawer / Off, inc
 estilo dos ícones e da capa, como a janelinha abre e anima, e o clima. Cada alternativa de desenho é uma
 opção trocada na hora, com a recomendada como padrão.
 
-**Why this priority**: Os padrões já servem; as opções são pra quem quer outra coisa. A linha City é a
-exceção: sem ela o clima não aparece, e ela é coberta pela US5.
+**Why this priority**: Os padrões já servem; as opções são pra quem quer outra coisa. As linhas
+Location e City são cobertas pela US5.
 
 **Independent Test**: Cada opção muda a barra na hora (screenshot antes e depois) e volta ao padrão com
 `settings reset`.
@@ -686,7 +725,20 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
 - **Widget na gaveta e algo começa a tocar:** nada pula pra barra; o widget aparece dentro da gaveta.
 
 **Clima**
-- **Sem cidade:** um traço, nenhum pedido; clique leva à linha City.
+- **Sem cidade (City):** um traço, nenhum pedido; clique leva à linha City.
+- **O palpite pelo IP erra** (VPN, operadora, IP de outra cidade): o clima mostra o local achado, e o nome
+  dele aparece na dica, na linha Location e na DATE, pra pessoa ver; trocar pra City resolve, e o Automatic
+  nunca volta sozinho.
+- **Serviço de IP lento, com erro, limite (429), JSON quebrado ou sem coordenadas:** conta como falha
+  daquele serviço, e o shell passa pro próximo da cadeia. Coordenadas fora de −90..90 / −180..180 também.
+- **Todos os serviços de IP falham:** usa o último local achado (guardado entre partidas). Se nunca houve
+  um, traço, a dica "Location not found." e o clique leva à linha Location. Um aviso só no log.
+- **Sem rede ao subir, com Automatic:** nada de IP nem de previsão responde; fica o último clima guardado
+  (do último local), com a marca de "velho" depois de 1 h, ou um traço se nunca houve. Se o plano achar
+  necessário, o shell tenta achar o local de novo quando a rede volta (FR-084); senão, na próxima partida.
+- **Notebook em viagem, com Automatic:** a cidade nova aparece na próxima partida do shell (ou pelo `Locate
+  again`); o local guardado só é trocado quando um serviço responde bem.
+- **Duas telas, com Automatic:** um pedido de IP só por partida, pras duas barras.
 - **Busca sem resultado:** a lista diz "No city found." e a linha continua como estava.
 - **Sem rede ou serviço fora do ar:** fica o último valor (guardado também pra próxima partida). Tentativas
   com espera crescente (1, 2, 4, 8 min, até os 15 de sempre). O log ganha um aviso só na primeira falha e uma
@@ -698,8 +750,8 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
 - **Servidor lento:** o pedido desiste em 10 s; a barra nunca espera.
 - **Fuso:** a hora da barra continua a do sistema.
 - **−0,4 °C:** "0°C", nunca "−0°C" (end-4 #3091).
-- **Outras opções mudam, o shell reinicia, `settings reset` de outras linhas:** a cidade continua a mesma
-  (dux #4107, noctalia #4003, caelestia #1048).
+- **Outras opções mudam, o shell reinicia, `settings reset` de outras linhas:** a cidade continua a mesma, e
+  quem escolheu City continua em City (dux #4107, noctalia #4003, caelestia #1048).
 - **Qualquer campo faltando:** um traço ou o estado de erro desenhado, nunca "undefined", "NaN" ou vazio
   (caelestia #1559).
 - **"−12°C", "104°F":** a caixa do clima tem largura fixa pro mais largo.
@@ -759,8 +811,10 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
   tipo, estado, caixa), `tray` (por item: `id`, `title`, `status`, estado fixado/gaveta/oculto, como o ícone
   foi desenhado, caixa; e `drawerOpen`), `popup` (qual janelinha está aberta, `kind`, caixa, fase da
   animação), `media` (player, título, artista, estado, caixa, se o relógio da posição roda, a posição quando
-  a MEDIA está aberta) e `weather` (estado: `off`, `no-location`, `ok`, `stale`, `no-data`; ícone,
-  temperatura, unidade, cidade, hora da última atualização, caixa). As caixas de texto entram em `texts`, pros
+  a MEDIA está aberta) e `weather` (estado: `off`, `locating`, `no-location`, `ok`, `stale`, `no-data`;
+  ícone, temperatura, unidade, cidade, hora da última atualização, caixa; e `location`: `mode` (`auto` ou
+  `city`), `source` (o serviço que respondeu, `cache` ou `city`), o nome achado e `ipRequests`, quantos
+  pedidos de IP desde a partida). As caixas de texto entram em `texts`, pros
   testes de contraste.
 - **FR-008** A barra não mostra uso do sistema. As leituras CPU, RAM, VOL e BAT saem; volume e bateria viram
   ícones de estado (FR-009). Não existe opção Meters, barrinha de uso na barra nem cartão STATUS no menu. O
@@ -905,21 +959,24 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
 
 **Clima**
 
-- **FR-049** Com Weather On e uma cidade escolhida, o bloco do centro mostra, depois da hora, o ícone da
+- **FR-049** Com Weather On e um local (a cidade escolhida em City, ou a achada pelo IP em Automatic), o bloco do centro mostra, depois da hora, o ícone da
   condição (8 formas próprias em tinta) e a temperatura atual arredondada, com a unidade ("23°C"). −0 é
   mostrado como 0 (end-4 #3091). A dica diz a cidade, a condição por extenso e a hora da última atualização.
 - **FR-050** A previsão vem do Open-Meteo (`api.open-meteo.com/v1/forecast`), a cada 15 min, e logo depois de
-  escolher a cidade, de trocar a unidade ou de ligar o Weather. Um pedido só por vez, pra todas as barras. Os
+  escolher a cidade, de o Automatic achar um local, de trocar a unidade ou de ligar o Weather. Um pedido só por vez, pra todas as barras. Os
   dados da DATE (`daily=…`) vêm no mesmo pedido.
 - **FR-051** SYSTEM › Top bar › City: a pessoa digita o nome; Enter busca no geocoding do Open-Meteo e mostra
   até 10 resultados (nome, região, país) numa lista que cabe na área e rola por linha inteira; a escolhida é
-  guardada (nome, latitude, longitude, fuso) na pasta de estado do produto. Nada é buscado enquanto a pessoa
-  digita. A cidade é intocável: só a própria linha City troca ou apaga; outras opções, `settings reset` de
+  guardada (nome, latitude, longitude, fuso) na pasta de estado do produto, e escolher uma cidade passa a
+  Location pra City (FR-059). Nada é buscado enquanto a pessoa digita. O local achado pelo IP é guardado à
+  parte e nunca escreve na cidade de City. A cidade é intocável: só a própria linha City troca ou apaga; outras opções, `settings reset` de
   outra linha, um update e reiniciar o shell não mexem nela, e a busca nunca troca a escolha por um palpite
   (dux #4107, noctalia #4003, caelestia #1048). Uma escrita que falha aparece na linha, não some calada
   (Ambxst #167).
-- **FR-052** Sem cidade, nenhum pedido sai; o lugar do clima mostra um traço, e o clique nele abre o menu em
-  SYSTEM › Top bar com o cursor na linha City.
+- **FR-052** Com City e sem cidade, nenhum pedido sai (nem de previsão nem de IP); o lugar do clima mostra um
+  traço, e o clique nele abre o menu em SYSTEM › Top bar com o cursor na linha City. Com Automatic e sem
+  local (todos os serviços falharam e nada guardado), o traço tem a dica "Location not found." e o clique
+  leva à linha Location.
 - **FR-053** Sem rede ou com o serviço fora do ar, fica o último valor (guardado também pra próxima partida).
   Tentativas com espera crescente (1, 2, 4, 8 min, depois a cada 15). Depois de 1 h sem atualizar, o valor
   ganha a marca de "velho". O log tem no máximo um aviso por sequência de falhas e uma linha quando volta.
@@ -927,23 +984,31 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
 - **FR-054** Units: °C (padrão) ou °F; a unidade vai no pedido (`temperature_unit`), sem conversão no shell.
 - **FR-055** Weather: On (padrão) ou Off. Off tira o clima da barra e não faz pedido nenhum.
 - **FR-056** Privacidade: os únicos hosts que o clima contata são `api.open-meteo.com` e
-  `geocoding-api.open-meteo.com` (mais `ipinfo.io`, só se Location: Automatic existir e estiver escolhido,
-  pergunta 1). Os únicos dados enviados são as coordenadas, as variáveis e a unidade (ou o nome digitado, na
-  busca). Nenhum identificador, telemetria ou cookie guardado. User-Agent próprio e genérico, só com o nome e
+  `geocoding-api.open-meteo.com`, mais os serviços da cadeia de IP (FR-084), só com Location: Automatic. Os
+  únicos dados enviados ao Open-Meteo são as coordenadas, as variáveis e a unidade (ou o nome digitado, na
+  busca); aos serviços de IP, só o pedido em si, sem parâmetro (o IP vai pela própria conexão). Nenhum identificador, telemetria ou cookie guardado. User-Agent próprio e genérico, só com o nome e
   a versão do produto (ex.: `YoRHa-Shell/0.2`): o Open-Meteo devolve 403 pro User-Agent padrão do curl.
-- **FR-057** Os endereços só mudam por `YORHA_WEATHER_URL` e `YORHA_GEOCODING_URL`, variáveis só de teste.
+- **FR-057** Os endereços só mudam por `YORHA_WEATHER_URL`, `YORHA_GEOCODING_URL` e a variável da cadeia de
+  IP (`YORHA_IPGEO_URLS`, nome final no plano), variáveis só de teste.
   Nenhuma opção do SYSTEM troca o host.
 - **FR-058** A atribuição do Open-Meteo (CC BY 4.0) entra no `CREDITS.md` e numa linha de ajuda no fim da
-  categoria Top bar ("Weather data by Open-Meteo.com (CC BY 4.0).").
-- **FR-059** [NEEDS CLARIFICATION, pergunta 1] Se o dono escolher a localização automática, entra Location
-  (City / Automatic, padrão City), com o aviso dos dois custos na linha.
+  categoria Top bar ("Weather data by Open-Meteo.com (CC BY 4.0)."). Os serviços de IP da cadeia (FR-084)
+  entram no `CREDITS.md` e no README (nome, link, termos de uso e o que recebem: o IP), na seção do clima.
+- **FR-059** SYSTEM › Top bar › Location: **Automatic (padrão)** ou **City**. *Resolvido em 03.12 (d)
+  (antiga pergunta 1: "b, como o Serpantinum").* Com Automatic, a linha mostra o local achado ("Porto Alegre,
+  BR") e uma linha de ajuda curta: "Finds your city from your IP, sent to a location service." Enter na
+  linha (com Automatic) faz `Locate again`: uma volta nova na cadeia. Com City, vale a cidade da linha City
+  (FR-051) e nenhum pedido de IP sai do PC. Automatic é só o padrão da primeira vez (FR-074): quem escolheu
+  City nunca volta sozinho pra Automatic, nem por update, nem por `settings reset` de outra linha, nem por
+  falha de rede; só a própria linha Location muda isso. Trocar pra Automatic não apaga a cidade de City.
 
 **Janelinhas da data, do LOG e do UPDATE (US9)**
 
-- **FR-060** Clique no relógio ou no clima (com cidade) abre a DATE, centrada: faixa com a data e o dia da
+- **FR-060** Clique no relógio ou no clima (com local) abre a DATE, centrada: faixa com a data e o dia da
   semana; a grade do mês atual (segunda primeiro, hoje num quadrado de tinta); régua; a previsão de hoje e
   dos próximos 3 dias (glifo, máxima, mínima), a condição por extenso e a sensação térmica de hoje; no
-  rodapé, a cidade e "updated HH:mm". Sem cidade, a previsão vira a linha `Set your city ▸`. Navegar entre
+  rodapé, a cidade (com "by IP" quando veio do Automatic) e "updated HH:mm". Sem local, a previsão vira a
+  linha `Set your city ▸`. Navegar entre
   meses e eventos ficam pra feature do calendário (item 5 da fila). Se a parte da previsão for cortada, a
   DATE mostra só o mês; se a DATE inteira for cortada, o clique no relógio não faz nada.
 - **FR-061** Clique no `LOG N` abre a LOG: as 4 últimas transmissões (app, título, hora), as não lidas
@@ -963,11 +1028,10 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
   Status),
   Tray (On/Off, padrão On), Tray icons (Ink / Original color, padrão Ink), Tray apps (FR-038), Cover (Ink /
   Original color, padrão Ink), Open on, Popup triangles e Popup pace (FR-018), Weather (On/Off, padrão On),
-  City (FR-051), Units (°C / °F, padrão °C) e a linha de ajuda do crédito (FR-058). Entra também Location
-  (FR-059) se o dono aceitar.
+  Location (FR-059), City (FR-051), Units (°C / °F, padrão °C) e a linha de ajuda do crédito (FR-058).
 - **FR-069** Os serviços de bandeja, mídia, clima, estado e uso aceitam fixture (domínios `tray`, `media`,
   `weather`, `status` e `usage`), nos dois perfis. Com fixture, nada é lido do D-Bus, nenhum comando sai pros apps ou
-  pro sistema e nenhum pedido de rede sai.
+  pro sistema e nenhum pedido de rede sai (nem de IP: a fixture `weather` traz o local).
 - **FR-070** Nada desta spec chama `hyprctl` nem o compositor direto, instala pacote ou edita config da
   pessoa. Nenhuma dependência nova obrigatória (bandeja e mídia vêm no Quickshell 0.3.2; o estado vem dos
   serviços da 019; o pedido HTTPS usa o que o Qt ou o sistema base já têm; o uso do sistema lê `/proc` e
@@ -976,14 +1040,15 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
   carregar (busca de cidade, menu que demora); texto cortado rola. (A senha do Wi-Fi e as listas de redes e
   aparelhos estão na 023.)
 - **FR-072** Nenhum erro ou aviso de QML no `ui.log` em todos os cenários acima, incluindo app que some no
-  meio, menu que não responde, serviço de estado parado e clima sem rede (fora o aviso único da FR-053,
-  marcado `expected-warn`). Os estados vazio e de erro são desenhados; nenhum texto na tela é "undefined",
+  meio, menu que não responde, serviço de estado parado e clima sem rede (fora o aviso único da FR-053 e o
+  da cadeia de IP da FR-084, marcados `expected-warn`). Os estados vazio e de erro são desenhados; nenhum texto na tela é "undefined",
   "NaN", "null" ou vazio no lugar de um valor (caelestia #1559).
 - **FR-073** Cada janelinha, a dica e a lista de cidades nascem num `LazyLoader`: só existem enquanto
   abertos e são destruídos ao fechar. As imagens (ícones, capas) usam um cache limitado (serpantinum #505).
 - **FR-074** O produto decide pela pessoa só na primeira vez: o lugar inicial de cada widget e o estado
   inicial de cada app (Drawer) valem até ela mudar. Um update nunca reescreve o que ela escolheu (lugar dos
-  widgets, estado dos apps, cidade, opções da Top bar).
+  widgets, estado dos apps, Location, cidade, opções da Top bar). Location: Automatic vale só pra quem nunca
+  escolheu.
 
 **Widget STATUS e a janelinha de monitoramento (US11)**
 
@@ -1039,6 +1104,21 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
   caminho do `nvidia-smi` mudam só por variáveis só de teste (nomes no plano, no padrão de
   `YORHA_WEATHER_URL`); nenhuma opção do SYSTEM troca isso.
 
+**Localização automática do clima (pergunta 1, 03.12 (d))**
+
+- **FR-084** Location: Automatic acha o local pelo IP **uma vez por partida do shell**, quando a pessoa
+  escolhe Automatic e no `Locate again` (FR-059); se achar o local de novo quando a rede volta é preciso, o
+  plano decide (no máximo uma volta por retorno da rede). A volta pergunta aos serviços **em sequência**, só
+  HTTPS e sem chave: proposta `ipapi.co`, depois `ipwho.is`; o `ipinfo.io` é alternativa a avaliar no plano;
+  o `ip-api.com` fica de fora (o grátis é só HTTP). Cada serviço tem tempo limite curto (5 s, como o
+  Serpantinum; o plano pode ajustar); erro, limite (429), JSON quebrado, falta de coordenadas ou coordenadas
+  fora da faixa contam como falha e passam pro próximo; a volta para no primeiro que responde bem. O
+  resultado (cidade, região, país, latitude, longitude, fuso e o serviço) fica guardado na pasta de estado
+  do produto e é usado quando todos falham; ele só é trocado por uma resposta boa. A previsão usa as
+  coordenadas achadas direto, sem a busca de cidades. Um pedido de IP só por volta, pras duas barras; nunca
+  dois ao mesmo tempo. Mesma regra de log da FR-053: um aviso por sequência de falhas. User-Agent do produto,
+  sem cookie guardado. Com City, Weather: Off ou fixture, nenhum pedido de IP sai.
+
 ### Key Entities
 
 - **Bloco do centro:** relógio e clima, com caixa de largura fixa, centralizado na tela.
@@ -1052,15 +1132,17 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
   por D-Bus e pode mudar enquanto aberto.
 - **Player:** um app que publicou MPRIS. Tem nome, faixa (título, artista, álbum, capa, duração), estado e o
   que ele aceita.
-- **Cidade:** nome, região, país, latitude, longitude e fuso, escolhida na busca.
+- **Cidade:** nome, região, país, latitude, longitude e fuso, escolhida na busca (City).
+- **Local achado pelo IP:** os mesmos campos, mais o serviço que respondeu e a hora; o último fica guardado,
+  à parte da cidade de City.
 - **Leitura do clima:** temperatura, unidade, código WMO, dia ou noite, hora da leitura e a previsão de 4
   dias. A última fica guardada.
 - **Leitura de uso:** medida (CPU, RAM, GPU, disco), valor ou estado (`ok`, `asleep`, `no-data`), de onde
   veio e a hora. Só existe com a STATUS aberta; nada é guardado.
 - **GPU:** a placa (`cardN`), o endereço PCI, o driver (que diz o fabricante e como ler), se está dormindo
   (`runtime_status`) e se há leitura possível.
-- **Escolhas guardadas:** o estado de cada app da bandeja por `id`, o lugar de cada widget, a cidade, a
-  última leitura do clima e as opções da Top bar, na pasta de estado do produto. A escolha do player na
+- **Escolhas guardadas:** o estado de cada app da bandeja por `id`, o lugar de cada widget, a Location, a
+  cidade, o último local achado pelo IP, a última leitura do clima e as opções da Top bar, na pasta de estado do produto. A escolha do player na
   MEDIA não é guardada.
 
 ## Success Criteria *(mandatory)*
@@ -1090,10 +1172,14 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
   modos de capa e de artista tarde, o `hud dump` e o screenshot mostram o esperado. Smoke com Firefox e
   Chromium: pausa pelo botão e some parado e sem título.
 - **SC-006** Clima: com o `weather-fake`, o valor aparece em até 2 s depois de escolher a cidade; em 1 h,
-  saem exatamente 4 pedidos de previsão; sem cidade ou com Weather Off, 0 pedidos em 30 min; o log do
+  saem exatamente 4 pedidos de previsão; com City sem cidade ou com Weather Off, 0 pedidos (de previsão e de
+  IP) em 30 min. Com Automatic e o `ipgeo-fake` normal, o valor aparece em até 3 s depois de o shell subir,
+  com exatamente 1 pedido de IP por partida (5 partidas, 5 pedidos; nenhum nos 4 refrescos de 1 h). Com City
+  escolhida, 0 pedidos ao `ipgeo-fake` em 30 min, duas partidas e 5 trocas de outras opções; o log do
   servidor nunca mostra outro dado além de coordenadas, variáveis e unidade (ou o nome, na busca), e o
   User-Agent é o do produto em todos. Depois de mudar 5 outras opções da Top bar, `settings reset` numa delas
-  e reiniciar o shell duas vezes, a cidade é a mesma. Com −0,3, a barra mostra "0°C".
+  e reiniciar o shell duas vezes, a cidade é a mesma e a Location continua City. Com −0,3, a barra mostra
+  "0°C".
 - **SC-007** Clima sem rede por 2 h: o último valor fica, a marca de "velho" aparece depois de 1 h, o
   `ui.log` tem 1 aviso só, e quando o servidor volta o valor novo aparece em até 1 min depois da tentativa
   seguinte.
@@ -1137,6 +1223,10 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
 - **SC-019** STATUS aberta por 2 h (teste longo da `check-021`, com a fixture de GPU acordada): o RSS do shell
   no fim fica a no máximo 10% (ou 20 MB, o que for maior) do RSS depois do primeiro minuto, e o número de
   processos filhos nunca passa de 1. Medido no `lab/perf`.
+- **SC-020** Cadeia de IP: com o primeiro serviço do `ipgeo-fake` em erro, o clima do segundo aparece em até
+  3 s; com o primeiro lento, em até 8 s (tempo limite + resposta); com todos fora do ar e um local guardado,
+  o clima do local guardado aparece em até 12 s, com 1 aviso só no `ui.log`; sem local guardado, o traço e
+  `no-location`. Nunca há dois pedidos de IP ao mesmo tempo (log do `ipgeo-fake`).
 
 ## Assumptions
 
@@ -1146,6 +1236,10 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
   que as janelinhas de estado pedem a mais está listado na 023.
 - O Open-Meteo continua grátis e sem chave pra uso não comercial, com limite bem acima de 96 pedidos por dia.
   Se mudar, o clima cai no caso "serviço fora do ar" sem quebrar nada.
+- Os serviços de IP da cadeia (`ipapi.co`, `ipwho.is`) seguem com plano grátis, sem chave e por HTTPS, com
+  limite bem acima de um pedido por partida. Se um deles cair ou fechar, a cadeia passa pro próximo; se
+  todos, vale o local guardado ou a pessoa usa City. Os limites e os termos de uso (inclusive uso num app
+  open source) o plano confere antes do código.
 - A imagem do lab pode ganhar `python-gobject` (ou equivalente), `playerctl` e `stress-ng` pros programas de
   teste; isso é do lab, não do produto.
 - O kernel publica `gpu_busy_percent` nas placas AMD e `power/runtime_status` em toda placa PCI, legíveis sem
@@ -1159,6 +1253,9 @@ suspend) e gasta bateria. Antes de qualquer leitura, a STATUS olha o `power/runt
 
 - Alertas de clima, radar, qualidade do ar, várias cidades, previsão por hora.
 - Localização pelo GPS ou pelo Wi-Fi (geoclue).
+- O `ip-api.com` (o plano grátis só responde por HTTP) e qualquer serviço de IP que peça chave.
+- Achar o local pelo IP de tempos em tempos durante a sessão (só na partida, no `Locate again` e, se o plano
+  decidir, quando a rede volta).
 - Bandeja XEmbed (apps antigos, Wine).
 - Teclas de mídia: continuam na config da pessoa.
 - OSD ou transmissão do Pod na troca de faixa e na roda do volume.
@@ -1228,6 +1325,24 @@ sumir de vez.
 - Q: E a GPU Intel, que não dá porcentagem sem root? → A: Fica pro plano (FR-082), com a regra de nunca
   mostrar número que não seja o que diz ser; até lá, a linha some.
 
+### Session 2026-12-03 (d) (resposta do dono à pergunta 1)
+
+A pergunta oferecia (a) só a cidade digitada em City e (b) além disso Location: Automatic, pelo IP; a
+recomendação do coordenador era (a).
+
+- Q: Como o clima sabe a cidade? → A: "b", como o Serpantinum. Leitura do coordenador: Automatic é o padrão,
+  e City fica como a outra saída da linha Location (FR-059, FR-084). Referência conferida no código do
+  Serpantinum (ilyamiro/serpantinum, master d3dff6d, versão 2.7.1, 03.12): clima pelo Open-Meteo sem chave
+  (antes usava o OpenWeather com chave e largou); local automático por IP tentando serviços em sequência
+  (`ipapi.co`, depois `ip-api.com`, depois `ipwho.is`), 5 s cada; local manual também existe; o local fica
+  salvo nas configurações e é reaproveitado.
+- Q: Por que não copiar a cadeia do Serpantinum inteira? → A: O `ip-api.com` grátis só responde por HTTP, e
+  a spec só aceita HTTPS. A proposta é `ipapi.co` e `ipwho.is`, com o `ipinfo.io` como alternativa a avaliar
+  no plano.
+- Q: E a privacidade? → A: O IP vai a um serviço de fora só com Automatic; a linha diz isso em uma frase, o
+  README e o `CREDITS.md` listam os serviços, e quem escolhe City não manda pedido de IP nenhum. Quem
+  escolheu City nunca volta sozinho pra Automatic (FR-074).
+
 ### Itens em aberto (não bloqueiam; a spec segue o padrão proposto)
 
 - **Widgets em Drawer.** Proposta do coordenador: toda peça da direita (música e ícones de estado) tem Bar /
@@ -1244,12 +1359,15 @@ sumir de vez.
   do widget e o padrão Off (FR-075).
 - **Open on: Hover** e as opções de triângulos e ritmo existem pela regra "alternativas viram opção"; o dono
   pode pedir pra tirar.
+- **Clima, pro plano:** os serviços de IP da cadeia e a ordem (`ipapi.co`, `ipwho.is`; avaliar o
+  `ipinfo.io`): os limites do plano grátis, os termos de uso (se permitem uso num app open source e o que
+  pedem de crédito), o formato do JSON de cada um e se algum recusa o User-Agent do produto; o tempo limite
+  exato (5 s proposto); se o shell acha o local de novo quando a rede volta (FR-084); o texto final da
+  linha de ajuda da Location.
 
 ## Perguntas pro dono
 
-1. **Como o clima sabe a sua cidade?** (a) Você digita a cidade uma vez em SYSTEM › Top bar › City e escolhe
-   na lista; (b) além disso, uma opção Location: Automatic, que acha a cidade pelo IP no `ipinfo.io`.
-   **Recomendo (a), sem o (b)**: nenhum pedido sai do PC antes de você digitar, acerta a cidade, e nenhum
-   serviço de fora recebe o seu IP.
-
-(A pergunta 2, CPU e RAM, foi respondida em 03.12: ver Clarifications e a US11.)
+Nenhuma pergunta bloqueante. A pergunta 1 (localização do clima) foi respondida em 03.12 (d) e a pergunta 2
+(CPU e RAM) em 03.12 (c): ver Clarifications, a FR-059, a FR-084 e a US11. Restam, sem bloquear, dois itens
+a confirmar (widgets em Drawer; clique esquerdo e direito na setinha) e os itens pro plano, todos em "Itens
+em aberto".
