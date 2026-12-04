@@ -13,7 +13,9 @@ pcall(dofile, os.getenv("HOME") .. "/.local/share/yorha-os/current/system/hypr/y
 - os atalhos chamam só o `yorha ipc …` (nunca um caminho de versão), menos os dois do menu, que desde a
   U13 (auditoria D-04/D-05, 03.11) são atalhos globais do Hyprland (`hl.dsp.global("yorha:pause")`,
   `yorha:settings`, registrados pelo shell): nenhum processo começa, o menu aparece com o teclado logo
-  depois da tecla e o que se digita em seguida vai pra ele. Sem o `hl.dsp.global`, voltam pro `yorha ipc`:
+  depois da tecla e o que se digita em seguida vai pra ele (a captura do submapa `yorha-menu` é um segundo
+  bind na mesma tecla, que só age no aperto e só quando o menu está fechado; U124, 04.12). Sem o
+  `hl.dsp.global`, voltam pro `yorha ipc`:
   | Tecla | Ação |
   |---|---|
   | SUPER+Escape | atalho global `yorha:pause` (`pause toggle`) |

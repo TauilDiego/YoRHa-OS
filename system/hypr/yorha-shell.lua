@@ -33,6 +33,12 @@ end
 -- 1.5 s): there, the keys typed meanwhile go to the shell as "yorha:key-<k>" and every other key is
 -- swallowed, so nothing typed right after the shortcut reaches the window under the menu; the shell
 -- hands those keys to the menu. A Hyprland without these calls falls back to the IPC.
+-- The capture is a bind of its own on the menu key, beside the plain global one, and it decides from the
+-- menu's layer as the key is pressed (the shell has not seen the key yet): no layer, the key opens the menu.
+-- Not one function that dispatches the global and then decides: Hyprland calls such a function again on the
+-- key's release (so the global gets its release too), when the shell has already closed the menu, and the
+-- closing key then started a new capture that swallowed the next keys for up to 1.5 s (U124, 04.12, on
+-- Hyprland 0.56.2 and 0.57.0; a function bind that dispatches no global runs on the press only).
 local menu_keys = {}
 for c in ("abcdefghijklmnopqrstuvwxyz"):gmatch(".") do
   menu_keys[#menu_keys + 1] = { c, c }
@@ -58,24 +64,24 @@ local function menu_open()
   end
   return false
 end
-local function shortcut(name, args)
+local function start_capture()
+  local open = true
+  pcall(function() open = menu_open() end)
+  if open then return end
+  hl.dispatch(hl.dsp.submap("yorha-menu"))
+  YORHA_MENU_SEQ = YORHA_MENU_SEQ + 1
+  local seq = YORHA_MENU_SEQ
+  hl.timer(function()
+    if seq == YORHA_MENU_SEQ and hl.get_current_submap() == "yorha-menu" then
+      hl.dispatch(hl.dsp.submap("reset"))
+    end
+  end, { timeout = 1500, type = "oneshot" })
+end
+local function menu_bind(keys, name, args)
   local ok, d = pcall(function() return hl.dsp.global("yorha:" .. name) end)
-  if not (ok and d) then return ipc(args) end
-  if not capture then return d end
-  return function()
-    hl.dispatch(d)
-    local open = true
-    pcall(function() open = menu_open() end)
-    if open then return end
-    hl.dispatch(hl.dsp.submap("yorha-menu"))
-    YORHA_MENU_SEQ = YORHA_MENU_SEQ + 1
-    local seq = YORHA_MENU_SEQ
-    hl.timer(function()
-      if seq == YORHA_MENU_SEQ and hl.get_current_submap() == "yorha-menu" then
-        hl.dispatch(hl.dsp.submap("reset"))
-      end
-    end, { timeout = 1500, type = "oneshot" })
-  end
+  if not (ok and d) then return hl.bind(keys, ipc(args)) end
+  hl.bind(keys, d)
+  if capture then hl.bind(keys, start_capture) end
 end
 
 -- Transparent layers (the bar, notifications, OSD, popups) need GL buffers with alpha. Hyprland
@@ -101,8 +107,8 @@ end)
 
 -- The menus (spec 007/013), the settings (003), the wallpaper picker (004), the text log and do not
 -- disturb (008).
-hl.bind(mod .. " + Escape", shortcut("pause", "pause toggle"))
-hl.bind(mod .. " + I", shortcut("settings", "settings toggle"))
+menu_bind(mod .. " + Escape", "pause", "pause toggle")
+menu_bind(mod .. " + I", "settings", "settings toggle")
 -- T, not W: SUPER+W closes the focused window in many setups.
 hl.bind(mod .. " + T", ipc("wallpaper picker toggle"))
 hl.bind(mod .. " + N", ipc("notify toggle"))
