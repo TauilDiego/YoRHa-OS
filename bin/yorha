@@ -553,7 +553,10 @@ cmd_shell_start() {
             sleep "$((floods >= 6 ? 60 : 1 << floods))"
         else
             floods=0
-            sleep 1
+            # Between two qs the screen shows only Hyprland's background (yorha-shell.lua's plain paper
+            # color), so a restart after a normal run (shell restart, Update now) comes back at once; a
+            # qs that dies within seconds of its start waits the full second, so a crash loop stays slow.
+            if ((SECONDS - started >= 10)); then sleep 0.2; else sleep 1; fi
         fi
     done
     yorha_say "not installed anymore; the shell stays off"
