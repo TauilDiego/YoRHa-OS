@@ -298,7 +298,10 @@ medido nos pixels). Sem dados de teste, gravar rajadas da camuflagem Menu → Da
 - **FR-010**: As imagens MUST cobrir a tela inteira sem distorcer (cortando as sobras) e carregar
   reduzidas na lista e na prévia. O filtro de papel vem ligado e pode ser desligado por imagem.
 - **FR-011**: A pasta de imagens MUST ser observada: arquivos novos ou apagados aparecem ou somem do
-  seletor sem reiniciar. Arquivos ilegíveis ficam de fora, com uma linha no log.
+  seletor sem reiniciar. Arquivos ilegíveis ficam de fora, com uma linha no log. *(Emenda de 04.12,
+  `fix-papel-pasta-nova`: vale também pra pasta criada depois do início quando nem a pasta-mãe
+  existia, como o `~/Pictures` de um Arch novo: o seletor olha de novo ao abrir e, aberto com a pasta
+  ainda ausente, a cada 2 s.)*
 - **FR-012**: Nenhum nome de arquivo MUST passar por um interpretador de comandos. Nomes com espaços,
   aspas ou acentos funcionam.
 
