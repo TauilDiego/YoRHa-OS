@@ -37,7 +37,10 @@ Item {
     // --- the drawer's state (per bar; Tray.drawerOpen is what the dump and IPC see) ----------------------
     readonly property bool open: Tray.drawerOpen && (Tray.drawerScreen === "" || Tray.drawerScreen === screenName) && shown
     // a menu of one of the drawer's icons holds it open (FR-037)
-    readonly property bool held: Popups.kind === "traymenu" && Tray.drawer.includes(Popups.menuItem)
+    readonly property bool held: heldNow()
+    function heldNow(): bool {
+        return Popups.kind === "traymenu" && Tray.drawer.includes(Popups.menuItem);
+    }
     property bool arrowHover: false
     property bool drawerHover: false
     readonly property bool hovering: arrowHover || drawerHover
@@ -60,12 +63,13 @@ Item {
     Timer {
         id: grace
         interval: Tokens.motion.drawerGrace
-        onTriggered: if (!root.hovering && !root.held) root.setOpen(false)
+        onTriggered: if (!root.arrowHover && !root.drawerHover && !root.heldNow()) root.setOpen(false)
     }
+    // (the handlers read arrowHover / drawerHover themselves: `hovering` may not be re-evaluated yet when they run)
     onArrowHoverChanged: {
         if (arrowHover && !open && !hovering_)
             Tray.noteDrawer("hoverAt");
-        hovering_ = hovering;
+        hovering_ = arrowHover || drawerHover;
         if (arrowHover && !open)
             hoverOpen.restart();
         else if (!arrowHover)
@@ -76,12 +80,12 @@ Item {
     onHoveringChanged: {
         if (!hovering && open)
             Tray.noteDrawer("leaveAt");
-        hovering_ = hovering;
+        hovering_ = arrowHover || drawerHover;
     }
     onDrawerHoverChanged: followHover()
     onHeldChanged: if (!held) followHover()
     function followHover(): void {
-        if (hovering || held)
+        if (arrowHover || drawerHover || heldNow())
             grace.stop();
         else if (open)
             grace.restart();
@@ -108,7 +112,8 @@ Item {
     function measureRoom(): void {
         if (!parent || !hud)
             return;
-        const left = parent.mapToItem(null, 0, 0).x + drawerBox.width;
+        // the arrow does not move while the drawer opens (the right block grows leftwards): its left edge is the limit
+        const left = arrowItem.mapToItem(null, 0, 0).x - gap;
         const blockGap = Tokens.px(Tokens.space.barBlockGap, s);
         measured = Math.max(0, left - centerRight() - blockGap);
     }
