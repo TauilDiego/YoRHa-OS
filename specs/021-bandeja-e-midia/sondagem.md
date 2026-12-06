@@ -104,3 +104,21 @@ Nenhum portão parou a frente 0.
 - O `waybar` (da camada `tray` do lab) puxa o `upower` pra VM; com ele, o `Battery` pode ler um UPower real sem bateria.
 - O mock do UPower precisa de uma política de D-Bus só do lab (`/etc/dbus-1/system.d/zz-lab-021-upower-mock.conf`, apagada no fim);
   `/etc/dbus-1/system.d` não existe na VM até ser criado.
+
+## Regressão com os esqueletos (T042)
+
+Checks antigas com o shell da `021-bandeja-e-midia` nos esqueletos (relatórios `…-u132-021-regressao-check-<n>-0-5x-<rodada>`).
+
+| Check | 0.56.2 | 0.57.0 | Notas |
+|---|---|---|---|
+| check-003 | 25/0 | 24/1 → 25/0 | a 1ª rodada na 0.57 pegou avisos do qmllint nos arquivos novos (ids que sombreiam propriedades); corrigido |
+| check-004 | 63/1 | 63/1 | FAIL "pasta criada depois": a correção `fix-papel-pasta-nova` (6abb338) ainda não está na `main` (a check é da `lab-fix-gifs`) |
+| check-007 | 77/2 | 77/2 | FAIL "busca na descrição" e "busca de verdade": a correção `fix-apps-busca` (f840f12) ainda não está na `main` |
+| check-008 | 111/0 | 111/0 | |
+| check-013 | 181/2 | 181/2, 180/3 | FR-009 (tempo dos triângulos, oscilação conhecida); FR-008 "o kitty abriu 0 de 7": igual na `main` a6a1201 nessas VMs (bloco `open`, 10/1, `…-base-check-013-open-na-main-a6a`), não é do esqueleto; FR-008 "a tinta some" só numa rodada (tempo) |
+| check-014 | não rodada | não rodada | pede a camada t015 (`lab/015/prep`), o canal e cria um branch descartável com commit no repo público (`t014-canal`): fora das branches deste agente |
+| check-015 | não rodada | não rodada | o mesmo (o `c-rename` cria `t015-fake` com commit) |
+| check-settings-rapido | 10/0 | 10/0 | |
+| check-021 `contrato` | 38/0 | 38/0 | nos dois perfis, com `log_check` |
+
+`ui.log` com os esqueletos (0.56, perfis 1080 e hidpi, com e sem `hud-default`): nenhum WARN nem ERROR.

@@ -86,7 +86,7 @@ morto), J4 (clique → papel > 450 ms nascendo no `LazyLoader`), propriedade nec
 - [X] T039 `shell/shell.qml`: `IpcHandler` `popup` (`toggle/open/close/dump`), `tray` (`dump/place/drawer`), `weather` (`dump/refresh/locate/search/choose`), `settings openAt`; `hud dump` com `layout`, `status`, `tags`, `tray`, `weather`, `popupOpen` ([contracts/ipc-dump-e-fixtures.md](contracts/ipc-dump-e-fixtures.md)); `readings`/`log` ficam até a frente A tirar — dono: frente 0
 - [X] T040 `lab/check-021` esqueleto (`--only`, `--profile 1080|hidpi|both`, pasta, `summary.txt`, `sha256sum` do `hyprland.lua`, `log_check`) + `lab/021/block-contrato.sh` mínimo (o shell sobe com cada fixture nova, dump tem os campos novos) — dono: frente 0
 - [X] T041 Congelar [contracts/janelinha.md](contracts/janelinha.md) (e servicos/ipc/catalogo) com o que as sondagens mudaram; marcar "congelado em <data>" — dono: frente 0
-- [ ] T042 Regressão com os esqueletos: check-003, 004, 007, 008, 013, 014, 015, settings-rapido nas duas versões (0.56/0.57), até 3× pra separar oscilação; `ui.log` 0 erros de QML; screenshots em `YoRHa-OS-private/central/spec-021/frente-0/` (não commitados) — dono: frente 0
+- [X] T042 (014 e 015 não rodadas, ver `sondagem.md`) Regressão com os esqueletos: check-003, 004, 007, 008, 013, 014, 015, settings-rapido nas duas versões (0.56/0.57), até 3× pra separar oscilação; `ui.log` 0 erros de QML; screenshots em `YoRHa-OS-private/central/spec-021/frente-0/` (não commitados) — dono: frente 0
 
 **Checkpoint**: sondagem.md completa, contrato congelado, esqueletos verdes nas checks antigas → o coordenador lança A, B, C e D.
 
