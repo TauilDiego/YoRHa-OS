@@ -89,7 +89,9 @@ PopupContent {
     property bool slow: false                    // 150 ms without children: the ring
     property bool noAnswer: false                // 3 s without children
     readonly property string state_: !entry ? "gone" : entries.length > 0 ? "ready" : noAnswer ? "no-answer" : "loading"
-    menu: ({ state: state_, depth: depth, count: entries.length })
+    property int readyMs: -1                     // ms from the card's opening (or the submenu's) to the first rows
+    onState_Changed: if (state_ === "ready" && readyMs < 0) readyMs = Date.now() - openedAt
+    menu: ({ state: state_, depth: depth, count: entries.length, readyMs: readyMs, slow: slow })
     Timer {
         id: slowTimer
         interval: 150
@@ -103,6 +105,7 @@ PopupContent {
         onTriggered: root.noAnswer = true
     }
     function restartWait(): void {
+        readyMs = -1;
         slow = false;
         noAnswer = false;
         openedAt = Date.now();

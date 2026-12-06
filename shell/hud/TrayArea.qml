@@ -63,11 +63,20 @@ Item {
         onTriggered: if (!root.hovering && !root.held) root.setOpen(false)
     }
     onArrowHoverChanged: {
+        if (arrowHover && !open && !hovering_)
+            Tray.noteDrawer("hoverAt");
+        hovering_ = hovering;
         if (arrowHover && !open)
             hoverOpen.restart();
         else if (!arrowHover)
             hoverOpen.stop();
         followHover();
+    }
+    property bool hovering_: false
+    onHoveringChanged: {
+        if (!hovering && open)
+            Tray.noteDrawer("leaveAt");
+        hovering_ = hovering;
     }
     onDrawerHoverChanged: followHover()
     onHeldChanged: if (!held) followHover()
@@ -147,6 +156,7 @@ Item {
         }
     }
     function animateDrawer(): void {
+        Tray.noteDrawer(open ? "openAt" : "closeAt");
         drawerAnim.stop();
         drawerAnim.to = open ? 1 : 0;
         drawerAnim.duration = open ? Tokens.motion.drawerOpen : Tokens.motion.drawerClose;
@@ -160,6 +170,12 @@ Item {
         id: drawerAnim
         target: root
         property: "openT"
+    }
+    onOpenTChanged: {
+        if (openT >= 1 && open)
+            Tray.noteDrawer("doneAt");
+        else if (openT <= 0 && !open)
+            Tray.noteDrawer("closedAt");
     }
 
     visible: shown

@@ -35,6 +35,9 @@ Item {
     readonly property string drawn: broken ? "fallback" : Tray.iconsInk ? "ink" : "color"
     readonly property string initial: String(entry?.title ?? trayId).trim().charAt(0).toUpperCase() || "?"
 
+    onDrawnChanged: if (trayId !== "") Tray.noteDrawn(trayId, drawn)
+    onTrayIdChanged: if (trayId !== "") Tray.noteDrawn(trayId, drawn)
+
     signal menuRequested(string id)              // right click (or left with onlyMenu)
     signal hoverChanged(string id, bool inside)  // the TrayArea's tip and the drawer's hold
 

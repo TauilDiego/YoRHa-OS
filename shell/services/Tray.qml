@@ -24,6 +24,26 @@ Singleton {
     property bool drawerOpen: false              // written by TrayArea (and `tray drawer` over IPC)
     property string drawerScreen: ""             // the bar whose drawer is open ("" = every bar: IPC)
     property var tip: null                       // the tip shown now { id, title, text, screen } (TrayArea), for the dump
+    // For the dump and the checks: what each icon draws (ink, color, fallback; TrayIcon) and the drawer's last times
+    // (Date.now() ms, TrayArea): hoverAt (the pointer reached the arrow), openAt (the drawer starts to open), doneAt (all
+    // in), leaveAt (the pointer left the arrow and the drawer), closeAt (it starts to fold), closedAt (folded).
+    property var drawn: ({})
+    property var drawerTimes: ({})
+    function noteDrawn(id: string, how: string): void {
+        if (drawn[id] === how)
+            return;
+        const d = Object.assign({}, drawn);
+        d[id] = how;
+        drawn = d;
+    }
+    function noteDrawer(what: string): void {
+        const t = Object.assign({}, drawerTimes);
+        t[what] = Date.now();
+        if (what === "hoverAt")
+            for (const k of ["openAt", "doneAt", "leaveAt", "closeAt", "closedAt"])
+                delete t[k];
+        drawerTimes = t;
+    }
 
     // What was set in this session (fixture: memory only; real: also written to tray.json)
     property var places: ({})
@@ -165,7 +185,9 @@ Singleton {
     }
     function dump(): var {
         return { enabled: enabled, fixture: fixture, drawerOpen: drawerOpen, attention: attention, pinned: pinned, drawer: drawer,
-                 known: known, tip: tip, writeError: writeError, items: items.map(i => ({ id: i.id, title: i.title, status: i.status, place: i.place, live: i.live, icon: i.icon, hasMenu: i.hasMenu, onlyMenu: i.onlyMenu })) };
+                 known: known, tip: tip, writeError: writeError, drawerTimes: drawerTimes,
+                 items: items.map(i => ({ id: i.id, title: i.title, status: i.status, place: i.place, live: i.live, icon: i.icon, hasMenu: i.hasMenu, onlyMenu: i.onlyMenu,
+                                       drawn: drawn[i.id] ?? "" })) };
     }
 
     // --- tray.json (real path) --------------------------------------------------------------------------
