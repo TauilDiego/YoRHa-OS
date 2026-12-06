@@ -13,7 +13,7 @@ import "../strings"
 // The HUD (FR-009–FR-014): one bar at the top of each monitor, reserving its height.
 // spec 021 (front 0): three blocks with separate owners, HudLeft (tabs, title), HudCenter (clock and weather, at the
 // screen's middle) and HudRight (UPDATE, tray, tags, status icons); this file only does the room and the dump.
-// FRONT 0 SKELETON: the blocks hold what the bar had (readings, LOG, the clock on the right) until front A.
+// No readings and no LOG counter on the bar (FR-008, FR-015): volume and battery are status icons.
 // spec 004 US6: the bar has no background of its own. The monitor's wallpaper (and its
 // transitions) shows under it, and its colors follow that wallpaper: `tone`, 0 paper → 1 light,
 // from WallpaperStore.toneMix (set by the monitor's Wallpaper), handed to every piece.
@@ -25,8 +25,6 @@ PanelWindow {
 
     property var modelData                       // the ShellScreen, from Variants
     screen: modelData
-
-    signal logRequested()                        // spec 008: a click on the unread counter
 
     anchors {
         top: true
@@ -45,7 +43,7 @@ PanelWindow {
     readonly property real tabH: Math.round(Settings.barHeight * tabShare)
     // spec 019 (FR-034): Interface scale grows the tabs and the texts, inside the height the person
     // chose. Above 100% the rule keeps the bar's own size and the gap over it gives way; the tabs stop
-    // growing when only a sliver of gap is left, or when they and the readings fill the screen's width.
+    // growing when only a sliver of gap is left, or when the blocks fill the screen's width (widthFit).
     readonly property real barS: tabH / Tokens.space.tabH   // s at 100%
     readonly property real heightS: Math.min(barS * Settings.uiScale,
                                              (Settings.barHeight - fullRule.implicitHeight - 2) / Tokens.space.tabH)
@@ -53,16 +51,23 @@ PanelWindow {
     // The width follows `s`, so this is no binding: the fit only ever shrinks, until it all fits, and
     // starts over only when what the bar holds changes. (Measuring and setting both ways never settles.)
     property real widthFit: 1
-    readonly property string fitKey: [heightS, tabs.length, modelData?.width ?? 0, readings.map(r => r.available).join(),
-                                      right.updateTag.visible, right.logCounter.visible].join("|")
+    // spec 021 (FR-005, R1): what the bar holds, never a width (the widths follow `s`), and with the drawer closed:
+    // opening the drawer never starts the fit over, and the fit counts the tray as closed.
+    readonly property string fitKey: [heightS, tabs.length, modelData?.width ?? 0, right.updateTag.visible,
+                                      BarStatus.icons.map(i => i.kind).join(), BarStatus.tags.join(), Tray.enabled,
+                                      Tray.pinned.length, center.weather.visible, Settings.valueOf("bar.windowTitle")].join("|")
     onFitKeyChanged: {
         widthFit = 1;
         fitTimer.restart();
     }
+    // The center block stays at the middle, so each half must hold its side: the margin, the side's width and a gap.
+    // Only as a last resort, and the whole bar shrinks (the center still in the middle). The title never counts: it
+    // shrinks and goes on its own (FR-004).
     function shrinkToFit(): void {
         const room = modelData?.width ?? 0;      // the screen's: a hidden bar's window has no width
-        const need = left.tabBar.implicitWidth + right.status.implicitWidth + 2 * margin + 2 * left.title.gap;
-        if (room > 0 && need > room) {
+        const side = Math.max(left.tabBar.implicitWidth, right.closedWidth) + margin + gap;
+        const need = 2 * side + center.width;
+        if (room > 0 && need > room + 0.5) {
             widthFit *= room / need;
             fitTimer.restart();
         }
@@ -78,7 +83,11 @@ PanelWindow {
     readonly property real ruleScale: Math.min(s, barS) * ruleShare
     readonly property real ruleGap: Math.min(17, (Settings.barHeight - Tokens.px(Tokens.space.tabH, s) - usedRule.implicitHeight) / s)   // game px between the tabs and the rule
     readonly property int margin: Tokens.px(14, s)
+    readonly property int gap: Tokens.px(Tokens.space.barBlockGap, s)     // between the bar's blocks (18 at s 0.70)
     readonly property real bandH: left.tabBar.bandH
+    readonly property int ruleY: left.tabBar.ruleY                         // the dotted rule, from the band's top
+    // spec 021 (front A, for front C): the room the tray may take with the drawer open (FR-005, FR-040)
+    readonly property real trayRoom: right.trayRoom
     readonly property real dpr: Tokens.scaleOf(monitorName)
 
     // --- data ---------------------------------------------------------------------------------
@@ -90,8 +99,6 @@ PanelWindow {
         label: String(w.id).padStart(2, "0"),
         state: w.focused ? "selected" : w.exists ? "normal" : "dimmed"
     }))
-
-    readonly property var readings: [Telemetry.cpu, Telemetry.mem, Audio.vol, Battery.bat]
 
     // spec 004 US6: this monitor's tone (0 paper → 1 light).
     readonly property real tone: WallpaperStore.toneMix[monitorName] ?? 0
@@ -111,14 +118,6 @@ PanelWindow {
             height: height,
             tabs: tabs.map((t, i) => Object.assign({ label: t.label, state: t.state }, left.tabBar.tabGeometry(i))),
             title: Compositor.activeTitle,
-            readings: readings.map(r => ({
-                key: r.key,
-                label: r.label,
-                value: Math.round(r.value * 100),
-                critical: r.critical,
-                extra: r.extra,
-                available: r.available
-            })),
             date: Clock.dateText,
             time: Clock.timeText,
             // spec 004 US6 (contracts/ipc.md of spec 004): the tone, and every text's box and
@@ -127,29 +126,24 @@ PanelWindow {
             toneMix: Math.round(tone * 1000) / 1000,
             contrast: Settings.barContrast,
             texts: textBoxes(),
-            // spec 008 (contracts/ipc.md): the unread counter before the clock
-            log: {
-                visible: right.logCounter.visible,
-                text: right.logCounter.visible ? `${right.logCounter.labelText.text} ${right.logCounter.valueText.text}` : "",
-                box: right.logCounter.visible ? boxOf(right.logCounter) : null
-            },
-            // spec 015 (contracts/sinal.md): the update sign before the LOG counter
+            // spec 015 (contracts/sinal.md): the update sign, first in the right block
             update: {
                 visible: right.updateTag.visible,
                 text: right.updateTag.visible ? `${right.updateTag.labelText.text} ${right.updateTag.valueText.text}` : "",
                 box: right.updateTag.visible ? boxOf(right.updateTag) : null
             },
             // spec 021 (contracts/ipc-dump-e-fixtures.md): the three blocks, the status icons, the tags, the tray, the
-            // weather and the popup open. Front 0: the boxes of what exists; the slots fill as the fronts land.
+            // weather and the popup open. `layout`: what each block takes (left: tabs to the title's end; right: UPDATE
+            // to the last status icon), in window coordinates.
             layout: {
-                left: boxOf(left.tabBar),
+                left: left.contentBox(),
                 center: boxOf(center),
                 right: boxOf(right.status),
                 titleShown: left.title.visible && left.title.text !== "",
                 widthFit: Math.round(widthFit * 1000) / 1000
             },
             status: BarStatus.icons.map(i => ({ kind: i.kind, state: i.state, level: i.level, value: i.value, stale: i.stale,
-                                                 box: right.icons.boxOfIcon ? right.icons.boxOfIcon(i.kind) : null })),
+                                                 popup: i.popup, category: i.category, text: i.text, box: right.icons.boxOfIcon(i.kind) })),
             tags: BarStatus.tags,
             tray: Object.assign({ arrow: right.tray.arrowBox ? right.tray.arrowBox() : null, attentionMark: Tray.attention,
                                   drawerShown: right.tray.shownIds ? right.tray.shownIds() : [] }, Tray.dump(),
@@ -174,7 +168,8 @@ PanelWindow {
     }
     function textBox(role: string, label: Label): var {
         const p = label.mapToItem(null, 0, 0);
-        const dx = label.horizontalAlignment === Text.AlignHCenter ? (label.width - label.paintedWidth) / 2 : 0;
+        const dx = label.horizontalAlignment === Text.AlignHCenter ? (label.width - label.paintedWidth) / 2
+                 : label.horizontalAlignment === Text.AlignRight ? label.width - label.paintedWidth : 0;
         return {
             role: role,
             text: label.text,
@@ -204,22 +199,17 @@ PanelWindow {
         });
         if (left.title.visible && left.title.text !== "")
             out.push(textBox("title", left.title));
-        for (let i = 0; i < right.readingViews.count; i++) {
-            const v = right.readingViews.itemAt(i);
-            if (!v || !v.visible)
-                continue;
-            out.push(textBox("label", v.labelText), textBox("value", v.valueText));
-        }
+        out.push(textBox("date", center.dateText), textBox("time", center.timeText));
         if (right.updateTag.visible)
             out.push(textBox("update", right.updateTag.labelText), textBox("update", right.updateTag.valueText));
-        if (right.logCounter.visible)
-            out.push(textBox("log", right.logCounter.labelText), textBox("log", right.logCounter.valueText));
-        out.push(textBox("date", right.dateText), textBox("time", right.timeText));
-        // spec 021: the weather's, the status icons' and the tags' texts join here (roles weather, status, tag) as the
-        // fronts draw them (each block's `texts()`, when it has one)
-        for (const b of [center.weather, right.icons, right.tray])
-            if (b && typeof b.texts === "function")
-                out.push(...b.texts(root.textBox));
+        // spec 021: the tags' and the status icons' texts (roles tag, status); the weather's and the tray's join here
+        // when their fronts give them a `texts()`
+        out.push(...right.texts(root.textBox));
+        for (const b of [center.weather, right.tray]) {
+            const f = b ? b["texts"] : undefined;
+            if (typeof f === "function")
+                out.push(...f(root.textBox));
+        }
         return out;
     }
     // --- end spec 004 US6 --------------------------------------------------------------------------
@@ -244,7 +234,7 @@ PanelWindow {
         hud: root
         width: root.width
         height: root.height
-        rightEdge: right.status.x
+        rightEdge: center.x
     }
     HudCenter {
         id: center
@@ -259,6 +249,6 @@ PanelWindow {
         y: left.tabBar.y
         width: root.width
         height: left.tabBar.bandH
-        onLogRequested: root.logRequested()
+        leftLimit: center.x + center.width
     }
 }

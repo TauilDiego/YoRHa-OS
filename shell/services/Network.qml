@@ -248,8 +248,13 @@ Singleton {
         })
         readonly property var wired: {
             const d = wiredDev;
-            if (d)
-                return { present: true, cable: d.hasLink, connected: d.connected, ip: ipOf(d.name), speed: Math.max(0, d.linkSpeed), name: d.name };
+            if (d) {
+                // spec 021 (front A, probe E1): Networking doesn't tell a cable pulled out (hasLink keeps its value),
+                // so the kernel's carrier, read by the probe on every link event (linkWatch), wins when known.
+                const k = sysIfs.find(x => x.name === d.name);
+                const cable = k ? k.carrier : d.hasLink;
+                return { present: true, cable: cable, connected: d.connected && cable, ip: ipOf(d.name), speed: Math.max(0, d.linkSpeed), name: d.name };
+            }
             // Without NetworkManager (or a cable it doesn't list): the kernel's view of the wired cards.
             const w = sysIfs.filter(x => x.kind === "wired");
             const c = w.find(x => x.carrier) ?? w[0];
@@ -500,6 +505,18 @@ Singleton {
         triggeredOnStart: true
         running: !root.fixture && real.watching
         onTriggered: root.probe()
+    }
+    // spec 021 (front A, probe E1, research R5): the bar's network icon with SYSTEM › Network closed. Networking tells
+    // Wi-Fi, rfkill and NetworkManager going and coming, but not a cable pulled out or plugged in, so an event watcher
+    // (`ip monitor link`, asleep until a link changes; no polling) runs the probe soon after each link event.
+    Process {
+        id: linkWatch
+        command: ["ip", "-o", "monitor", "link"]
+        environment: Product.plainEnv
+        running: !root.fixture
+        stdout: SplitParser {
+            onRead: real.probeSoon()
+        }
     }
     Component.onCompleted: {
         if (fixture)

@@ -8,21 +8,28 @@ import "../ds/composites"
 import "../services"
 
 // spec 021 (FR-001, FR-004): the bar's left block, the workspace tabs (with the brand strips and the dotted rule along
-// the bottom) and the active window's title.
-// FRONT 0 SKELETON: the pieces moved out of Hud.qml as they were (the title still centered between the tabs and the right
-// block). Front A aligns the title left, shrinks it before the center block's gap and adds Window title Off.
+// the bottom) and the active window's title, aligned left right after the tabs. The title ends a gap (18 logical px at
+// s 0.70) before the center block, shrinks with an ellipsis, and goes when less than that gap is left for it; SYSTEM ›
+// Top bar › Window title Off hides it.
 Item {
     id: leftBlock
 
     property var hud: null                       // the Hud: s, tone, high, ink(), margins, tabs…
-    property real rightEdge: width               // where the right block starts (the title stops a gap before)
-    readonly property alias tabBar: tabBar
-    readonly property alias title: title
-    readonly property alias band: band
+    property real rightEdge: width               // where the center block starts (the title stops a gap before)
+    readonly property alias tabBar: tabRow
+    readonly property alias title: titleLabel
+    readonly property alias band: bandItem
+    // What the block takes, in window coordinates: from the tabs to the title's last letter (for `hud dump`).
+    function contentBox(): var {
+        const p = tabRow.mapToItem(null, 0, 0);
+        const end = titleLabel.visible ? titleLabel.mapToItem(null, 0, 0).x + Math.min(titleLabel.width, titleLabel.paintedWidth)
+                                  : p.x + tabRow.implicitWidth;
+        return { x: Math.round(p.x), y: Math.round(p.y), w: Math.round(end - p.x), h: Math.round(tabRow.bandH) };
+    }
 
     // Tabs + strips + the dotted rule, sitting on the bar's bottom edge.
     TabBar {
-        id: tabBar
+        id: tabRow
         x: leftBlock.hud.margin
         y: leftBlock.hud.height - implicitHeight
         width: leftBlock.hud.width - 2 * leftBlock.hud.margin
@@ -34,7 +41,7 @@ Item {
         onImplicitWidthChanged: leftBlock.hud.refit()
         model: leftBlock.hud.tabs.map((t, i) => ({
             label: t.label,
-            state: i === tabBar.hoveredIndex && t.state !== "selected" ? "hovered" : t.state
+            state: i === tabRow.hoveredIndex && t.state !== "selected" ? "hovered" : t.state
         }))
         onActivated: index => {
             const ws = leftBlock.hud.workspaces[index];
@@ -45,35 +52,32 @@ Item {
 
     // The band the tabs sit on: everything else centers vertically on it.
     Item {
-        id: band
-        y: tabBar.y
+        id: bandItem
+        y: tabRow.y
         width: leftBlock.width
-        height: tabBar.bandH
+        height: tabRow.bandH
 
-        // Active window title: centered on the bar, shrinking (elided) between the tabs and the right block.
+        // Active window title: aligned left after the tabs, shrinking (elided) before the center block.
         Label {
-            id: title
-            readonly property int gap: Tokens.px(26, leftBlock.hud.s)
-            readonly property real leftEdge: tabBar.x + tabBar.implicitWidth + gap
-            readonly property real rightEdge: leftBlock.rightEdge - gap
-            readonly property real half: Math.max(0, Math.min(leftBlock.hud.width / 2 - leftEdge, rightEdge - leftBlock.hud.width / 2))
-            x: Math.round(leftBlock.hud.width / 2 - half)
-            width: Math.round(2 * half)
+            id: titleLabel
+            readonly property int gap: Tokens.px(Tokens.space.barBlockGap, leftBlock.hud.s)
+            readonly property real room: Math.floor(leftBlock.rightEdge - gap - x)
+            readonly property bool wanted: Settings.valueOf("bar.windowTitle") !== false
+            x: tabRow.x + tabRow.implicitWidth + gap
+            width: Math.max(0, room)
             anchors.verticalCenter: parent.verticalCenter
             s: leftBlock.hud.s
             tone: leftBlock.hud.tone
             role: "small"
             color: leftBlock.hud.ink("ink2")
-            text: Compositor.activeTitle
-            horizontalAlignment: Text.AlignHCenter
+            text: wanted ? Compositor.activeTitle : ""
+            horizontalAlignment: Text.AlignLeft
             elide: Text.ElideRight
             maximumLineCount: 1
-            visible: width > 0
+            visible: wanted && room >= gap && text !== ""
             HudPlate {
                 hud: leftBlock.hud
-                x: (title.width - title.paintedWidth) / 2 - padX
-                width: title.paintedWidth + 2 * padX
-                visible: leftBlock.hud.plated && title.text !== ""
+                visible: leftBlock.hud.plated && titleLabel.text !== ""
             }
         }
     }

@@ -97,24 +97,24 @@ morto), J4 (clique → papel > 450 ms nascendo no `LazyLoader`), propriedade nec
 **Objetivo**: a barra em três blocos com o centro fixo e os ícones de estado. **Teste independente**: `check-021 --only
 layout,status` nos dois perfis; checks antigas ajustadas sem FAIL novo.
 
-- [ ] T050 [US1] `HudCenter.qml`: `x = snap(width/2 − w/2)`; caixa do relógio pelo texto mais largo (`8888.88.88` + `88:88:88`) na fonte e no `s`; vaga do clima com `weatherW` do contrato (data-model "Bloco do centro") — dono: A
-- [ ] T051 [US1] `HudLeft.qml`: abas + título alinhado à esquerda, reticências, some com menos de 18 px até o centro; Window title Off esconde (FR-004) — dono: A
-- [ ] T052 [US1] `HudRight.qml`: `UpdateTag`, vaga da bandeja, etiquetas, `StatusIcons`, ancorado à direita; a gaveta só cresce até `centro.x + w + vão` (FR-005, FR-040) — dono: A
-- [ ] T053 [US1] `Hud.qml`: só a conta do espaço; sai o `Repeater` de `ReadingView` e o `LogCounter`; `fitKey` com a gaveta **fechada** (FR-005, R1) — dono: A
-- [ ] T054 [US1] `hud dump`: tirar `readings` e `log`; preencher `layout` (caixas reais, `titleShown`, `widthFit`) e `texts` com `weather`/`status`/`tag` (FR-007) — dono: A
-- [ ] T055 [US1] Remover `shell/hud/LogCounter.qml`, `shell/services/Telemetry.qml` e o registro no `qmldir` (a frente A pede à junção o `qmldir` se a 0 já tiver fechado: só esta linha) (FR-008, FR-015) — dono: A
-- [ ] T060 [P] [US6] `StatusGlyph.qml`: glifos 16 × 16 em `Shape`, coordenadas no pixel físico, cada estado da FR-010 (rede 4 níveis/off/sem conexão/cabo/avião; BT off/on/conectado; som 0/≤33/≤66/acima/mudo em `alert`; bateria 4 blocos/carregando/≤15% `alert`) — dono: A
-- [ ] T061 [US6] `BarStatus.qml` lado real: traduz `Audio`/`SysAudio`, `Network`, `Bluetooth`, `Battery`/`SysPower`, `SysNight`, Never sleep e `Compositor.keyboardLayouts` em `icons[]` (`kind` na ordem `layout, network, bluetooth, sound, battery`; `available` falso = não entra); `wheelStep = 5` (P1); se a E1 pedir, o vigia de evento no `Network` — dono: A
-- [ ] T062 [US6] `Battery.qml`: `timeToEmpty`/`timeToFull` de `UPower.displayDevice` (0 = não se sabe; sem UPower, 0) — dono: A
-- [ ] T063 [US6] `StatusIcons.qml`: `Repeater` com chave `kind`; hover (placa de repouso), aberto (placa de tinta + haste 160/120) (FR-013) — dono: A
-- [ ] T064 [US6] Dica: `HoverHandler` + `Timer` 500 ms, texto de `BarStatus.tooltip()` lido na hora, num `LazyLoader`; some ao abrir uma janelinha (FR-012, FR-073) — dono: A
-- [ ] T065 [US6] Clique: `Popups.toggle(kind)` se registrado, senão `shell.openSystemAt(category)`; `layout` sempre abre SYSTEM › Keyboard e não entra na `ring` (P3) — dono: A
-- [ ] T066 [US6] Roda só no som: soma `angleDelta.y`, um passo a cada 120, `SysAudio.setLevel("volume", v ± 5)` limitado a `rangeOf("volume")`; clique direito = mudo; a OSD da 008 aparece (P2) (FR-012, SC-015) — dono: A
-- [ ] T067 [US6] Etiquetas `■ AWAKE` e `■ NIGHT` no estilo do `UpdateTag`, antes dos ícones (FR-015) — dono: A
-- [ ] T068 [P] [US1] Galeria: barra nas quatro larguras (1366, 1920, 2048, 2560) e os glifos de estado (`shell/gallery/`) — dono: A
-- [ ] T069 [US1] `lab/021/block-layout.sh` (US1.1–US1.6, SC-001, SC-002) — dono: A
-- [ ] T070 [US6] `lab/021/block-status.sh` (US6.1–US6.6, SC-015; perfil sem bateria e sem BT) — dono: A
-- [ ] T071 [US1] Ajustar `lab/check-u1`, `check-004`, `check-008`, `check-013`, `lab/019/block-{reads,audio,appearance}.sh` pro layout novo (`layout.center` no lugar da posição do relógio; Bar contrast por SYSTEM › Top bar) (SC-009, R11) — dono: A
+- [x] T050 [US1] `HudCenter.qml`: `x = snap(width/2 − w/2)`; caixa do relógio pelo texto mais largo (`8888.88.88` + `88:88:88`) na fonte e no `s`; vaga do clima com `weatherW` do contrato (data-model "Bloco do centro") — dono: A
+- [x] T051 [US1] `HudLeft.qml`: abas + título alinhado à esquerda, reticências, some com menos de 18 px até o centro; Window title Off esconde (FR-004) — dono: A
+- [x] T052 [US1] `HudRight.qml`: `UpdateTag`, vaga da bandeja, etiquetas, `StatusIcons`, ancorado à direita; a gaveta só cresce até `centro.x + w + vão` (FR-005, FR-040) — dono: A
+- [x] T053 [US1] `Hud.qml`: só a conta do espaço; sai o `Repeater` de `ReadingView` e o `LogCounter`; `fitKey` com a gaveta **fechada** (FR-005, R1) — dono: A
+- [x] T054 [US1] `hud dump`: tirar `readings` e `log`; preencher `layout` (caixas reais, `titleShown`, `widthFit`) e `texts` com `weather`/`status`/`tag` (FR-007) — dono: A
+- [x] T055 [US1] Remover `shell/hud/LogCounter.qml`, `shell/services/Telemetry.qml` e o registro no `qmldir` (a frente A pede à junção o `qmldir` se a 0 já tiver fechado: só esta linha) (FR-008, FR-015) — dono: A *(LogCounter saiu; Telemetry + linha do qmldir pedidos à junção em `frente-a-pedidos.md`)*
+- [x] T060 [P] [US6] `StatusGlyph.qml`: glifos 16 × 16 em `Shape`, coordenadas no pixel físico, cada estado da FR-010 (rede 4 níveis/off/sem conexão/cabo/avião; BT off/on/conectado; som 0/≤33/≤66/acima/mudo em `alert`; bateria 4 blocos/carregando/≤15% `alert`) — dono: A
+- [x] T061 [US6] `BarStatus.qml` lado real: traduz `Audio`/`SysAudio`, `Network`, `Bluetooth`, `Battery`/`SysPower`, `SysNight`, Never sleep e `Compositor.keyboardLayouts` em `icons[]` (`kind` na ordem `layout, network, bluetooth, sound, battery`; `available` falso = não entra); `wheelStep = 5` (P1); se a E1 pedir, o vigia de evento no `Network` — dono: A
+- [x] T062 [US6] `Battery.qml`: `timeToEmpty`/`timeToFull` de `UPower.displayDevice` (0 = não se sabe; sem UPower, 0) — dono: A
+- [x] T063 [US6] `StatusIcons.qml`: `Repeater` com chave `kind`; hover (placa de repouso), aberto (placa de tinta + haste 160/120) (FR-013) — dono: A
+- [x] T064 [US6] Dica: `HoverHandler` + `Timer` 500 ms, texto de `BarStatus.tooltip()` lido na hora, num `LazyLoader`; some ao abrir uma janelinha (FR-012, FR-073) — dono: A
+- [x] T065 [US6] Clique: `Popups.toggle(kind)` se registrado, senão `shell.openSystemAt(category)`; `layout` sempre abre SYSTEM › Keyboard e não entra na `ring` (P3) — dono: A
+- [x] T066 [US6] Roda só no som: soma `angleDelta.y`, um passo a cada 120, `SysAudio.setLevel("volume", v ± 5)` limitado a `rangeOf("volume")`; clique direito = mudo; a OSD da 008 aparece (P2) (FR-012, SC-015) — dono: A
+- [x] T067 [US6] Etiquetas `■ AWAKE` e `■ NIGHT` no estilo do `UpdateTag`, antes dos ícones (FR-015) — dono: A
+- [x] T068 [P] [US1] Galeria: barra nas quatro larguras (1366, 1920, 2048, 2560) e os glifos de estado (`shell/gallery/`) — dono: A *(glifos na página 8 da galeria; as quatro larguras ficaram nos screenshots da barra de verdade do `block-layout`)*
+- [x] T069 [US1] `lab/021/block-layout.sh` (US1.1–US1.6, SC-001, SC-002) — dono: A
+- [x] T070 [US6] `lab/021/block-status.sh` (US6.1–US6.6, SC-015; perfil sem bateria e sem BT) — dono: A
+- [x] T071 [US1] Ajustar `lab/check-u1`, `check-004`, `check-008`, `check-013`, `lab/019/block-{reads,audio,appearance}.sh` pro layout novo (`layout.center` no lugar da posição do relógio; Bar contrast por SYSTEM › Top bar) (SC-009, R11) — dono: A
 
 ## Frente B [P] — a janelinha, DATE e UPDATE (US9; infraestrutura de US2/US3) — `021-b`, lab `lab-021-b`, VM `t-021-b`
 
