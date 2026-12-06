@@ -2,10 +2,10 @@ import QtQuick
 import "../ds"
 
 // spec 021 (FR-013, FR-020): the trigger's plate and stem, as the pause menu's selected tab reaches its rule. The plate
-// is an ink strip under the trigger at the bar's bottom edge; the stem drops from it to the card's top. `progress`
+// is an ink strip under the trigger, just under the bar's bottom edge; the stem drops from it to the card's top. `progress`
 // 0 → 1 draws them in (the card runs it: Tokens.motion.popupStemIn down, popupStemOut back up). Every edge sits on the
-// screen's physical pixels (`dpr`). Lives in the popup layer's window (input never reaches it: the bar's strip is out
-// of the layer's mask, and the stem is under the card's top).
+// screen's physical pixels (`dpr`). Lives in the popup layer's window, which begins at the bar's bottom edge (the
+// card's clicks never reach it: the stem is under the card's top).
 Item {
     id: root
 
@@ -30,7 +30,7 @@ Item {
         width: Tokens.snap(full * Math.min(1, root.progress * 2), root.dpr)
         height: root.plateH
         x: Tokens.snap(root.cx - width / 2, root.dpr)
-        y: Tokens.snap(root.topY - root.plateH, root.dpr)
+        y: Tokens.snap(root.topY, root.dpr)          // under the bar's edge: the layer's window begins there
         color: root.ink
     }
     Rectangle {

@@ -11,8 +11,8 @@ import "../gallery" as G
 // spec 021 (contracts/janelinha.md, research R2): the bar's popup card. Made only while a card is open or closing
 // (LazyLoader: SC-011, nothing exists when closed; J4: born in ≤ 68 ms, so the layer is not kept made); one Overlay
 // window per screen catches the clicks outside the card (they close it and never reach the app under them, J1), with
-// the bar's strip left out of the input mask so the bar keeps its own clicks and hover (another trigger swaps, the
-// same one closes, FR-019, FR-020). The card's screen takes the keyboard (Exclusive: Esc works without a click first,
+// the window begins under the bar's strip so the bar keeps its own clicks and hover (another trigger swaps, the
+// same one closes, FR-019, FR-020). The card's screen takes the keyboard (Exclusive for 150 ms, then OnDemand: Esc works without a click first,
 // J1); the others take none, so the pointer is never held (FR-021). The Hyprland rule `yorha-bar-popup-noanim`
 // (system/hypr/yorha-shell.lua) keeps the compositor's fade off this namespace (J4). Killing the shell takes the
 // surfaces with it (layer-shell belongs to the process, FR-023).
@@ -42,22 +42,39 @@ Scope {
                 // scale: the card's letters are the bar's and the menu's size (FR-016: 560 game px ≈ 392 px).
                 readonly property real s: Math.round(Settings.barHeight * 0.485) / Tokens.space.tabH * Settings.uiScale
 
+                // The window starts under the bar, so the bar keeps its own clicks and hover (not an input mask: with
+                // the Exclusive moment below, Hyprland 0.56.2 hands a full-screen layer the bar's strip too). The top margin is whole logical px (layer shell) that land on whole physical px (J3): the
+                // largest such value not over the bar's height (68 at 1 and at 1.25).
+                readonly property int barTop: {
+                    for (let m = Math.floor(root.barHeight); m > 0; m--)
+                        if (Math.abs(m * dpr - Math.round(m * dpr)) < 0.001)
+                            return m;
+                    return 0;
+                }
                 anchors { top: true; bottom: true; left: true; right: true }
+                margins.top: barTop
                 exclusionMode: ExclusionMode.Ignore
                 color: "transparent"
                 WlrLayershell.layer: WlrLayer.Overlay
                 WlrLayershell.namespace: "yorha-bar-popup"
-                WlrLayershell.keyboardFocus: here ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-                // everything but the bar's strip takes the pointer
-                mask: Region {
-                    item: belowBar
+                // The keyboard: Exclusive for a moment, then OnDemand. Exclusive takes the keyboard from the app below so
+                // Esc works without a click first (J1), and OnDemand keeps it; but Hyprland 0.56.2 also gives an Exclusive
+                // layer every click on every screen (U134, 06.12: the bar's triggers and the other screen's clicks went
+                // nowhere; FR-021 says the pointer is never held), so Exclusive lasts only 150 ms after each opening or
+                // swap. On 0.57 the two ways behave alike.
+                WlrLayershell.keyboardFocus: !here ? WlrKeyboardFocus.None : grabbing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+                property bool grabbing: true
+                Timer {
+                    running: win.here && win.grabbing
+                    interval: 150
+                    onTriggered: win.grabbing = false
                 }
-
-                Item {
-                    id: belowBar
-                    y: root.barHeight
-                    width: win.width
-                    height: Math.max(0, win.height - root.barHeight)
+                Connections {
+                    target: Popups
+                    function onSerialChanged(): void {
+                        if (win.here)
+                            win.grabbing = true;
+                    }
                 }
 
                 // a click outside the card closes it (and is not passed on)
@@ -89,9 +106,12 @@ Scope {
                     }
                 }
 
+                // the card keeps the screen's coordinates (its window begins `barTop` px down)
                 BarPopupCard {
                     id: card
-                    anchors.fill: parent
+                    y: -win.barTop
+                    width: win.width
+                    height: win.height + win.barTop
                     here: win.here
                     s: win.s
                     dpr: win.dpr
@@ -105,7 +125,10 @@ Scope {
                     root.liveCard = card;
                 }
                 Component.onCompleted: claim()
-                onHereChanged: claim()
+                onHereChanged: {
+                    grabbing = true;
+                    claim();
+                }
                 Component.onDestruction: {
                     if (root.liveCard === card)
                         root.liveCard = null;
