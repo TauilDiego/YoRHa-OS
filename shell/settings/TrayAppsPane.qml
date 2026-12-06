@@ -1,24 +1,71 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
+import "../popup/contents"
 import "../services"
 import "../strings"
 
-// spec 021, front C owns this file (contracts/catalogo.md, FR-038): SYSTEM › Top bar › Tray apps, one row per app
-// the tray has seen (running or not), each Pinned / Drawer / Hidden, written to Tray.setPlace.
-// FRONT 0 SKELETON: the interface SettingsPage calls; it draws nothing and hands every key back.
+// spec 021, front C (contracts/catalogo.md, FR-038, R10): SYSTEM › Top bar › Tray apps, one row per app the tray knows
+// (running, and the hidden ones kept in tray.json), each Pinned / Drawer / Hidden, written to Tray.setPlace: the same
+// rows as the TRAY card. While open it takes the keys: ↑↓ move, ←→ change the place, Enter activates the app; Esc and ←
+// at the first place are handed back (SettingsPage closes the pane).
+// SettingsPage draws nothing for it yet: `view` is the list to put under the rows (TrayAppRows, bound to this object's
+// cursor), for the junction to place (frente-c-pedidos.md).
 QtObject {
     id: root
 
     property bool active: false                  // the pane is open on the page
     signal closeRequested()
 
-    readonly property var rows: Tray.items.map(i => ({ id: i.id, label: i.title, text: Strings.tray.places[i.place] ?? "" }))
+    readonly property var places: ["pinned", "drawer", "hidden"]
+    readonly property var rows: Tray.items.map(i => ({ id: i.id, label: i.title, text: Strings.tray.places[i.place] ?? "", live: i.live }))
     property int current: 0
+    onRowsChanged: if (current >= rows.length) current = Math.max(0, rows.length - 1)
+    onActiveChanged: if (active) current = 0
 
+    function step(dir: int): bool {
+        const a = Tray.items[current];
+        if (!a)
+            return false;
+        const at = places.indexOf(a.place);
+        const next = at + dir;
+        if (next < 0 || next >= places.length)
+            return dir > 0;                      // ← past Pinned is handed back (closes the pane)
+        Tray.setPlace(a.id, places[next]);
+        return true;
+    }
     // true when the pane used the key; false gives Esc and ← back to SettingsPage (it closes the pane)
     function handleKey(event: var): bool {
+        const k = event.key;
+        const n = rows.length;
+        if (k === Qt.Key_Escape)
+            return false;
+        if (n === 0)
+            return k !== Qt.Key_Left;
+        if (k === Qt.Key_Up || k === Qt.Key_Down) {
+            current = ((current + (k === Qt.Key_Up ? -1 : 1)) % n + n) % n;
+            return true;
+        }
+        if (k === Qt.Key_Left || k === Qt.Key_Right)
+            return step(k === Qt.Key_Left ? -1 : 1);
+        if (k === Qt.Key_Return || k === Qt.Key_Enter) {
+            const a = Tray.items[current];
+            if (a && a.live)
+                Tray.activate(a.id);
+            return true;
+        }
         return false;
     }
     function dumpState(): var {
-        return { rows: rows, current: current };
+        return { rows: rows, current: current, empty: rows.length === 0 ? Strings.settings.topbar.trayAppsNone : "" };
+    }
+
+    // The list to draw under SYSTEM › Top bar's rows while the pane is open (the junction places it).
+    readonly property Component view: Component {
+        TrayAppRows {
+            cursor: root.current
+            focused: root.active
+            onCursorChanged: root.current = cursor
+        }
     }
 }
