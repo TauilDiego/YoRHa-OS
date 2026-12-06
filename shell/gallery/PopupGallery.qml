@@ -55,7 +55,8 @@ PanelWindow {
             y: Tokens.px(40, root.s)
             s: root.s
             title: "POPUP"
-            subtitle: "-the bar's card, phase by phase"
+            // with Reduce motion (or a fixture) every phase lasts 0 ms: there is nothing between closed and open to hold
+            subtitle: Tokens.instant ? "-the bar's card (Reduce motion: no phases)" : "-the bar's card, phase by phase"
         }
 
         Grid {

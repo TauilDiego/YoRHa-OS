@@ -110,6 +110,8 @@ Item {
         const p = fixed ? "proportional" : Popups.pace;
         if (p === "menu")
             return 1;
+        if (!(fw > 0) || !(s > 0))
+            return 0.5;
         const a = (fw / s) * (Math.max(fh, Tokens.px(200, s)) / s);
         return Math.max(0.5, Math.min(1, Math.sqrt(a / (Tokens.space.popupW * Tokens.space.popupH))));
     }
@@ -356,8 +358,21 @@ Item {
     }
 
     // The gallery and the lab (J3): hold one moment of a phase. mode "open" | "swap" | "close" | "idle"; ms in it.
+    // The last freeze(): a card that has no size yet (the gallery's, just made) holds it until it has one, and the
+    // shader's late answer redoes it (the phases' marks depend on both).
+    property var held: null
+    property bool heldWaiting: false
+    onRevealOkChanged: if (frozen && held) Qt.callLater(() => root.freeze(held[0], held[1]))
+    onFhChanged: if (heldWaiting && fw > 0 && fh > 0) Qt.callLater(() => root.freeze(held[0], held[1]))
+    onFwChanged: if (heldWaiting && fw > 0 && fh > 0) Qt.callLater(() => root.freeze(held[0], held[1]))
     function freeze(m: string, ms: real): void {
         frozen = true;
+        held = [m, ms];
+        heldWaiting = !(fw > 0 && fh > 0);
+        if (heldWaiting) {
+            stopClocks();
+            return;
+        }
         stopClocks();
         if (m === "idle" || m === "") {
             settle();
@@ -391,6 +406,7 @@ Item {
     }
     function unfreeze(): void {
         frozen = false;
+        held = null;
         settle();
         sync();
     }
