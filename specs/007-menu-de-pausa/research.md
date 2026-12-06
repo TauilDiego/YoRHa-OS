@@ -124,8 +124,10 @@ dependência nova. `execDetached` não usa shell.
 **Decisão:** uma biblioteca JS pura, `shell/services/appsearch.js` (`.pragma library`), com:
 - `normalize(s)`: `NFD`, tira os diacríticos, minúsculas (`Café` → `cafe`, `FIRE` → `fire`);
 - `rank(apps, query, uses)`: a faixa de cada app pela FR-010 (0 nome começa com a consulta; 1 uma
-  palavra do nome começa; 2 o nome contém; 3 nome genérico ou palavra-chave contém; 4 comando
-  contém); fora das faixas, fora da lista; empate: mais usos, depois A–Z pelo nome normalizado.
+  palavra do nome começa; 2 o nome contém; 3 nome genérico ou palavra-chave contém; 4 descrição
+  contém; 5 comando contém); fora das faixas, fora da lista; empate: mais usos, depois A–Z pelo
+  nome normalizado. *(04.12, `fix-apps-busca`: a faixa da descrição entrou; os campos normalizados
+  ficam guardados entre as teclas, então a busca continua rápida com centenas de apps.)*
 
 O roteiro do SC-004 chama a busca por IPC (`pause search <texto>`) e lê `apps.results` no `dump`.
 

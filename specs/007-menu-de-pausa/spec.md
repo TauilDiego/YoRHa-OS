@@ -308,9 +308,11 @@ e ver que continua fixado.
     resultado, o card de opções some, como no mockup (decisão do dono, 28.10, T043).
 - **FR-010**: Com o foco em APPS, toda letra, número ou símbolo digitado MUST ir pra busca, que
   aparece no alto da coluna (`SEARCH` + a consulta + `N RESULTS`) no lugar dos grupos. A busca não
-  diferencia maiúsculas nem acentos e procura no nome, no nome genérico, nas palavras-chave e no
-  comando do app. A ordem: nome que começa com a consulta, palavra do nome que começa com ela,
-  nome que contém, nome genérico ou palavra-chave, comando; no empate, o mais usado e depois A–Z.
+  diferencia maiúsculas nem acentos e procura no nome, no nome genérico, nas palavras-chave, na
+  descrição e no comando do app. A ordem: nome que começa com a consulta, palavra do nome que começa
+  com ela, nome que contém, nome genérico ou palavra-chave, descrição, comando; no empate, o mais
+  usado e depois A–Z. *(Emenda de 04.12, `fix-apps-busca`: a descrição, o `Comment` do `.desktop`,
+  entrou na busca; antes `calc` não achava o Galculator, cuja descrição é "Scientific calculator".)*
 - **FR-011**: Na busca, Backspace apaga o último caractere; Esc limpa a busca inteira (um segundo
   Esc fecha o menu); ↑/↓ andam nos resultados; Enter abre o resultado em foco.
 - **FR-012**: Enter na lista (ou `Open` nas opções) MUST abrir o app com a área de trabalho escolhida
