@@ -371,6 +371,7 @@ ShellRoot {
             return;
         closePause();
         pickerOpening = true;
+        WallpaperCatalog.rescan();   // a folder made since the start, under a parent that wasn't there
         Compositor.refreshFocusedMonitor();
         pickerFallback.restart();
     }
@@ -385,6 +386,11 @@ ShellRoot {
     function closePicker(): void {
         pickerOpening = false;
         pickerOpen = false;
+    }
+    Binding {
+        target: WallpaperCatalog
+        property: "pickerOpen"
+        value: shell.pickerOpen
     }
     Connections {
         target: Compositor
