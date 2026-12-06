@@ -117,7 +117,7 @@ PanelWindow {
         anchors.fill: parent
         focus: true
         Keys.onEscapePressed: root.closeRequested()
-        Keys.onTabPressed: root.page = (root.page + 1) % 7     // spec 003: page 2; 004: page 3; 007: page 4; 008: pages 5 and 6; 013: page 7
+        Keys.onTabPressed: root.page = (root.page + 1) % 8     // spec 003: page 2; 004: page 3; 007: page 4; 008: pages 5 and 6; 013: page 7; 021: page 8
 
         Rectangle {
             anchors.fill: parent
@@ -710,6 +710,17 @@ PanelWindow {
             sourceComponent: GalleryMotion {
                 readonly property var window: QsWindow.window
                 s: root.s
+                dpr: Tokens.scaleOf(window?.screen?.name ?? "")
+            }
+        }
+
+        // --- spec 021: page 8 (Tab), the bar's status glyphs in every state ----------------------------
+        Loader {
+            anchors.fill: parent
+            active: root.page === 7
+            sourceComponent: GalleryBar {
+                readonly property var window: QsWindow.window
+                s: Math.min(root.s, root.width > 0 ? root.width / 1920 : root.s)
                 dpr: Tokens.scaleOf(window?.screen?.name ?? "")
             }
         }

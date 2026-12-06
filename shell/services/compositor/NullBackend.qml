@@ -37,6 +37,7 @@ Item {
 
     // spec 013 (front C): no keyboard layouts to read or set
     readonly property var keyboardLayouts: []
+    readonly property int keyboardLayoutIndex: -1       // spec 021 (front A)
     signal changed()
     function setKeyboardLayouts(list: var): string {
         return "error: no compositor";

@@ -103,7 +103,6 @@ ShellRoot {
 
         Hud {
             visible: shell.hudShown
-            onLogRequested: shell.openLog()      // spec 008: the unread counter
         }
     }
 

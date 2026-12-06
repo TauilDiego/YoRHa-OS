@@ -322,6 +322,39 @@ Item {
     }
     // --- end front C ---------------------------------------------------------------------------------
 
+    // --- spec 021 (front A, FR-009): which of the layouts is in use, for the bar's layout icon ---------
+    // The main keyboard's `active_layout_index` from `hyprctl devices -j`, read at the start and again on
+    // the `activelayout` event (a switch) and after a reload: no polling. -1 = not known.
+    property int keyboardLayoutIndex: -1
+    function readKeyboardLayoutIndex(): void {
+        if (devicesQuery.running)
+            devicesAgain.restart();
+        else
+            devicesQuery.running = true;
+    }
+    Process {
+        id: devicesQuery
+        command: ["hyprctl", "devices", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const kbs = JSON.parse(text)?.keyboards ?? [];
+                    const kb = kbs.find(k => k.main === true) ?? kbs[0];
+                    const i = Number(kb?.active_layout_index);
+                    root.keyboardLayoutIndex = Number.isInteger(i) && i >= 0 ? i : -1;
+                } catch (e) {
+                    root.keyboardLayoutIndex = -1;
+                }
+            }
+        }
+    }
+    Timer {
+        id: devicesAgain
+        interval: 50
+        onTriggered: root.readKeyboardLayoutIndex()
+    }
+    // --- end spec 021 front A --------------------------------------------------------------------------
+
     // --- spec 019: the config file's values (contracts/compositor-adapter.md, research R1) ------------
     // The session's id: the same while the compositor lives, new on a new login (proved, T003 P7).
     readonly property string sessionId: String(Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") ?? "")
@@ -869,6 +902,7 @@ Item {
         readLockRestore();          // spec 017: before anything can ask for a lock
         refresh("all");
         readConfig("start");
+        readKeyboardLayoutIndex();  // spec 021 (front A)
         displaysStart.start();
     }
     // spec 018: one read soon after the start, so `displays.available` (Apply's reason) is known.
@@ -1100,6 +1134,8 @@ Item {
         target: Hyprland
         function onRawEvent(event) {
             Qt.callLater(root.changed);
+            if (event.name === "activelayout" || event.name === "configreloaded")     // spec 021 (front A)
+                root.readKeyboardLayoutIndex();
             if (event.name === "submap")
                 root.submap = String(event.data ?? "");
             if (event.name === "activewindowv2")       // "<address>", or nothing with no window in focus

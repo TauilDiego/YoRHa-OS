@@ -6,7 +6,6 @@ import "../../ds"
 import "../../ds/primitives"
 import "../../ds/base"
 import "../../ds/composites"
-import "../../hud"
 import "../../strings"
 
 // The gallery's page 4 (spec 008, FR-034): the band and its pieces, from fixed samples (the mockup's
@@ -252,26 +251,6 @@ Rectangle {
                             ]
                         }
                     }
-                }
-            }
-        }
-        Section {
-            name: root.gs.counter
-            Row {
-                spacing: root.u(12)
-                Rectangle {
-                    width: root.u(130)
-                    height: root.u(40)
-                    color: Tokens.color.darkYellow
-                    border.width: Tokens.line(1, root.s)
-                    border.color: Tokens.color.lightGray
-                    LogCounter { anchors.centerIn: parent; s: root.s; count: 3 }
-                }
-                Rectangle {
-                    width: root.u(130)
-                    height: root.u(40)
-                    color: "#2a2c33"
-                    LogCounter { anchors.centerIn: parent; s: root.s; tone: 1; count: 5; dnd: true }
                 }
             }
         }
