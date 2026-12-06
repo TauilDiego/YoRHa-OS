@@ -277,10 +277,16 @@ PopupContent {
                 s: root.s
                 role: "small"
                 color: root.wstate === "stale" ? Tokens.color.mediumGray : Tokens.color.darkGray
-                text: root.hasWeather ? [`${root.conditionText}, ${root.reading.temp}°${root.reading.unit}`,
-                                          Strings.popup.feels.arg(`${root.reading.feels}°`),
-                                          root.wstate === "stale" ? Strings.weather.updatedAgo.arg(root.staleHours) : ""]
-                                         .filter(x => x !== "").join(" · ") : ""
+                text: root.hasWeather ? `${root.conditionText}, ${root.reading.temp}°${root.reading.unit} · ${Strings.popup.feels.arg(`${root.reading.feels}°`)}` : ""
+            }
+            // a stale reading says how old it is (FR-053, US9.2)
+            Label {
+                visible: root.hasWeather && root.wstate === "stale"
+                x: root.pad
+                s: root.s
+                role: "small"
+                color: Tokens.color.mediumGray
+                text: Strings.weather.updatedAgo.arg(root.staleHours)
             }
         }
     }
