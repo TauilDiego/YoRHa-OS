@@ -208,6 +208,19 @@ uso comercial permitido, sem garantia de disponibilidade. `ipinfo.io`: 200 sem t
 limite. W4: o `Networking.connectivity` muda sozinho (cabo fora e de volta: `None` → `Limited` → `Full` em ≈ 0,6 s depois da volta):
 "a rede voltou" pode ser `Full` depois de `None`/`Limited`, sem laço.
 
+**Frente D (U136, 06.12):** o `ipapi.co` continua sem resolver (DNS) de dentro da VM `t-021-d` e também pela busca
+web do agente; os termos não puderam ser lidos. **Saiu da cadeia padrão**, que fica `ipwho.is` → `ipinfo.io` (o leitor
+do `ipapi.co` continua no `Weather.qml`, pra voltar num update ou pelos testes com `YORHA_IPGEO_URLS`). Termos lidos e
+citados no `CREDITS.md`: Open-Meteo (não comercial, sem chave, 10.000/dia, CC BY 4.0); ipwho.is (1.000/dia por IP, uso
+comercial permitido, sem atribuição; a licença fala em "uso pessoal ou interno"); IPinfo (`/json` sem token não aparece
+na página de preços; os termos proíbem revender ou passar os dados adiante; o Lite pede atribuição). Os dois serviços de
+IP têm termos escritos pra quem integra com conta/chave; o uso do shell (cada pessoa pergunta do próprio PC, pelo próprio
+IP, uma vez por partida) é o mesmo do Serpantinum, mas fica como ponto pro dono (entrega da frente D).
+
+**Frente D, R7 (curl):** mantido o `curl` (`-q` pra o `~/.curlrc` não entrar, `--proto =https`, `--fail-with-body`,
+`-w '\n%{http_code}'` pra o código HTTP), pelos dois motivos que a W3 deixou: o código de saída diz por que falhou (fica
+no aviso do log) e o `--proto` garante HTTPS. As coordenadas vão com duas casas decimais (uns 1 km).
+
 ## R9. Estado da bandeja e do clima: arquivos próprios (FR-035, FR-051, FR-074)
 
 `tray.json` (`{ version: 1, apps: { "<id>": { state, title, seen } } }`) e `weather.json` (`{ version: 1, city, ipLocation,

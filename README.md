@@ -80,7 +80,8 @@ bash <(curl -fsSL https://github.com/TauilDiego/YoRHa-Shell/releases/latest/down
   SYSTEM › Updates também tem o "Update now", que roda o `yorha update`.
 - **Conferência automática:** dá pra desligar em SYSTEM › Updates. Aí o shell só confere quando
   você abre SYSTEM › Updates ou roda o `yorha update`.
-- **Sem telemetria:** o shell só pergunta qual é a versão mais nova.
+- **Sem telemetria:** o shell só pergunta qual é a versão mais nova e, com o clima ligado, o que está em "O clima"
+  abaixo.
 - **Desinstalar:** o `yorha uninstall` pergunta se tira também o estado salvo
   (`~/.local/state/yorha-shell`). Os pacotes do sistema que o instalador pôs ficam, e a linha do
   `hyprland.lua` é sua: tire ela à mão.
@@ -114,6 +115,28 @@ existe comando do YoRHa-Shell que destrave.
 Os passos 1 e 2 dependem da opção `misc:allow_session_lock_restore`, que a linha do `hyprland.lua`
 liga. Se a sua config desligar essa opção, o shell não tenta trancar de novo depois de uma queda (o
 Hyprland derrubaria ele em laço), a tela de queda do Hyprland segura a sessão, e sobra o passo 3.
+
+### O clima
+
+No meio da barra, depois da hora, o ícone e a temperatura (SYSTEM › Top bar: Weather, Location, City, Units). Atualiza a
+cada 15 min; sem rede, fica o último valor, com um quadradinho vazado depois de 1 h. Clicar no traço (sem local) leva à
+linha City ou Location.
+
+- **Location: Automatic** (o padrão): uma vez por partida do shell (e no Enter da linha Location, "Locate again"), o shell
+  pergunta a cidade a um serviço de localização por IP. O serviço recebe o seu IP (pela própria conexão; o pedido não
+  leva parâmetro nenhum) e pode errar a cidade (VPN, operadora): o nome achado aparece na dica e na linha Location.
+  A cadeia, em ordem, para no primeiro que responde: [ipwho.is](https://ipwhois.io) e [IPinfo](https://ipinfo.io)
+  (`ipinfo.io/json`), 5 s cada. Se todos falharem, vale o último local achado.
+- **Location: City:** você digita o nome em SYSTEM › Top bar › City, Enter busca no Open-Meteo (só o nome digitado vai)
+  e escolhe na lista. Daí em diante nenhum pedido de IP sai do PC. A cidade só muda pela própria linha City.
+- **A previsão** vem do [Open-Meteo](https://open-meteo.com) (dados CC BY 4.0), que recebe só as coordenadas (com duas
+  casas decimais, uns 1 km), as variáveis e a unidade.
+- **Todos os pedidos** usam o `curl` do sistema, só HTTPS, com o User-Agent `YoRHa-Shell/<versão>`, sem cookie e
+  desistindo em 10 s (5 s nos serviços de IP). Nada de identificador nem telemetria. O local achado, a cidade e a última
+  leitura ficam em `~/.local/state/yorha-shell/weather.json`; o IP não é guardado.
+- **Weather: Off** tira o clima da barra e não faz pedido nenhum.
+
+Termos e atribuições dos serviços estão no [`CREDITS.md`](CREDITS.md).
 
 ## Inspirações
 
