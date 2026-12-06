@@ -158,16 +158,16 @@ tray,gaveta,menu` com o `sni-test`.
 **Objetivo**: o clima no centro, por City ou pelo IP. **Teste independente**: `check-021 --only clima,local` com `weather-fake` e
 `ipgeo-fake`.
 
-- [ ] T105 [US5] `Weather.qml` lado real: `curl -sS --proto =https --max-time 10 -A "YoRHa-Shell/<versão>" --fail-with-body` num `Process`, um por vez, nunca `-b`/`-c`/`-L`; URLs só das constantes ou de `YORHA_WEATHER_URL`/`YORHA_GEOCODING_URL`/`YORHA_IPGEO_URLS` (http só de 127.0.0.1); `YORHA_WEATHER_SCALE` (FR-050, FR-056, FR-057, R7) — dono: D
-- [ ] T106 [US5] Previsão: `current=temperature_2m,weather_code,is_day,apparent_temperature&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=4&timezone=auto&temperature_unit=…`; a cada 15 min e nos eventos da FR-050; código WMO → forma (data-model); `−0` → 0 (FR-049, FR-050, FR-054) — dono: D
-- [ ] T107 [US5] Falhas: espera 1, 2, 4, 8 min, depois 15; resposta estranha (JSON quebrado, campo faltando, temperatura fora de −90..60 °C) = falha; um `expected-warn` por sequência e uma linha quando volta; `stale` com 1 h (FR-053) — dono: D
-- [ ] T108 [US5] Automatic: cadeia na ordem que a W2 fechou, 5 s cada, um pedido por vez; leitor por serviço → `{ city, region, country, lat, lon, timezone }`; uma volta por partida, no `Locate again` e uma vez quando a rede volta se a última falhou (pela W4); `ipLocation` em `weather.json` só com resposta boa (FR-084, R8) — dono: D
-- [ ] T109 [US5] City: `search(name)` (`/v1/search?name=…&count=10&language=en&format=json`), `chooseCity(index)` grava `city` e passa Location pra City; cidade intocável por reset de outra linha, update e restart; escrita que falha aparece na linha (FR-051, FR-059, R9) — dono: D
-- [ ] T110 [US5] `hud/WeatherView.qml` + `hud/WeatherGlyph.qml`: glifo + temperatura em caixa fixa, traço (`locating`, `no-location`, `no-data`), quadradinho vazado e `ink2` em `stale`; dica (cidade, condição, hora); clique no traço → `openSystemAt("topbar", "city"|"location")`; clique com local → `Popups.toggle("date")` (FR-049, FR-052) — dono: D
-- [ ] T111 [US10] `settings/CityPane.qml`: campo de texto, Enter busca, `LiveList` de até 10 com o anel, sem som de digitação; linha Location mostra o local achado, Enter = Locate again (FR-051, FR-059, FR-071) — dono: D
-- [ ] T112 [P] [US5] `CREDITS.md` (Open-Meteo CC BY 4.0 + serviços de IP com termos) e seção do clima no `README.md` (o que cada serviço recebe) (FR-058) — dono: D
-- [ ] T113 [US5] `lab/021/block-clima.sh` (US5.4–US5.11, SC-006, SC-007) — dono: D
-- [ ] T114 [US5] `lab/021/block-local.sh` (US5.1–US5.3, SC-020, FR-084) — dono: D
+- [X] T105 [US5] `Weather.qml` lado real: `curl -sS --proto =https --max-time 10 -A "YoRHa-Shell/<versão>" --fail-with-body` num `Process`, um por vez, nunca `-b`/`-c`/`-L`; URLs só das constantes ou de `YORHA_WEATHER_URL`/`YORHA_GEOCODING_URL`/`YORHA_IPGEO_URLS` (http só de 127.0.0.1); `YORHA_WEATHER_SCALE` (FR-050, FR-056, FR-057, R7) — dono: D
+- [X] T106 [US5] Previsão: `current=temperature_2m,weather_code,is_day,apparent_temperature&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=4&timezone=auto&temperature_unit=…`; a cada 15 min e nos eventos da FR-050; código WMO → forma (data-model); `−0` → 0 (FR-049, FR-050, FR-054) — dono: D
+- [X] T107 [US5] Falhas: espera 1, 2, 4, 8 min, depois 15; resposta estranha (JSON quebrado, campo faltando, temperatura fora de −90..60 °C) = falha; um `expected-warn` por sequência e uma linha quando volta; `stale` com 1 h (FR-053) — dono: D
+- [X] T108 [US5] Automatic: cadeia na ordem que a W2 fechou, 5 s cada, um pedido por vez; leitor por serviço → `{ city, region, country, lat, lon, timezone }`; uma volta por partida, no `Locate again` e uma vez quando a rede volta se a última falhou (pela W4); `ipLocation` em `weather.json` só com resposta boa (FR-084, R8) — dono: D
+- [X] T109 [US5] City: `search(name)` (`/v1/search?name=…&count=10&language=en&format=json`), `chooseCity(index)` grava `city` e passa Location pra City; cidade intocável por reset de outra linha, update e restart; escrita que falha aparece na linha (FR-051, FR-059, R9) — dono: D
+- [X] T110 [US5] `hud/WeatherView.qml` + `hud/WeatherGlyph.qml`: glifo + temperatura em caixa fixa, traço (`locating`, `no-location`, `no-data`), quadradinho vazado e `ink2` em `stale`; dica (cidade, condição, hora); clique no traço → `openSystemAt("topbar", "city"|"location")`; clique com local → `Popups.toggle("date")` (FR-049, FR-052) — dono: D
+- [ ] T111 [US10] `settings/CityPane.qml`: campo de texto, Enter busca, `LiveList` de até 10 com o anel, sem som de digitação; linha Location mostra o local achado, Enter = Locate again (FR-051, FR-059, FR-071) — dono: D · *D: painel feito; a linha Location (local achado, Enter = Locate again) e o `host` do painel dependem do SettingsModel/SettingsPage da frente 0: `frente-d-pedidos.md` 1 e 2*
+- [X] T112 [P] [US5] `CREDITS.md` (Open-Meteo CC BY 4.0 + serviços de IP com termos) e seção do clima no `README.md` (o que cada serviço recebe) (FR-058) — dono: D
+- [X] T113 [US5] `lab/021/block-clima.sh` (US5.4–US5.11, SC-006, SC-007) — dono: D
+- [X] T114 [US5] `lab/021/block-local.sh` (US5.1–US5.3, SC-020, FR-084) — dono: D
 
 ## Junção J (sequencial) — esta branch, lab `lab-021`, VMs `t-021-56`/`t-021-57`
 
