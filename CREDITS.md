@@ -45,6 +45,32 @@
   o estudo de som da spec mediu só o caráter dos sons (brilho, duração, ordem de volume). Quem tem o
   jogo no PC pode trocar pelos da própria cópia, pela pasta de sons (`docs/sons-do-jogo.md`).
 
+## Serviços usados pelo clima (spec 021)
+
+O clima da barra pede dados a serviços na internet, direto do PC de quem usa (sem servidor nosso no meio). O que cada
+um recebe está no `README.md` ("O clima"). Termos lidos em 06.12.2026; se um serviço mudar os termos, fechar ou passar a
+pedir chave, ele sai da cadeia num update.
+
+- **Open-Meteo** ([open-meteo.com](https://open-meteo.com)): a previsão (`api.open-meteo.com/v1/forecast`) e a busca de
+  cidades (`geocoding-api.open-meteo.com/v1/search`):
+  - dados sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); atribuição: "Weather data by
+    Open-Meteo.com (CC BY 4.0)", também em SYSTEM › Top bar;
+  - [termos](https://open-meteo.com/en/terms): a API grátis é só pra uso não comercial (projetos sem assinatura nem
+    anúncio, como este), sem chave, até 10.000 pedidos por dia, 5.000 por hora e 600 por minuto, contados por IP. O
+    shell faz até 96 previsões por dia (uma a cada 15 min).
+- **ipwho.is**, da ipwhois.io ([ipwhois.io](https://ipwhois.io)): o primeiro da cadeia do Location: Automatic:
+  - HTTPS sem chave; grátis até 1.000 pedidos por dia por IP (depois, 429 até o dia seguinte); uso comercial permitido;
+    sem garantia de disponibilidade; [termos](https://ipwhois.io/terms): não pede atribuição; a licença fala em "uso
+    pessoal ou interno", e cada pessoa pergunta do próprio PC, só pelo próprio IP. O shell faz um pedido por partida.
+- **IPinfo** ([ipinfo.io](https://ipinfo.io)): o segundo da cadeia, quando o primeiro falha:
+  - o endereço `ipinfo.io/json`, sem token (não documentado na página de preços, que fala do plano Lite com token);
+    [termos](https://ipinfo.io/terms-of-service): os dados são pra quem usa o app, sem revenda e sem passar adiante;
+    a tabela de planos marca o Lite com "Attribution required": o crédito fica aqui;
+  - nenhum dado do IPinfo é guardado além do local achado (cidade, região, país, coordenadas, fuso), na pasta de estado
+    de quem usa.
+- O **ipapi.co**, que o Serpantinum usa, ficou de fora: o nome não resolveu (DNS) da VM do laboratório nem do host em
+  06.12.2026, e os termos não puderam ser lidos.
+
 ## Código de terceiros
 
 Código de outros projetos só entra com licença compatível com a AGPL-3.0 e com crédito aqui e no
