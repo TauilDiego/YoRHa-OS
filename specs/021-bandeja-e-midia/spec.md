@@ -63,29 +63,29 @@ tudo não cabe na largura, a barra encolhe inteira (`widthFit`), como último re
 
 ### O espaço
 
-Medido no `hud dump` do lab (perfis 1080 e hidpi, 5 áreas, `s` ≈ 0,70, Interface scale 100%), em px lógicos:
-aba 67 + 7 de vão; as 5 abas ocupam 379 px desde a margem; data + hora 244 px; vão entre blocos 18 px (26
-de jogo); margem 10 px. **Estimados**, pra o plano medir na galeria: o clima ≈ 70 px; cada ícone (bandeja ou
-estado) 17 px + 6 de vão (23); a setinha ≈ 14 px; o número da bateria ≈ 20 px; o layout do teclado ≈ 28 px;
-o UPDATE ≈ 120 px.
+Medido no lab em 06.12 (sondagem G, `sondagem.md`; `hud dump` e as peças desenhadas com o `Label` do produto na escala da barra,
+perfis 1080 e hidpi, 5 áreas, `s` = 0,7021, Interface scale 100%), em px lógicos: aba 67 + 7 de vão; as 5 abas ocupam 379 px
+desde a margem; data + hora 244 px; vão entre blocos 18 px (26 de jogo); margem 10 px; o clima 93 px (glifo 17 + 6 + a caixa de
+`−88°C`, 70); cada ícone (bandeja ou estado) 17 px + 6 de vão (23); a setinha 8 px; o número da bateria numa caixa de `100`, 29 px;
+o layout do teclado `US` 21 px; o UPDATE `0.0.13` 124 px.
 
-O bloco do centro tem ≈ 332 px. Cada metade é o que sobra entre ele e a borda, menos o vão e a margem. A
+O bloco do centro tem 355 px (244 + 18 + 93). Cada metade é o que sobra entre ele e a borda, menos o vão e a margem. A
 direita "cheia" abaixo tem UPDATE, setinha com 2 fixados e os 5 itens de estado (com o layout do teclado):
-120 + 60 + 140 + 2 vãos de 18 = **356 px**. Sem versão nova (o caso comum), o UPDATE não existe e a direita
-cai pra 218 px (60 + 140 + 1 vão).
+124 + 54 + 145 + 2 vãos de 18 = **359 px**. Sem versão nova (o caso comum), o UPDATE não existe e a direita
+cai pra 217 px (54 + 145 + 1 vão).
 
 | Tela (lógica) | Cada metade | Título (esquerda, 5 abas) | Direita cheia, gaveta fechada | Ícones de gaveta que cabem abertos | sem o UPDATE |
 |---|---|---|---|---|---|
-| 1366×768, escala 1 | 489 px | 92 px | 356 px, sobra 133 | 5 | 11 |
-| 1920×1080, escala 1 | 766 px | 369 px | 356 px, sobra 410 | 17 | 23 |
-| 2048 lógicos (2560×1600 em 1,25, perfil hidpi) | 830 px | 433 px | sobra 474 | 20 | 26 |
-| 2560×1440, escala 1 | 1086 px | 689 px | sobra 730 | 31 | 37 |
+| 1366×768, escala 1 | 477 px | 80 px | 359 px, sobra 118 | 5 | 11 |
+| 1920×1080, escala 1 | 754 px | 357 px | 359 px, sobra 395 | 17 | 23 |
+| 2048 lógicos (2560×1600 em 1,25, perfil hidpi) | 818 px | 421 px | sobra 459 | 19 | 26 |
+| 2560×1440, escala 1 | 1074 px | 677 px | sobra 715 | 31 | 37 |
 
 (Ícones que cabem = a sobra dividida por 23 px, arredondada pra baixo.)
 
 **O que isso diz:** antes da rodada (e), a direita cheia de 1920 era 652 px: a música no máximo (205) e o
 LOG (55), com os vãos deles, ocupavam 296 px, e com a gaveta aberta só 4 ícones cabiam sem encolher o texto
-da música. Sem música, sem LOG e sem o widget STATUS (que, ligado, somaria 23 px), sobram 410 px em 1920:
+da música. Sem música, sem LOG e sem o widget STATUS (que, ligado, somaria 23 px), sobram 395 px em 1920:
 a gaveta abre com 17 ícones à vista, mais que os 12 dos testes, e nada precisa encolher em 1920, 2048 ou
 2560. As leituras compactas, o `+N` e o encolher da música deixam de ser necessários. O aperto só aparece
 em tela estreita (1366, ou Interface scale 125% em 1920), e aí a gaveta mostra só os ícones que cabem
@@ -742,7 +742,9 @@ para a futura spec dos widgets. Resumo em "Vai para a spec dos widgets (futura)"
   (caelestia #1964). **Limite conhecido** (dux #4151, end-4 #2000, end-4 #1510): um app que registrou o
   ícone num vigia que já não existe só reaparece se registrar de novo quando o vigia volta. A `check-021`
   reinicia o shell com o `sni-test` nos dois modos e com o `nm-applet` no ar, e o resultado vira fato aqui
-  antes do código. *Resultado: pendente, sondagem do plano.*
+  antes do código. *Resultado (sondagem T2, 06.12, `sondagem.md`): reiniciando o shell (TERM 3×, KILL 1×), o app
+  que registra uma vez não volta; o que registra de novo quando o vigia aparece volta; o `nm-applet --indicator`
+  volta. O limite conhecido vale como está escrito.*
 - **FR-026** Clique esquerdo chama `activate()` (ou abre o menu, se o item for `onlyMenu`); direito abre o
   menu; meio chama `secondaryActivate()`; a roda chama `scroll()`. Vale na barra e na gaveta aberta.
 - **FR-027** O menu do app é desenhado pelo shell na janelinha (sem faixa de título, a janela de escolha da

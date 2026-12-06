@@ -25,3 +25,19 @@ inglês ficam em `Strings.settings.topbar` (a frente 0 escreve; a junção revis
 Outras mudanças no catálogo: Appearance perde `bar-height` e `bar-contrast`; as descrições de Sound › Volume ("The top bar shows it
 as VOL.") e Sound › Mute ("The top bar shows MUTE.") e a ajuda do Do not disturb deixam de citar a barra (FR-015). Nenhuma migration:
 as chaves não mudam (FR-068). O `settings.schema.json` da 003 ganha o tipo `pane` com `pane: "tray" | "city"`.
+
+## Congelamento (06.12, frente 0)
+
+Congelado com o catálogo do esqueleto (`shell/fixtures/settings-default.json`, `Settings.keys`, `SettingsModel` com o tipo `pane`,
+os ganchos `TrayAppsPane`/`CityPane` no `SettingsPage`). Diferenças do quadro acima que valem como contrato:
+
+- O crédito do Open-Meteo fica na descrição da linha Weather (e a de Units diz "Celsius or Fahrenheit…"); a frente D decide se ele
+  vira uma linha `info` própria.
+- `needs` usa os `key` `tray` e `weather` (mensagens "Turn on Tray first.", "Turn on Weather first.").
+- Linha `pane`: sem `setting` nem valor; o texto da linha é o resumo (`Strings.settings.topbar`: "%1 apps" / "Not set" / a cidade).
+  Enter emite `SettingsModel.paneRequested(cat, opt, pane)` e o `SettingsPage` abre o painel (`rowPane`); com ele aberto, o painel
+  recebe as teclas (`handleKey(event)` → true se usou); Esc ou ← que ele não usar fecha e devolve o foco à linha. `settings dump`
+  ganhou `rowPane` (`null` ou `{ pane, … }` do `dumpState()` do painel).
+- As descrições de Sound › Volume, Sound › Mute e Power › Battery que citam a barra (VOL, MUTE, BAT) mudam com a frente A, quando
+  as leituras saem (FR-015); no esqueleto elas continuam.
+- `settings openAt <categoria> <linha>` abre o SYSTEM na categoria com o foco na linha (`""` = nas categorias).

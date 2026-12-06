@@ -204,7 +204,17 @@ Singleton {
         // amendment of 12.11 (FR-079): Never sleep; idle time and the lid never suspend while it is on
         "power.neverSleep": { type: "bool", fallback: false, config: ["power", "neverSleep"] },
         "lock.clock": { type: "choice", values: ["big", "small", "none"], fallback: "big", config: ["lock", "clock"] },
-        "lock.info": { type: "choice", values: ["recommended", "minimum", "none"], fallback: "recommended", config: ["lock", "info"] }
+        "lock.info": { type: "choice", values: ["recommended", "minimum", "none"], fallback: "recommended", config: ["lock", "info"] },
+        // spec 021 (contracts/catalogo.md): SYSTEM › Top bar. Defaults only the first time (FR-074).
+        "bar.windowTitle": { type: "bool", fallback: true, config: ["bar", "windowTitle"] },
+        "bar.tray": { type: "bool", fallback: true, config: ["bar", "tray"] },
+        "bar.trayIcons": { type: "choice", values: ["ink", "color"], fallback: "ink", config: ["bar", "trayIcons"] },
+        "bar.popupOpenOn": { type: "choice", values: ["click", "hover"], fallback: "click", config: ["bar", "popupOpenOn"] },
+        "bar.popupTriangles": { type: "choice", values: ["half", "menu"], fallback: "half", config: ["bar", "popupTriangles"] },
+        "bar.popupPace": { type: "choice", values: ["proportional", "menu", "direct"], fallback: "proportional", config: ["bar", "popupPace"] },
+        "weather.enabled": { type: "bool", fallback: true, config: ["weather", "enabled"] },
+        "weather.location": { type: "choice", values: ["auto", "city"], fallback: "auto", config: ["weather", "location"] },
+        "weather.units": { type: "choice", values: ["c", "f"], fallback: "c", config: ["weather", "units"] }
     })
     // spec 017 (FR-066): a key's default. A key with `firstRun` takes the value decided on the first start
     // and kept in SettingsState under that name, so an update that changes the default changes nothing

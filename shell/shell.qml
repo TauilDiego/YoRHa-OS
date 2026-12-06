@@ -26,6 +26,8 @@ import "services"
 import "pause"
 import "notify"
 import "lock"
+import "popup" as BarPopup
+import "popup/contents" as PopupContents
 
 ShellRoot {
     id: shell
@@ -164,6 +166,7 @@ ShellRoot {
     // monitors are re-read anyway, and the old wait (the re-read, or 250 ms) is only for when the
     // focused monitor is still unknown.
     function openPause(tab: string): void {
+        Popups.closeNow();                           // spec 021 (contracts/janelinha.md): the menu takes the screen
         if (pauseOpen) {
             pauseLoader.item?.setTab(tab);
             return;
@@ -812,6 +815,8 @@ ShellRoot {
         }
         // Closed → opens on SYSTEM; open on another tab → switches to SYSTEM; on SYSTEM → closes.
         function toggle(): void { shell.toggleSettings(); }
+        // spec 021: SYSTEM on `category` with the focus on `row` ("" = the categories)
+        function openAt(category: string, row: string): string { return shell.openSystemAt(category, row); }
         function isOpen(): string { return shell.pauseOpen && shell.pauseTab === "system" ? "true" : "false"; }
         // Values back to the catalog and SYSTEM back to its first category, so a test always
         // starts from the same place.
@@ -857,6 +862,7 @@ ShellRoot {
                 focus: page.focus ?? "categories",
                 category: page.category ?? (SettingsModel.visibleCategories[shell.settingsCategory]?.id ?? ""),
                 option: page.option ?? null,
+                rowPane: page.rowPane ?? null,        // spec 021: Top bar › Tray apps / City open
                 busy: SettingsModel.busy,
                 error: SettingsModel.error,
                 keys: page.keys ?? [],
@@ -948,6 +954,30 @@ ShellRoot {
         target: Updater
         function onShowUpdates() { shell.openUpdates(); }
     }
+    // spec 021: the bar's popup card (popup/BarPopupLayer.qml) and its contents (popup/contents/Registry.qml)
+    BarPopup.BarPopupLayer {}
+    PopupContents.Registry {}
+    Connections {
+        target: Popups
+        function onSystemRequested(category: string, row: string): void { shell.openSystemAt(category, row); }
+    }
+    // spec 021 (contracts/janelinha.md): SYSTEM on a category and, optionally, a row of it (the card's footer, the
+    // weather's dash, `settings openAt`). "ok", or why not.
+    function openSystemAt(category: string, row: string): string {
+        const i = SettingsModel.visibleCategories.findIndex(c => c.id === category);
+        if (i < 0)
+            return `error: no category ${category}`;
+        Popups.closeNow();
+        settingsCategory = i;
+        const menu = pauseLoader.item;
+        if (menu)
+            menu.systemAt(i, row ?? "", pauseOpen);
+        if (pauseOpen)
+            menu?.setTab("system");
+        else
+            openPause("system");
+        return "ok";
+    }
     // SYSTEM › Updates (the transmission's click, `updates open`).
     function openUpdates(): void {
         const i = SettingsModel.visibleCategories.findIndex(c => c.id === "updates");
@@ -961,6 +991,46 @@ ShellRoot {
         target: "sounds"
         function play(event: string): string { return Sounds.play(event); }
         function dump(): string { return JSON.stringify(Sounds.dump()); }
+    }
+
+    // --- spec 021 (contracts/ipc-dump-e-fixtures.md) ------------------------------------------------
+    IpcHandler {
+        target: "popup"
+        // on the focused monitor, as from a shortcut (FR-017): byKeyboard
+        function toggle(kind: string): string {
+            if (Popups.kind === kind)
+                Popups.close();
+            else
+                Popups.open(kind, Popups.specs[kind]?.trigger ?? "", Compositor.focusedScreen, null, true);
+            return Popups.kind === kind || Popups.kind === "" ? "ok" : `error: ${kind} is not available`;
+        }
+        function open(kind: string): string {
+            if (!Popups.specs[kind])
+                return `error: no popup ${kind}`;
+            Popups.open(kind, Popups.specs[kind]?.trigger ?? "", Compositor.focusedScreen, null, true);
+            return Popups.kind === kind ? "ok" : `error: ${kind} is not available`;
+        }
+        function close(): void { Popups.close(); }
+        function dump(): string { return JSON.stringify(Popups.dump()); }
+    }
+    IpcHandler {
+        target: "tray"
+        function dump(): string { return JSON.stringify(Tray.dump()); }
+        function place(id: string, where: string): string {
+            if (!["pinned", "drawer", "hidden"].includes(where))
+                return "error: place is pinned, drawer or hidden";
+            Tray.setPlace(id, where);
+            return "ok";
+        }
+        function drawer(open: bool): void { Tray.drawerOpen = open; }
+    }
+    IpcHandler {
+        target: "weather"
+        function dump(): string { return JSON.stringify(Weather.dump()); }
+        function refresh(): string { return Weather.refresh(); }
+        function locate(): string { return Weather.locateAgain(); }
+        function search(name: string): string { return Weather.search(name); }
+        function choose(index: int): string { return Weather.chooseCity(index); }
     }
 
     IpcHandler {

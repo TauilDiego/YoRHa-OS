@@ -111,6 +111,16 @@ Singleton {
         readonly property real tabH: 47
         readonly property real tabW: 214
         readonly property real tabIconGap: 7
+        // spec 021 (front 0; measured by probe G, specs/021-bandeja-e-midia/sondagem.md): the bar's new pieces
+        readonly property real trayIcon: 24              // trayIconSize: a tray item's square
+        readonly property real statusIcon: 24            // a status icon's box (the 16 × 16 glyph grid drawn in it)
+        readonly property real barIconGap: 9             // between icons (tray and status)
+        readonly property real trayArrowW: 11            // the drawer's arrow (the values' triangle)
+        readonly property real trayArrowH: 16
+        readonly property real barBlockGap: 26           // between the bar's blocks and pieces (18 logical at s 0.7)
+        readonly property real popupWide: 560            // the popup card's default width
+        readonly property real popupGapBelow: 9          // card top below the bar (6 logical)
+        readonly property real popupMargin: 14           // pushed inside the screen (10 logical)
         readonly property real square: 22
         readonly property real meterW: 163
         readonly property real meterH: 11
@@ -238,6 +248,20 @@ Singleton {
         readonly property real kiteDx: 25
         readonly property int openDim: instant ? 0 : 400       // the ink around the panel, opening
         readonly property int dialogFirst: instant ? 0 : 33    // the dialog's title band alone (a frame)
+        // spec 021 (front 0, plan "O desenho"): the popup card hung from the bar, and the tray drawer.
+        readonly property int popupStemIn: instant ? 0 : 160   // the trigger's plate and stem down
+        readonly property int popupStemOut: instant ? 0 : 120  // and up, closing
+        readonly property int popupSlide: instant ? 0 : 150    // the frame slides/resizes on a swap (OutCubic)
+        readonly property real popupTriHalfW: 120              // Popup triangles: Half (game px); Menu size = triW × triH
+        readonly property real popupTriHalfH: 60
+        readonly property int popupHoverOpen: 250              // Open on Hover: still this long opens
+        readonly property int popupHoverClose: 500             // and this long outside closes
+        readonly property int drawerHover: 150                 // the pointer on the arrow this long opens the drawer
+        readonly property int drawerOpen: instant ? 0 : 200
+        readonly property int drawerStagger: instant ? 0 : 33  // between icons entering
+        readonly property int drawerGrace: 300                 // after the pointer leaves, before it folds
+        readonly property int drawerClose: instant ? 0 : 135
+        readonly property int barTipDelay: 500                 // tooltips of the status and tray icons
         readonly property int dialogIn: instant ? 0 : 120      // then its card and body fade in
         readonly property int dialogOut: instant ? 0 : 80      // closing: the card blurs out
         // The assembly after the triangles (E1): ms from their end to each part's start.

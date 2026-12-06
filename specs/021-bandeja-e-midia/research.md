@@ -24,6 +24,10 @@ barra (FR-005, US1.6). Em 1366 sobram ≈ 92 px pro título, e as abas sozinhas 
 **Alternativas rejeitadas:** `RowLayout` com espaçadores (o centro anda quando um lado cresce); centro entre os vizinhos (é o que a
 spec proíbe).
 
+**Medido (sondagem G, 06.12):** o centro tem 355 px, não 332 (data + hora 244, vão 18, clima 93: glifo 17 + 6 + a caixa de `−88°C`
+de 70 px); em 1366 sobram 80 px pro título (não 92); a direita cheia tem 359 px e, aberta, a gaveta mostra 5 ícones em 1366, 17 em
+1920, 19 em 2048 e 31 em 2560 (tabela em "O espaço" da spec). Os mesmos números nos perfis 1080 e hidpi (`s` = 0,7021).
+
 ## R2. A janelinha: peça nova, não o `PopupFrame` (FR-016 a FR-024, SC-012, SC-013)
 
 **Hoje:** `PopupWindow` + `PopupFrame` são o menu de pausa e o seletor de papel de parede: painel de 1612 × 908 px de jogo,
@@ -61,6 +65,13 @@ fora já fecha, então nada fica preso) e `None` nas outras.
 proíbe), não pega clique noutra tela e não deixa a troca deslizar entre ícones. Uma janela só sobre todas as telas: o layer-shell é
 por tela.
 
+**Medido (sondagens J1, J2, J4, 06.12):** J1 confirma `Exclusive` na tela da janelinha: só com ele o Esc fecha sem clicar antes; o
+clique fora (na mesma tela ou noutra) fecha e não chega ao app, e o da faixa da barra chega à barra; `kill -9` não deixa camada nem
+teclado preso. J4: a camada nasce no `LazyLoader` em ≤ 68 ms (escala 1) e ≤ 37 ms (1,25), papel em ≈ 330 ms: **fica o
+`LazyLoader`**, a saída da camada escondida não é necessária. A camada precisa de `no_anim` (sem ele o Hyprland faz o fade da camada
+nova): regra `yorha-bar-popup-noanim`, já no `yorha-shell.lua`. J2: o cartão fecha no mesmo instante do `Lock.covering` e nenhum
+quadro mostra os dois. J3 (meio-triângulos) ficou inconclusiva na sonda; a frente B mede com o cartão real.
+
 ## R3. A bandeja no Quickshell (FR-025 a FR-034)
 
 **O que a spec leu (0.3.2):** `SystemTray.items` com `id`, `title`, `status`, `category`, `icon`, `tooltipTitle`,
@@ -81,6 +92,12 @@ por tela.
 
 **Sondagens:** T1 (tempos, `id`, Passive, ícones), T2 (reinício: FR-025), T4 (ações chegam), T5 (outro vigia).
 
+**Medido (06.12):** T1: item aparece em 1–2 ms e some em ≈ 230 ms; **Passive vem em `SystemTray.items`** (o `Tray` filtra); ícone
+inexistente chega como `image://icon/<nome>` (precisa do `fallback`); o `id` é estável. T2 (FR-025): quem registra uma vez não volta
+depois de reiniciar o shell; quem registra de novo e o `nm-applet` voltam. T4: as quatro ações e `triggered()` chegam; caixa =
+`buttonType` 1, rádio = 2, marcado = `checkState` 2. T5: com o `waybar` vigia o shell funciona; quando o waybar sai, os itens que
+registraram nele somem até registrarem de novo (o mesmo limite da FR-025). Tudo existe no 0.3.1: a exigência fica em 0.3.1.
+
 ## R4. O menu do app que demora ou não responde (FR-032, SC-004) — sondagem T3, portão G1
 
 **O que se sabe:** o DMS (#726) e o Caelestia (#918) travaram com menus D-Bus que demoram. A leitura não mostra se o `QsMenuOpener`
@@ -97,6 +114,10 @@ de 16 ms anota o maior intervalo entre disparos; 20 vezes; e como `children` se 
 
 **Decisão que não depende da medida:** o anel aparece se `children` estiver vazio depois de 150 ms; "No answer from the app."
 depois de 3 s; o relógio da barra é a prova de que nada parou (SC-004).
+
+**Medido (T3, 06.12): G1 passou.** Parada máxima 37 ms (0.56) e 27 ms (0.57), contra a base de 17–20 ms; `createObject` ≤ 1 ms. O
+`QsMenuOpener` não bloqueia: menu normal em 3–16 ms, lento em ≈ 5 s, morto nunca, e enquanto espera os `children` ficam vazios sem
+sinal. "Ainda não chegou" = `children` vazio aos 150 ms (20/20 nos lentos e mortos, 0/20 nos normais).
 
 ## R5. Os ícones de estado sem laço novo (FR-009 a FR-014, SC-015)
 
@@ -119,6 +140,13 @@ consulta, mas é um processo a mais: entra só se a E1 pedir, e fica anotado na 
 **Fixture `status`:** um domínio compacto (`{ network: {...}, bluetooth: {...}, sound: {...}, battery: {...}, layouts: [...] }`)
 que vence os domínios de cada serviço só dentro do `BarStatus`; as outras telas continuam lendo as fixtures delas. Assim um
 screenshot da barra não precisa da fixture inteira da 020.
+
+**Medido (E1, E2, 06.12):** com a página fechada chegam pelo `Networking` o Wi-Fi ligado/desligado (22–73 ms), a desconexão e a
+reconexão, o `rfkill` de fora (18–61 ms) e o NetworkManager parado e de volta (12–95 ms). **Não chega o cabo fora** (QMP `set_link`:
+nenhum evento em 6 s), e o sinal da rede conectada só muda com varredura. Então o vigia de evento entra **só pro cabo**: a frente A
+confirma com `ip link set … down` (como a 020) e, se faltar mesmo, usa `ip monitor link` (dorme até mudar). UPower: `timeToEmpty`,
+`timeToFull` e o estado chegam em 6–8 ms; **`percentage` vem de 0 a 1**. Bluetooth com a página fechada ficou inconclusivo na sonda
+(a check-020 cobre).
 
 ## R6. A roda no som e o passo (FR-012, SC-015; pergunta P1)
 
@@ -151,8 +179,9 @@ o `curl` faz).
 
 ## R8. A localização automática (FR-059, FR-084, SC-020) — sondagens W2 e W4
 
-**Cadeia:** `ipapi.co` (`/json/`) → `ipwho.is` (`/`) → `ipinfo.io` (`/json`, só se a W2 aprovar os termos e o formato; ele devolve
-`loc` como texto "lat,lon"). Cada um tem um leitor próprio que devolve `{ city, region, country, lat, lon, timezone }` ou falha.
+**Cadeia (ordem refeita pela W2, 06.12):** `ipwho.is` (`/`) → `ipinfo.io` (`/json`; devolve `loc` como texto "lat,lon"; o plano
+Lite pede crédito) → `ipapi.co` (`/json/`, por último: não resolveu no lab nem no host em 06.12, termos não lidos; a frente D
+confere antes de deixar na cadeia). Cada um tem um leitor próprio que devolve `{ city, region, country, lat, lon, timezone }` ou falha.
 Falha: código diferente de 200, 429, JSON quebrado, `error: true` (`ipapi.co`) ou `success: false` (`ipwho.is`), coordenada
 faltando ou fora de −90..90 / −180..180. A volta para no primeiro bom; um pedido por vez, nunca dois.
 
@@ -167,6 +196,11 @@ nunca escreve em `city` (o de City).
 **A W2 registra:** formato, HTTPS sem chave, limite do grátis, termos (uso em app open source, crédito pedido), resposta ao
 User-Agent do produto. Se um serviço proibir o uso, sai da cadeia; se sobrar um só, a cadeia fica com ele e o local guardado. A
 ordem final e os termos vão pro `CREDITS.md` e pro README (FR-058).
+
+**Medido (W2, W4, 06.12):** `ipwho.is`: HTTPS sem chave, `latitude`/`longitude` numéricos e `success`; grátis 1.000 pedidos por dia,
+uso comercial permitido, sem garantia de disponibilidade. `ipinfo.io`: 200 sem token, `loc` em texto. Nenhum manda cabeçalho de
+limite. W4: o `Networking.connectivity` muda sozinho (cabo fora e de volta: `None` → `Limited` → `Full` em ≈ 0,6 s depois da volta):
+"a rede voltou" pode ser `Full` depois de `None`/`Limited`, sem laço.
 
 ## R9. Estado da bandeja e do clima: arquivos próprios (FR-035, FR-051, FR-074)
 

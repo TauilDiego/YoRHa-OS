@@ -11,8 +11,9 @@ import "../services"
 import "../strings"
 
 // The HUD (FR-009–FR-014): one bar at the top of each monitor, reserving its height.
-// Left → right: the brand (the TabBar's vertical strips), workspace tabs, the active window's
-// title (centered), CPU/RAM/VOL/BAT readings, date and time; the dotted rule along the bottom.
+// spec 021 (front 0): three blocks with separate owners, HudLeft (tabs, title), HudCenter (clock and weather, at the
+// screen's middle) and HudRight (UPDATE, tray, tags, status icons); this file only does the room and the dump.
+// FRONT 0 SKELETON: the blocks hold what the bar had (readings, LOG, the clock on the right) until front A.
 // spec 004 US6: the bar has no background of its own. The monitor's wallpaper (and its
 // transitions) shows under it, and its colors follow that wallpaper: `tone`, 0 paper → 1 light,
 // from WallpaperStore.toneMix (set by the monitor's Wallpaper), handed to every piece.
@@ -53,18 +54,21 @@ PanelWindow {
     // starts over only when what the bar holds changes. (Measuring and setting both ways never settles.)
     property real widthFit: 1
     readonly property string fitKey: [heightS, tabs.length, modelData?.width ?? 0, readings.map(r => r.available).join(),
-                                      updateTag.visible, logCounter.visible].join("|")
+                                      right.updateTag.visible, right.logCounter.visible].join("|")
     onFitKeyChanged: {
         widthFit = 1;
         fitTimer.restart();
     }
     function shrinkToFit(): void {
         const room = modelData?.width ?? 0;      // the screen's: a hidden bar's window has no width
-        const need = tabBar.implicitWidth + status.implicitWidth + 2 * margin + 2 * title.gap;
+        const need = left.tabBar.implicitWidth + right.status.implicitWidth + 2 * margin + 2 * left.title.gap;
         if (room > 0 && need > room) {
             widthFit *= room / need;
             fitTimer.restart();
         }
+    }
+    function refit(): void {
+        fitTimer.restart();
     }
     Timer {
         id: fitTimer
@@ -74,6 +78,8 @@ PanelWindow {
     readonly property real ruleScale: Math.min(s, barS) * ruleShare
     readonly property real ruleGap: Math.min(17, (Settings.barHeight - Tokens.px(Tokens.space.tabH, s) - usedRule.implicitHeight) / s)   // game px between the tabs and the rule
     readonly property int margin: Tokens.px(14, s)
+    readonly property real bandH: left.tabBar.bandH
+    readonly property real dpr: Tokens.scaleOf(monitorName)
 
     // --- data ---------------------------------------------------------------------------------
     readonly property string monitorName: modelData?.name ?? ""
@@ -103,7 +109,7 @@ PanelWindow {
         return {
             monitor: monitorName,
             height: height,
-            tabs: tabs.map((t, i) => Object.assign({ label: t.label, state: t.state }, tabBar.tabGeometry(i))),
+            tabs: tabs.map((t, i) => Object.assign({ label: t.label, state: t.state }, left.tabBar.tabGeometry(i))),
             title: Compositor.activeTitle,
             readings: readings.map(r => ({
                 key: r.key,
@@ -123,23 +129,42 @@ PanelWindow {
             texts: textBoxes(),
             // spec 008 (contracts/ipc.md): the unread counter before the clock
             log: {
-                visible: logCounter.visible,
-                text: logCounter.visible ? `${logCounter.labelText.text} ${logCounter.valueText.text}` : "",
-                box: logCounter.visible ? (() => {
-                    const p = logCounter.mapToItem(null, 0, 0);
-                    return { x: Math.round(p.x), y: Math.round(p.y), w: Math.round(logCounter.width), h: Math.round(logCounter.height) };
-                })() : null
+                visible: right.logCounter.visible,
+                text: right.logCounter.visible ? `${right.logCounter.labelText.text} ${right.logCounter.valueText.text}` : "",
+                box: right.logCounter.visible ? boxOf(right.logCounter) : null
             },
             // spec 015 (contracts/sinal.md): the update sign before the LOG counter
             update: {
-                visible: updateTag.visible,
-                text: updateTag.visible ? `${updateTag.labelText.text} ${updateTag.valueText.text}` : "",
-                box: updateTag.visible ? (() => {
-                    const p = updateTag.mapToItem(null, 0, 0);
-                    return { x: Math.round(p.x), y: Math.round(p.y), w: Math.round(updateTag.width), h: Math.round(updateTag.height) };
-                })() : null
-            }
+                visible: right.updateTag.visible,
+                text: right.updateTag.visible ? `${right.updateTag.labelText.text} ${right.updateTag.valueText.text}` : "",
+                box: right.updateTag.visible ? boxOf(right.updateTag) : null
+            },
+            // spec 021 (contracts/ipc-dump-e-fixtures.md): the three blocks, the status icons, the tags, the tray, the
+            // weather and the popup open. Front 0: the boxes of what exists; the slots fill as the fronts land.
+            layout: {
+                left: boxOf(left.tabBar),
+                center: boxOf(center),
+                right: boxOf(right.status),
+                titleShown: left.title.visible && left.title.text !== "",
+                widthFit: Math.round(widthFit * 1000) / 1000
+            },
+            status: BarStatus.icons.map(i => ({ kind: i.kind, state: i.state, level: i.level, value: i.value, stale: i.stale,
+                                                 box: right.icons.boxOfIcon ? right.icons.boxOfIcon(i.kind) : null })),
+            tags: BarStatus.tags,
+            tray: Object.assign({ arrow: right.tray.arrowBox ? right.tray.arrowBox() : null, attentionMark: Tray.attention,
+                                  drawerShown: right.tray.shownIds ? right.tray.shownIds() : [] }, Tray.dump(),
+                                { items: Tray.items.map(i => ({ id: i.id, title: i.title, status: i.status, place: i.place,
+                                                                drawn: Tray.iconsInk ? "ink" : "color",
+                                                                box: right.tray.boxOfItem ? right.tray.boxOfItem(i.id) : null })) }),
+            weather: Object.assign(Weather.dump(), { box: center.weather.visible ? boxOf(center.weather) : null }),
+            popupOpen: Popups.kind
         };
+    }
+    function boxOf(item: Item): var {
+        if (!item)
+            return null;
+        const p = item.mapToItem(null, 0, 0);
+        return { x: Math.round(p.x), y: Math.round(p.y), w: Math.round(item.width), h: Math.round(item.height) };
     }
 
     // --- spec 004 US6: the texts, for `hud dump` -------------------------------------------------
@@ -164,32 +189,37 @@ PanelWindow {
     function textBoxes(): var {
         const out = [];
         root.tabs.forEach((t, i) => {
-            const g = tabBar.tabGeometry(i);
-            const inked = t.state === "selected" || i === tabBar.hoveredIndex;
+            const g = left.tabBar.tabGeometry(i);
+            const inked = t.state === "selected" || i === left.tabBar.hoveredIndex;
             out.push({
                 role: "tab",
                 text: t.label,
                 x: g.x,
-                y: Math.round(tabBar.y),
+                y: Math.round(left.tabBar.y),
                 w: g.w,
-                h: tabBar.bandH,
+                h: left.tabBar.bandH,
                 color: hex(root.ink(inked ? "selInk" : t.state === "dimmed" ? "ink2" : "ink")),
                 plate: hex(root.ink(inked ? "sel" : "rest"))
             });
         });
-        if (title.visible && title.text !== "")
-            out.push(textBox("title", title));
-        for (let i = 0; i < readingViews.count; i++) {
-            const v = readingViews.itemAt(i) as ReadingView;
+        if (left.title.visible && left.title.text !== "")
+            out.push(textBox("title", left.title));
+        for (let i = 0; i < right.readingViews.count; i++) {
+            const v = right.readingViews.itemAt(i);
             if (!v || !v.visible)
                 continue;
             out.push(textBox("label", v.labelText), textBox("value", v.valueText));
         }
-        if (updateTag.visible)
-            out.push(textBox("update", updateTag.labelText), textBox("update", updateTag.valueText));
-        if (logCounter.visible)
-            out.push(textBox("log", logCounter.labelText), textBox("log", logCounter.valueText));
-        out.push(textBox("date", dateText), textBox("time", timeText));
+        if (right.updateTag.visible)
+            out.push(textBox("update", right.updateTag.labelText), textBox("update", right.updateTag.valueText));
+        if (right.logCounter.visible)
+            out.push(textBox("log", right.logCounter.labelText), textBox("log", right.logCounter.valueText));
+        out.push(textBox("date", right.dateText), textBox("time", right.timeText));
+        // spec 021: the weather's, the status icons' and the tags' texts join here (roles weather, status, tag) as the
+        // fronts draw them (each block's `texts()`, when it has one)
+        for (const b of [center.weather, right.icons, right.tray])
+            if (b && typeof b.texts === "function")
+                out.push(...b.texts(root.textBox));
         return out;
     }
     // --- end spec 004 US6 --------------------------------------------------------------------------
@@ -208,212 +238,27 @@ PanelWindow {
         s: root.ruleScale
     }
 
-    // Tabs + strips + the dotted rule, sitting on the bar's bottom edge.
-    TabBar {
-        id: tabBar
-        x: root.margin
-        y: root.height - implicitHeight
-        width: root.width - 2 * root.margin
-        s: root.s
-        tone: root.tone
-        high: root.high
-        ruleGap: root.ruleGap
-        ruleScale: root.ruleScale
-        onImplicitWidthChanged: fitTimer.restart()
-        model: root.tabs.map((t, i) => ({
-            label: t.label,
-            state: i === tabBar.hoveredIndex && t.state !== "selected" ? "hovered" : t.state
-        }))
-        onActivated: index => {
-            const ws = root.workspaces[index];
-            if (ws)
-                Compositor.focus(ws.id);
-        }
-    }
-
-    // The band the tabs sit on: everything else centers vertically on it.
-    Item {
-        id: band
-        y: tabBar.y
+    // --- the three blocks (spec 021, FR-001) --------------------------------------------------------
+    HudLeft {
+        id: left
+        hud: root
         width: root.width
-        height: tabBar.bandH
-
-        // Active window title: centered on the bar, shrinking (elided) between the tabs and
-        // the readings, never pushing them.
-        Label {
-            id: title
-            readonly property int gap: Tokens.px(26, root.s)
-            readonly property real leftEdge: tabBar.x + tabBar.implicitWidth + gap
-            readonly property real rightEdge: status.x - gap
-            readonly property real half: Math.max(0, Math.min(root.width / 2 - leftEdge, rightEdge - root.width / 2))
-            x: Math.round(root.width / 2 - half)
-            width: Math.round(2 * half)
-            anchors.verticalCenter: parent.verticalCenter
-            s: root.s
-            tone: root.tone
-            role: "small"
-            color: root.ink("ink2")
-            text: Compositor.activeTitle
-            horizontalAlignment: Text.AlignHCenter
-            elide: Text.ElideRight
-            maximumLineCount: 1
-            visible: width > 0
-            Plate {
-                x: (title.width - title.paintedWidth) / 2 - padX
-                width: title.paintedWidth + 2 * padX
-                visible: root.plated && title.text !== ""
-            }
-        }
-
-        Row {
-            id: status
-            anchors.right: parent.right
-            anchors.rightMargin: root.margin
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Tokens.px(26, root.s)
-            onImplicitWidthChanged: fitTimer.restart()
-
-            Repeater {
-                id: readingViews
-                model: root.readings.length
-
-                ReadingView {
-                    required property int index
-                    anchors.verticalCenter: parent.verticalCenter
-                    reading: root.readings[index]
-                }
-            }
-
-            // spec 015: ■ UPDATE <version> (contracts/sinal.md), the forms Bar and Bar and menu
-            UpdateTag {
-                id: updateTag
-                anchors.verticalCenter: parent.verticalCenter
-                s: root.s
-                tone: root.tone
-                ink: root.ink("ink")
-                shown: Updater.signBar
-                version: Updater.latest
-                plate: root.plate
-                plated: root.plated
-                onClicked: Updater.showUpdates()
-            }
-
-            // spec 008: LOG 3 / DND 3 (FR-025)
-            LogCounter {
-                id: logCounter
-                anchors.verticalCenter: parent.verticalCenter
-                s: root.s
-                tone: root.tone
-                ink: root.ink("ink")
-                count: NotifyStore.unread
-                dnd: NotifyPrefs.dnd
-                plate: root.plate
-                plated: root.plated
-                onClicked: root.logRequested()
-            }
-
-            Row {
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Tokens.px(14, root.s)
-
-                Label {
-                    id: dateText
-                    anchors.verticalCenter: parent.verticalCenter
-                    s: root.s
-                    tone: root.tone
-                    role: "headerButton"
-                    color: root.ink("ink2")
-                    text: Clock.dateText
-                    Plate {}
-                }
-                Label {
-                    id: timeText
-                    anchors.verticalCenter: parent.verticalCenter
-                    s: root.s
-                    tone: root.tone
-                    role: "headerButton"
-                    // High contrast: one step heavier (DemiBold → Bold), on the variable axis too.
-                    readonly property int weight: root.high ? Font.Bold : textStyle.weight
-                    font.weight: weight
-                    font.variableAxes: ({ "wght": weight })
-                    color: root.ink("ink")
-                    text: Clock.timeText
-                    Plate {}
-                }
-            }
-        }
+        height: root.height
+        rightEdge: right.status.x
     }
-
-    // The High plate behind a text (its parent): a few px around it, under it (z -1). The padding
-    // stays under 4 logical px, inside the box the tests leave out of the bar's empty area.
-    component Plate: Rectangle {
-        readonly property real padX: 3
-        readonly property real padY: 2
-        x: -padX
-        y: -padY
-        z: -1
-        readonly property var host: parent        // the Label it sits behind
-        width: (host?.paintedWidth ?? 0) + 2 * padX
-        height: (host?.paintedHeight ?? 0) + 2 * padY
-        color: root.plate
-        visible: root.plated
+    HudCenter {
+        id: center
+        hud: root
+        y: left.tabBar.y
+        barWidth: root.width
+        dpr: root.dpr
     }
-
-    // One reading: label, meter, integer percent (+ charging / muted marks).
-    component ReadingView: Row {
-        id: view
-        property var reading: ({})
-        readonly property bool muted: reading.extra === "muted"
-        readonly property bool charging: reading.extra === "charging"
-        readonly property Label labelText: readingLabel      // for `hud dump` (spec 004 US6)
-        readonly property Label valueText: readingValue
-
-        visible: reading.available === true
-        spacing: Tokens.px(8, root.s)
-
-        Label {
-            id: readingLabel
-            anchors.verticalCenter: parent.verticalCenter
-            s: root.s
-            tone: root.tone
-            role: "small"
-            color: root.ink("ink")
-            text: view.reading.label ?? ""
-            // One plate for the whole reading (label, meter, value), behind them; it ends with the
-            // value's digits, not with the room kept for "100".
-            Plate {
-                y: -readingLabel.y - padY
-                width: readingValue.x + readingValue.paintedWidth + 2 * padX
-                height: view.height + 2 * padY
-            }
-        }
-        Meter {
-            anchors.verticalCenter: parent.verticalCenter
-            s: root.s
-            tone: root.tone
-            track: root.ink("barTrack")
-            w: 82
-            value: view.reading.value ?? 0
-            critical: view.reading.critical === true
-        }
-        Label {
-            id: readingValue
-            anchors.verticalCenter: parent.verticalCenter
-            // Fixed room for "100", so live values never shift their neighbours.
-            width: Math.max(implicitWidth, widest.implicitWidth)
-            s: root.s
-            tone: root.tone
-            role: "small"
-            color: root.ink(view.reading.critical ? "alert" : "ink2")
-            text: view.muted ? Strings.muted
-                             : Math.round((view.reading.value ?? 0) * 100) + (view.charging ? Strings.charging : "")
-            Label {
-                id: widest
-                visible: false
-                s: root.s
-                role: "small"
-                text: "100"
-            }
-        }
+    HudRight {
+        id: right
+        hud: root
+        y: left.tabBar.y
+        width: root.width
+        height: left.tabBar.bandH
+        onLogRequested: root.logRequested()
     }
 }

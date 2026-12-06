@@ -1,0 +1,179 @@
+{
+  "tray": {
+    "items": [
+      {
+        "id": "blueman",
+        "title": "Bluetooth Manager",
+        "status": "active",
+        "icon": "blueman",
+        "hasMenu": true,
+        "onlyMenu": false,
+        "menu": [
+          {
+            "id": 1,
+            "text": "Open"
+          },
+          {
+            "id": 2,
+            "text": "Settings"
+          },
+          {
+            "id": 3,
+            "separator": true
+          },
+          {
+            "id": 4,
+            "text": "Pause sync",
+            "check": true,
+            "checked": false
+          },
+          {
+            "id": 5,
+            "text": "Quit"
+          }
+        ],
+        "tooltipTitle": "Bluetooth Manager",
+        "tooltipText": ""
+      },
+      {
+        "id": "discord",
+        "title": "Discord",
+        "status": "active",
+        "icon": "discord",
+        "hasMenu": true,
+        "onlyMenu": false,
+        "menu": [
+          {
+            "id": 1,
+            "text": "Open"
+          },
+          {
+            "id": 2,
+            "text": "Settings"
+          },
+          {
+            "id": 3,
+            "separator": true
+          },
+          {
+            "id": 4,
+            "text": "Pause sync",
+            "check": true,
+            "checked": false
+          },
+          {
+            "id": 5,
+            "text": "Quit"
+          }
+        ],
+        "tooltipTitle": "Discord",
+        "tooltipText": ""
+      },
+      {
+        "id": "dropbox",
+        "title": "Dropbox",
+        "status": "active",
+        "icon": "dropbox",
+        "hasMenu": true,
+        "onlyMenu": false,
+        "menu": [
+          {
+            "id": 1,
+            "text": "Open"
+          },
+          {
+            "id": 2,
+            "text": "Settings"
+          },
+          {
+            "id": 3,
+            "separator": true
+          },
+          {
+            "id": 4,
+            "text": "Pause sync",
+            "check": true,
+            "checked": false
+          },
+          {
+            "id": 5,
+            "text": "Quit"
+          }
+        ],
+        "tooltipTitle": "Dropbox",
+        "tooltipText": ""
+      },
+      {
+        "id": "keepassxc",
+        "title": "KeePassXC",
+        "status": "active",
+        "icon": "keepassxc",
+        "hasMenu": true,
+        "onlyMenu": false,
+        "menu": [
+          {
+            "id": 1,
+            "text": "Open"
+          },
+          {
+            "id": 2,
+            "text": "Settings"
+          },
+          {
+            "id": 3,
+            "separator": true
+          },
+          {
+            "id": 4,
+            "text": "Pause sync",
+            "check": true,
+            "checked": false
+          },
+          {
+            "id": 5,
+            "text": "Quit"
+          }
+        ],
+        "tooltipTitle": "KeePassXC",
+        "tooltipText": ""
+      },
+      {
+        "id": "nextcloud",
+        "title": "Nextcloud",
+        "status": "active",
+        "icon": "Nextcloud",
+        "hasMenu": true,
+        "onlyMenu": false,
+        "menu": [
+          {
+            "id": 1,
+            "text": "Open"
+          },
+          {
+            "id": 2,
+            "text": "Settings"
+          },
+          {
+            "id": 3,
+            "separator": true
+          },
+          {
+            "id": 4,
+            "text": "Pause sync",
+            "check": true,
+            "checked": false
+          },
+          {
+            "id": 5,
+            "text": "Quit"
+          }
+        ],
+        "tooltipTitle": "Nextcloud",
+        "tooltipText": ""
+      }
+    ],
+    "places": {
+      "discord": "pinned"
+    }
+  }
+}

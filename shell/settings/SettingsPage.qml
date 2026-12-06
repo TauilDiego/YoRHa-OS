@@ -55,6 +55,34 @@ FocusScope {
     }
     readonly property var pane: cat?.pane === "network" ? netPane : cat?.pane === "bluetooth" ? btPane : null
     readonly property int paneCount: pane ? pane.rows.length : 0
+    // --- spec 021 (front 0, contracts/catalogo.md): the two row panes of SYSTEM › Top bar ----------------
+    // Enter on Tray apps / City opens its pane (front C: TrayAppsPane, front D: CityPane); while one is open it
+    // takes every key, and Esc (or ← in the pane) gives the focus back to its row. Front 0: the hook, no drawing.
+    readonly property TrayAppsPane trayAppsPane: TrayAppsPane {
+        active: root.visible && root.rowPane === "tray"
+        onCloseRequested: root.closeRowPane()
+    }
+    readonly property CityPane cityPane: CityPane {
+        active: root.visible && root.rowPane === "city"
+        onCloseRequested: root.closeRowPane()
+    }
+    property string rowPane: ""                  // "" | "tray" | "city"
+    readonly property var rowPaneObject: rowPane === "tray" ? trayAppsPane : rowPane === "city" ? cityPane : null
+    function openRowPane(which: string): void {
+        if (which === "tray" || which === "city")
+            rowPane = which;
+    }
+    function closeRowPane(): void {
+        rowPane = "";
+    }
+    Connections {
+        target: SettingsModel
+        function onPaneRequested(catId: string, optId: string, which: string): void {
+            if (root.visible && catId === root.catId)
+                root.openRowPane(which);
+        }
+    }
+    onVisibleChanged: if (!visible) closeRowPane()
     readonly property int itemIndex: column === "options" && pane && option >= opts.length ? option - opts.length : -1
     onPaneCountChanged: if (column === "options" && pane && option >= opts.length + paneCount) option = Math.max(0, opts.length + paneCount - 1)
     // FR-003: the cursor stays on the same item when the list re-sorts (a device that connects goes
@@ -322,11 +350,27 @@ FocusScope {
 
     // Back to the categories, on category `i` (a reopened pop-up, `settings reset`).
     function restart(i: int): void {
+        closeRowPane();                     // spec 021
         choicePopup.open = false;           // spec 013: a reopened menu has no pop-up
         choiceId = "";
         column = "categories";
         category = Math.max(0, Math.min(i, Math.max(0, cats.length - 1)));
         option = 0;
+        if (pendingOption !== "") {              // spec 021: shell.openSystemAt(category, row)
+            focusOption(pendingOption);
+            pendingOption = "";
+        }
+    }
+    // spec 021 (contracts/janelinha.md): the focus on row `id` of the category shown (the card's footer, a click on
+    // the weather's dash). False when the category has no such row.
+    property string pendingOption: ""
+    function focusOption(id: string): bool {
+        const i = opts.findIndex(o => o.id === id);
+        if (i < 0)
+            return false;
+        column = "options";
+        option = i;
+        return true;
     }
 
     Keys.onPressed: event => {
@@ -335,6 +379,13 @@ FocusScope {
         event.accepted = true;
         if (askPane) {                           // spec 020: the dialog takes every key while shown
             secretDialog.handleKey(event);
+            return;
+        }
+        if (rowPaneObject) {                     // spec 021: a Top bar pane takes every key while open
+            if (!rowPaneObject.handleKey(event) && (k === Qt.Key_Escape || k === Qt.Key_Left)) {
+                Sounds.play("back");
+                closeRowPane();
+            }
             return;
         }
         if (column === "categories") {
@@ -439,6 +490,7 @@ FocusScope {
             option: opt ? opt.id : itemIndex >= 0 ? `item:${pane.rows[itemIndex]?.id ?? ""}` : null,
             pane: liveState(),                   // spec 020
             dialog: askPane ? secretDialog.dumpState() : null,
+            rowPane: rowPaneObject ? Object.assign({ pane: rowPane }, rowPaneObject.dumpState()) : null,   // spec 021
             keys: keys.map(k => `${k.key} ${k.label}`),
             card: { title: card.title, note: card.note, meta: card.meta },
             geometry: {
@@ -549,7 +601,7 @@ FocusScope {
             out.push({ key: S.keyLeftRight, label: S.change });
         else if (!dimmed && opt.type === "action")
             out.push({ key: S.keyEnter, label: String(opt.text ?? "") });
-        else if (!dimmed && opt.type === "multi")
+        else if (!dimmed && (opt.type === "multi" || opt.type === "pane"))   // spec 021: pane
             out.push({ key: S.keyEnter, label: S.open });
         out.push({ key: S.keyEsc, label: S.back });
         return out;

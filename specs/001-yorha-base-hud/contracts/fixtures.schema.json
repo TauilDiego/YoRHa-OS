@@ -964,6 +964,226 @@
           "description": "true = o backend responde erro (as 3 tentativas gastas)"
         }
       }
+    },
+    "tray": {
+      "type": "object",
+      "description": "spec 021: the tray (Tray.qml). With it nothing touches D-Bus and tray.json is not written.",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "active",
+                  "passive",
+                  "attention"
+                ]
+              },
+              "icon": {
+                "type": "string",
+                "description": "an icon theme name, or \"broken\""
+              },
+              "hasMenu": {
+                "type": "boolean"
+              },
+              "onlyMenu": {
+                "type": "boolean"
+              },
+              "menu": {
+                "type": "array"
+              },
+              "tooltipTitle": {
+                "type": "string"
+              },
+              "tooltipText": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "places": {
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "pinned",
+              "drawer",
+              "hidden"
+            ]
+          }
+        }
+      }
+    },
+    "weather": {
+      "type": "object",
+      "description": "spec 021: the weather (Weather.qml). With it no network Process is made (FR-069).",
+      "properties": {
+        "state": {
+          "enum": [
+            "off",
+            "locating",
+            "no-location",
+            "ok",
+            "stale",
+            "no-data"
+          ]
+        },
+        "reading": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "temp": {
+              "type": "number"
+            },
+            "unit": {
+              "enum": [
+                "C",
+                "F"
+              ]
+            },
+            "code": {
+              "type": "integer"
+            },
+            "isDay": {
+              "type": "boolean"
+            },
+            "feels": {
+              "type": "number"
+            },
+            "at": {
+              "type": "string"
+            },
+            "daily": {
+              "type": "array",
+              "maxItems": 4,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "integer"
+                  },
+                  "max": {
+                    "type": "number"
+                  },
+                  "min": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "location": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "results": {
+          "type": "array",
+          "maxItems": 10
+        }
+      }
+    },
+    "status": {
+      "type": "object",
+      "description": "spec 021: the status icons (BarStatus.qml). A missing device's key (bluetooth, battery null) = no icon.",
+      "properties": {
+        "network": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "enum": [
+                "wifi",
+                "off",
+                "airplane",
+                "disconnected",
+                "wired"
+              ]
+            },
+            "level": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3
+            },
+            "name": {
+              "type": "string"
+            }
+          }
+        },
+        "bluetooth": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "enum": [
+                "off",
+                "on",
+                "connected"
+              ]
+            },
+            "connected": {
+              "type": "string"
+            }
+          }
+        },
+        "sound": {
+          "type": "object",
+          "properties": {
+            "volume": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 150
+            },
+            "muted": {
+              "type": "boolean"
+            }
+          }
+        },
+        "battery": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "percent": {
+              "type": "number"
+            },
+            "charging": {
+              "type": "boolean"
+            },
+            "timeToEmpty": {
+              "type": "number"
+            }
+          }
+        },
+        "layouts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "awake",
+              "night"
+            ]
+          }
+        }
+      }
     }
   }
 }

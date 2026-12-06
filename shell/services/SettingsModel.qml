@@ -50,10 +50,14 @@ Singleton {
     property string watching: ""
     // spec 018 (FR-058): an action with "action": "pause-tab" opens the pause menu on its "tab" (shell.qml).
     signal openTab(string tab)
+    // spec 021 (contracts/catalogo.md): a "pane" row (Top bar › Tray apps, City) opens its pane on Enter; SettingsPage
+    // shows it (TrayAppsPane, CityPane). It has no value of its own: its text is a summary from Tray or Weather.
+    signal paneRequested(string catId, string optId, string pane)
+    readonly property var paneKinds: ["tray", "city"]
 
     // spec 013 (front C): "multi", a list of marks (value: the marked indices of `values`), bound to a
     // Settings key of type "layouts" by "setting"; its `ids` are the XKB layout names.
-    readonly property var types: ["toggle", "choice", "slider", "action", "info", "multi"]
+    readonly property var types: ["toggle", "choice", "slider", "action", "info", "multi", "pane"]
 
     // spec 019 (FR-045): the catalog without the rows this compositor can't do, and without a category
     // that lost them all. (A category with no rows of its own is only a test catalog's; it stays.)
@@ -320,7 +324,18 @@ Singleton {
             return String(opt.text ?? "");
         case "info":
             return String(resolve(opt).text ?? "");
+        case "pane":
+            return paneText(String(opt.pane ?? ""));
         }
+        return "";
+    }
+    // spec 021: a pane row's summary (the apps in the tray, the city or "Not set")
+    function paneText(pane: string): string {
+        const T = Strings.settings.topbar;
+        if (pane === "tray")
+            return Tray.known.length > 0 ? T.trayApps.arg(Tray.known.length) : T.trayAppsNone;
+        if (pane === "city")
+            return Weather.location?.mode === "city" && Weather.location?.name ? String(Weather.location.name) : T.cityNone;
         return "";
     }
 
@@ -509,6 +524,9 @@ Singleton {
                 Settings.setKey(Settings.keyOf(String(opt.clears)), "");
             busy = catId + "." + optId;
             busyTimer.restart();
+        } else if (opt.type === "pane") {
+            Sounds.play("confirm");
+            paneRequested(catId, optId, String(opt.pane));
         } else if (opt.type === "info") {
             // spec 017: a read-only row whose provider acts on Enter (Power › Lid closed copies the deep
             // sleep command, FR-049); the others do nothing.
@@ -596,6 +614,14 @@ Singleton {
                         return `${where}: ${problem}`;
                     continue;
                 }
+                // spec 021: a pane row names its pane and has no value or setting of its own
+                if (o.type === "pane") {
+                    if (!paneKinds.includes(o.pane) || o.setting !== undefined || o.value !== undefined || o.values !== undefined)
+                        return `${where}: a pane row names its pane (tray or city) and has no setting or value`;
+                    continue;
+                }
+                if (o.pane !== undefined)
+                    return `${where}: only a pane row names a pane`;
                 if (o.opens !== undefined && !(o.type === "action" && String(o.opens).startsWith("sys.")
                         && sysOf(String(o.opens)).src !== null))
                     return `${where}: opens is an action over a known provider`;

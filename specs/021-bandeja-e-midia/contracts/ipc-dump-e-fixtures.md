@@ -60,3 +60,10 @@ Com tudo fechado: `{ "kind": "", "exists": false }` (SC-011: nenhuma janelinha e
 
 `YORHA_WEATHER_URL`, `YORHA_GEOCODING_URL`, `YORHA_IPGEO_URLS`, `YORHA_WEATHER_SCALE`; `sni-test`, `weather-fake`, `ipgeo-fake`,
 `click-catcher` (ver quickstart).
+
+## Congelamento (06.12, frente 0)
+
+Congelado com o esqueleto. No esqueleto, `readings` e `log` ainda estão no `hud dump` (as checks antigas leem); saem com a frente A.
+`tray` também tem `fixture`; `weather` também tem `fixture`. As fixtures são só do domínio (o resto fica real), e as pastas
+`weather-8-shapes/` (14 arquivos, cada forma de dia e de noite, mais `minus-zero.json`) e `status-states/` (22 arquivos, um por estado
+da FR-010) estão em `shell/fixtures/`. `hud-default.json` inclui `status`, a bandeja de `tray-12` (sem os menus) e `weather-ok`.

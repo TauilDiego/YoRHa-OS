@@ -1,0 +1,17 @@
+{
+  "status": {
+    "network": {
+      "state": "wifi",
+      "level": 2,
+      "name": "YoRHa-Open"
+    },
+    "sound": {
+      "volume": 64,
+      "muted": false
+    },
+    "battery": null,
+    "layouts": [
+      "us"
+    ]
+  }
+}

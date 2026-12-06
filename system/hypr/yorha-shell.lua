@@ -120,3 +120,5 @@ hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl set 5%-"), { loc
 hl.layer_rule({ name = "yorha-notify-noanim", match = { namespace = "^yorha-notify$" }, no_anim = true })
 hl.layer_rule({ name = "yorha-osd-noanim", match = { namespace = "^yorha-osd$" }, no_anim = true })
 hl.layer_rule({ name = "yorha-popup-noanim", match = { namespace = "^yorha-popup$" }, no_anim = true })
+-- spec 021 (research R2, probe J4): the bar's popup card draws its own stem and triangles
+hl.layer_rule({ name = "yorha-bar-popup-noanim", match = { namespace = "^yorha-bar-popup$" }, no_anim = true })

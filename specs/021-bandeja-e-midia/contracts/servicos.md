@@ -69,3 +69,19 @@ POWER) usa os mesmos.
 ## `Popups`
 
 Ver [janelinha.md](janelinha.md).
+
+## Congelamento (06.12, frente 0)
+
+Congelado com os esqueletos (`Tray.qml`, `Weather.qml`, `BarStatus.qml`; caminho de fixture inteiro, caminho real vazio).
+Acréscimos que valem como contrato:
+
+- `Tray`: `fixture` (bool), `places` (o que foi gravado nesta sessão), `menuOf(id)` (o menu da fixture, `[{ id, text, separator,
+  check, checked, submenu, enabled }]`; `[]` no caminho real, onde o menu vem do `QsMenuOpener`), `dump()` (o `tray` do `hud dump`
+  sem as caixas). Com fixture, `setPlace` muda só a memória.
+- `Weather`: `fixture`, `enabled`, `units` (`C`/`F`), `mode` (`auto`/`city`), `roundTemp(t)` (−0 vira 0, FR-049), `iconOf(code,
+  isDay)` (as 8 formas do data-model), `dump()`. As funções devolvem texto (`"fixture"` com fixture; a frente D devolve `"ok"` ou o
+  erro).
+- `BarStatus`: `fixture`, `wheelStep` (5, pela P1), `order`, `categories` (ícone → categoria do SYSTEM). Cada ícone também tem
+  `popup` (o `kind` da 023 se registrado, senão `""`).
+- Ordem da cadeia de IP refeita pela sondagem W2: `ipwho.is` → `ipinfo.io` → `ipapi.co` (`research.md` R8).
+- UPower: `percentage` vem de 0 a 1 (sondagem E2).

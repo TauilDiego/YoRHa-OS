@@ -72,3 +72,19 @@ e o mesmo provedor `sys.*`. Mexer na janelinha muda o SYSTEM e vice-versa (FR-02
 ## IPC
 
 `yorha ipc popup toggle <kind>` / `open <kind>` / `close` / `dump`: abre no monitor focado, com `byKeyboard = true` (FR-017).
+
+## Congelamento (06.12, frente 0)
+
+Congelado com o esqueleto (`shell/services/Popups.qml`, `shell/popup/BarPopupLayer.qml`, `BarPopupCard.qml`,
+`shell/popup/contents/`). Acréscimos que o esqueleto trouxe e que valem como contrato:
+
+- `register(kind, spec)`: `spec` também aceita `order` (int, a ordem da barra na `ring`) e `ring: false` (fora da volta do Tab:
+  `traymenu`). `Registry.qml` registra `date` (sempre), `update` (`Updater.available`), `tray` (Tray On e algo na gaveta) e
+  `traymenu` (Tray On, fora da volta).
+- `menuItem` (string): com `kind` `traymenu`, o `id` do item (vem de `trigger` `tray:<id>`).
+- `openSystem(footer)` e o sinal `systemRequested(category, row)`: o rodapé e o traço do clima chamam `Popups.openSystem({ category,
+  row })`; o `shell.qml` liga o sinal a `shell.openSystemAt(category, row)` (o SYSTEM abre na categoria com o foco na linha).
+- `detail`: função posta pela camada (`() => ({ box, summary, rows, list, menu, loops })`), lida por `dump()`.
+- Conteúdo: a base `shell/popup/contents/PopupContent.qml` tem os membros da tabela acima (e `s`, `menu`); cada conteúdo é um
+  `PopupContent { … }`.
+- O esqueleto abre e fecha na hora (`phase` só `open`/`closed`); as outras fases e os tempos são da frente B.

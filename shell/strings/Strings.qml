@@ -170,6 +170,11 @@ Singleton {
         readonly property string done: "Done"
         // spec 019: the texts of the SYSTEM rows the system answers (Sys* providers, FileWins)
         readonly property SysStrings sys: SysStrings {}
+        // spec 021 (contracts/catalogo.md): SYSTEM › Top bar's texts that are not in the catalog JSON
+        readonly property var topbar: ({
+            trayApps: "%1 apps", trayAppsNone: "No apps yet", cityNone: "Not set", cityHint: "Type a city, then Enter.",
+            locationFound: "%1", locationAuto: "Finds your city from your IP, sent to a location service."
+        })
         // spec 017: SYSTEM › Power's rows of the lock screen, idle time and the lid
         readonly property PowerStrings power: PowerStrings {}
     }
@@ -922,4 +927,56 @@ Singleton {
         readonly property var kinds: ({ keyboard: "Keyboard", mouse: "Mouse", headset: "Headset", audio: "Speaker", phone: "Phone", gamepad: "Gamepad", other: "Device" })
     }
     // --- end spec 020 ----------------------------------------------------------------------------
+
+    // --- spec 021 (front 0, contracts/): the new bar, the popup card, the tray, the weather --------
+    // Final texts are reviewed at the junction; the fronts read these names.
+    readonly property var bar: ({
+        awake: "AWAKE",
+        night: "NIGHT",
+        charging: "+",
+        tips: {
+            wifi: "Wi-Fi · %1", wired: "Wired", noInternet: "No internet", wifiOff: "Wi-Fi is off", airplane: "Airplane mode",
+            btOff: "Bluetooth is off", btOn: "Bluetooth is on", btConnected: "Bluetooth · %1",
+            volume: "Volume %1%", muted: "Muted",
+            battery: "Battery %1%", batteryTime: "Battery %1% · %2", charging: "Charging %1%", chargingTime: "Charging %1% · full in %2",
+            layout: "Keyboard layout: %1"
+        },
+        hoursMinutes: "%1 h %2 min",
+        minutes: "%1 min"
+    })
+    readonly property var popup: ({
+        date: "DATE",
+        update: "UPDATE",
+        tray: "TRAY",
+        footerKey: "SYSTEM › %1",
+        setCity: "Set your city",
+        byIp: "by IP",
+        updated: "updated %1",
+        feels: "Feels like %1",
+        youHave: "You have %1.",
+        updateNow: "Update now",
+        notes: "Notes",
+        weekdays: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
+    })
+    readonly property var tray: ({
+        places: { pinned: "Pinned", drawer: "Drawer", hidden: "Hidden" },
+        noAnswer: "No answer from the app.",
+        empty: "No app is in the tray.",
+        notRunning: "not running"
+    })
+    readonly property var weather: ({
+        conditions: {
+            "clear-day": "Clear", "clear-night": "Clear", "few-clouds": "Partly cloudy", "cloudy": "Cloudy", "fog": "Fog",
+            "rain": "Rain", "snow": "Snow", "storm": "Thunderstorm"
+        },
+        locationNotFound: "Location not found.",
+        noData: "No weather data yet.",
+        updatedAgo: "Updated %1 h ago",
+        locating: "Finding your location…",
+        searching: "Searching…",
+        noResults: "No city found.",
+        saveFailed: "Could not save the city.",
+        credit: "Weather data by Open-Meteo.com (CC BY 4.0)."
+    })
+    // --- end spec 021 ------------------------------------------------------------------------------
 }
