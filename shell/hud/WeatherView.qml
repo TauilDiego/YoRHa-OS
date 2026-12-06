@@ -121,9 +121,13 @@ Item {
         onContainsMouseChanged: {
             if (containsMouse) {
                 tipTimer.restart();
+                // Open on: Hover (FR-018): DATE, only where the click opens it
+                if (root.wstate !== "locating" && root.wstate !== "no-location")
+                    Popups.hoverEnter("date", "clock", root.hud?.monitorName ?? "", null);
             } else {
                 tipTimer.stop();
                 tip.shown = false;
+                Popups.hoverLeave();
             }
         }
     }

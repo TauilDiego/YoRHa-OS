@@ -1,10 +1,10 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import Quickshell.Io
 import "../../ds"
 import "../../ds/primitives"
 import "../../ds/base"
+import "../../hud"
 import "../../services"
 import "../../strings"
 
@@ -14,8 +14,7 @@ import "../../strings"
 // no location (City without a city, Automatic that never found one) the weather part is the row `Set your city ▸`,
 // which opens SYSTEM › Top bar › City. Weather Off: the month only. The footer: the city ("by IP" from Automatic) and
 // "updated HH:mm", opening SYSTEM › Top bar › Location. Browsing months and events is the calendar feature's.
-// The forecast glyphs are front D's hud/WeatherGlyph.qml (properties `icon` and `s`), loaded when the file exists;
-// without it the day shows its condition's first letters.
+// The forecast glyphs are the bar's weather glyphs (hud/WeatherGlyph.qml), in the card's ink.
 PopupContent {
     id: root
 
@@ -89,22 +88,6 @@ PopupContent {
     }
 
     implicitHeight: column.y + column.implicitHeight + pad
-
-    // front D's glyph, when it is there
-    readonly property url glyphUrl: Qt.resolvedUrl("../../hud/WeatherGlyph.qml")
-    // front D's glyph is a type this file doesn't know: its properties are set by name, when it has them
-    function give(o: var, k: string, v: var): void {
-        if (o && k in o)
-            o[k] = v;
-    }
-    property bool glyphExists: false
-    readonly property bool glyphMissing: !glyphExists
-    FileView {
-        path: String(root.glyphUrl).replace(/^file:\/\//, "")
-        blockLoading: true
-        printErrors: false
-        onLoaded: root.glyphExists = true
-    }
 
     Column {
         id: column
@@ -239,22 +222,11 @@ PopupContent {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 width: Tokens.px(34, root.s)
                                 height: width
-                                Loader {
-                                    id: glyph
+                                WeatherGlyph {
                                     anchors.centerIn: parent
-                                    source: root.glyphExists ? root.glyphUrl : ""
-                                    onLoaded: {
-                                        root.give(item, "icon", Weather.iconOf(day.modelData.code, true));
-                                        root.give(item, "s", root.s);
-                                    }
-                                }
-                                Label {
-                                    anchors.centerIn: parent
-                                    visible: root.glyphMissing
-                                    s: root.s
-                                    role: "small"
+                                    size: Tokens.px(30, root.s)
+                                    icon: Weather.iconOf(day.modelData.code, true)
                                     color: Tokens.color.darkGray
-                                    text: String(Strings.weather.conditions[Weather.iconOf(day.modelData.code, true)] ?? "").slice(0, 3).toUpperCase()
                                 }
                             }
                             Label {

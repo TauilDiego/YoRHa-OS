@@ -74,7 +74,14 @@ Item {
         }
 
         // slot: tray (front C)
-        TrayArea { id: trayArea; hud: rightBlock.hud; anchors.verticalCenter: parent.verticalCenter }
+        // the open drawer may take what is left of trayRoom with the drawer closed, minus the gap its last icon
+        // keeps before the arrow (FR-005: the center block never moves nor gets covered)
+        TrayArea {
+            id: trayArea
+            hud: rightBlock.hud
+            room: Math.max(0, rightBlock.trayRoom - rightBlock.trayClosedWidth - gap)
+            anchors.verticalCenter: parent.verticalCenter
+        }
 
         // FR-015: ■ AWAKE (Never sleep) and ■ NIGHT (Night light on now), only when on
         Row {

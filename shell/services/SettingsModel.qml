@@ -134,6 +134,12 @@ Singleton {
     }
     function resolve(given: var): var {
         const opt = powerTexts(given);
+        // spec 021: a pane row's text is its summary (the apps in the tray, the city or "Not set")
+        if (opt?.type === "pane")
+            return Object.assign({}, opt, { text: paneText(String(opt.pane ?? "")) });
+        // spec 021 (FR-059): with Automatic, SYSTEM › Top bar › Location says where the weather was found
+        if (opt?.setting === "weather.location" && Weather.mode === "auto")
+            return Object.assign({}, opt, { desc: `${opt.desc ?? ""} ${locationLine()}` });
         // spec 019: what the provider says, never the catalog (FR-002). No values yet: one dash.
         if (String(opt?.setting ?? "").startsWith("sys.")) {
             const p = sysOf(opt.setting);
@@ -334,9 +340,16 @@ Singleton {
         const T = Strings.settings.topbar;
         if (pane === "tray")
             return Tray.known.length > 0 ? T.trayApps.arg(Tray.known.length) : T.trayAppsNone;
-        if (pane === "city")
-            return Weather.location?.mode === "city" && Weather.location?.name ? String(Weather.location.name) : T.cityNone;
+        if (pane === "city")                     // the city of City stays with Automatic too (FR-059)
+            return Weather.city ? Weather.placeName(Weather.city) : T.cityNone;
         return "";
+    }
+    // spec 021 (FR-059): the place Automatic found ("Found now: Porto Alegre, BR."), or why there is none
+    function locationLine(): string {
+        if (Weather.state === "locating")
+            return Strings.weather.locating;
+        const here = Weather.location ? Weather.placeName(Weather.location) : "";
+        return here !== "" ? Strings.settings.topbar.locationFound.arg(here) : Strings.weather.locationNotFound;
     }
 
     // spec 007: the stable id of a choice's value in use (its `ids`), "" without `ids`, without the
@@ -506,6 +519,12 @@ Singleton {
             set(catId, optId, !v);
             Sounds.play("change");               // spec 013, front D
         } else if (opt.type === "choice") {
+            // spec 021 (FR-059, contracts/catalogo.md): Enter on Location with Automatic looks again (←→ still change it)
+            if (opt.setting === "weather.location" && Weather.mode === "auto") {
+                if (Weather.locateAgain() === "ok")
+                    Sounds.play("confirm");
+                return false;
+            }
             const next = (v + 1) % resolve(opt).values.length;
             set(catId, optId, next);
             if (next !== v)                      // spec 019: one output only, nothing changed

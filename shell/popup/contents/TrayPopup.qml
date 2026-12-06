@@ -16,11 +16,6 @@ PopupContent {
     footer: ({ label: Strings.popup.footerKey.arg("Top bar"), category: "topbar", row: "tray-apps" })
 
     readonly property int padY: Tokens.px(12, s)
-    // The body's ceiling: under the bar, the band and the footer, down to the screen's bottom margin (the card does not
-    // hand it down yet: frente-c-pedidos.md).
-    property real maxBody: Math.max(Tokens.px(120, s), (Window.height > 0 ? Window.height : 768) - Settings.barHeight
-                                    - 2 * Tokens.px(Tokens.space.popupMargin, s) - Tokens.px(Tokens.space.popupGapBelow, s)
-                                    - Tokens.px(40 + 36, s) - 2 * padY)
 
     rows: list_.dumpRows()
     list: ({ items: list_.count, count: list_.count, first: list_.first, last: list_.last, cut: false, cutBottom: false, busy: false,
@@ -37,7 +32,7 @@ PopupContent {
         width: root.width
         visible: count > 0
         s: root.s
-        maxBody: root.maxBody
+        maxBody: Math.max(Tokens.px(120, root.s), root.maxBody - 2 * root.padY)     // the card's ceiling
         onMenuRequested: (id, row) => {
             const p = row.mapToItem(null, 0, 0);
             Popups.open("traymenu", "tray:" + id, Popups.screen, { x: Math.round(p.x), w: Math.round(row.width) }, Popups.byKeyboard);

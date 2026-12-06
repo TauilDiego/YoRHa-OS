@@ -22,6 +22,8 @@ Item {
     property var hud: null
     // px the open drawer's icons may take (set by the right block; < 0: measured here against the center block)
     property real room: -1
+    // the gallery (T098): 0 = drawn closed, 1 = drawn open, never touching Tray.drawerOpen; -1 = the bar's own drawer
+    property int forced: -1
 
     readonly property real s: hud?.s ?? 1
     readonly property int iconW: Tokens.px(Tokens.space.trayIcon, s)
@@ -35,7 +37,7 @@ Item {
     readonly property bool shown: Tray.enabled && anyLive
 
     // --- the drawer's state (per bar; Tray.drawerOpen is what the dump and IPC see) ----------------------
-    readonly property bool open: Tray.drawerOpen && (Tray.drawerScreen === "" || Tray.drawerScreen === screenName) && shown
+    readonly property bool open: forced >= 0 ? forced === 1 && shown : Tray.drawerOpen && (Tray.drawerScreen === "" || Tray.drawerScreen === screenName) && shown
     // a menu of one of the drawer's icons holds it open (FR-037)
     readonly property bool held: heldNow()
     function heldNow(): bool {
@@ -46,6 +48,8 @@ Item {
     readonly property bool hovering: arrowHover || drawerHover
 
     function setOpen(o: bool): void {
+        if (forced >= 0)
+            return;
         if (o) {
             measureRoom();
             Tray.drawerScreen = screenName;
@@ -149,18 +153,24 @@ Item {
     Component.onCompleted: {
         sync(drawerModel, drawerIds);
         sync(pinnedModel, pinnedIds);
+        if (forced >= 0)
+            openT = open ? 1 : 0;
     }
 
     // --- the drawer's motion ------------------------------------------------------------------------------
     readonly property real fullDrawerW: drawerModel.count > 0 ? drawerModel.count * pitch : 0
     property real openT: 0
     Component.onDestruction: {
-        if (Tray.drawerScreen === screenName) {
+        if (forced < 0 && Tray.drawerScreen === screenName) {
             Tray.drawerOpen = false;
             Tray.drawerScreen = "";
         }
     }
     function animateDrawer(): void {
+        if (forced >= 0) {
+            openT = open ? 1 : 0;
+            return;
+        }
         Tray.noteDrawer(open ? "openAt" : "closeAt");
         drawerAnim.stop();
         drawerAnim.to = open ? 1 : 0;
@@ -177,6 +187,8 @@ Item {
         property: "openT"
     }
     onOpenTChanged: {
+        if (forced >= 0)
+            return;
         if (openT >= 1 && open)
             Tray.noteDrawer("doneAt");
         else if (openT <= 0 && !open)
@@ -184,6 +196,8 @@ Item {
     }
 
     visible: shown
+    // the width with the drawer closed (the arrow and the pinned icons): what the bar's widthFit counts (FR-005)
+    readonly property real closedWidth: shown ? arrowItem.width + (pinnedModel.count > 0 ? pinnedModel.count * pitch : 0) : 0
     implicitWidth: shown ? Math.round(drawerBox.width) + arrowItem.width + (pinnedModel.count > 0 ? gap + pinnedModel.count * pitch - gap : 0) : 0
     implicitHeight: shown ? Math.max(iconW, arrowH) : 0
     width: implicitWidth

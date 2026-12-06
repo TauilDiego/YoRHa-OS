@@ -12,6 +12,7 @@ Item {
     property var list: null                      // { items, first, last, cut, cutBottom, busy } or null
     property var menu: null                      // traymenu: { state, depth }
     property var loops: []                       // loops kept alive while open (none in 021)
+    property real maxBody: 600                   // the most the body may take, set by the card (under the band, over the footer)
     function keys(event: var): bool { return false; }
     function enter(): void {}
     function leave(): void {}

@@ -1022,6 +1022,13 @@ ShellRoot {
             return "ok";
         }
         function drawer(open: bool): void { Tray.drawerOpen = open; }
+        // the app's menu of an item, on the focused screen, as from the keyboard (the junction's memory block)
+        function menu(id: string): string {
+            if (!Tray.byId[id])
+                return `error: no tray item ${id}`;
+            Popups.open("traymenu", "tray:" + id, Compositor.focusedScreen, null, true);
+            return Popups.kind === "traymenu" ? "ok" : "error: the menu is not available";
+        }
     }
     IpcHandler {
         target: "weather"

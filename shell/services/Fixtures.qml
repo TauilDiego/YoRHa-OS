@@ -70,6 +70,8 @@ Singleton {
         id: file
         path: root.source
         printErrors: false
+        // spec 021 (junction, FR-069): read at once (the services also wait while `source` is named and not read yet)
+        blockLoading: true
         watchChanges: true
         onFileChanged: reload()
     }

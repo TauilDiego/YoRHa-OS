@@ -173,7 +173,8 @@ Singleton {
         // spec 021 (contracts/catalogo.md): SYSTEM › Top bar's texts that are not in the catalog JSON
         readonly property var topbar: ({
             trayApps: "%1 apps", trayAppsNone: "No apps yet", cityNone: "Not set", cityHint: "Type a city, then Enter.",
-            locationFound: "%1", locationAuto: "Finds your city from your IP, sent to a location service."
+            locationFound: "Found now: %1.", locationAuto: "Finds your city from your IP, sent to a location service.",
+            search: "Search", locateAgain: "Locate again"
         })
         // spec 017: SYSTEM › Power's rows of the lock screen, idle time and the lid
         readonly property PowerStrings power: PowerStrings {}
@@ -628,9 +629,6 @@ Singleton {
         readonly property string micOn: "MIC ON"
         readonly property string micOff: "MIC OFF"
         readonly property string brightness: "BRIGHTNESS"
-        // the top bar's counter
-        readonly property string counterLog: "LOG"
-        readonly property string counterDnd: "DND"
         // the system's voice (FR-003)
         readonly property var voices: ({ relay: "Relay 01", yorhaos: Product.pretty, system: "System" })
         readonly property string serverMissing: "Notification server unavailable"
@@ -654,7 +652,7 @@ Singleton {
             fullscreen: ["Hold", "Show"]
         })
         readonly property var prefDescs: ({
-            dnd: "Keeps transmissions off the screen. Critical ones still show, and everything waits in the text log. The top bar shows DND and the unread count. Default: Off.",
+            dnd: "Keeps transmissions off the screen. Critical ones still show, and everything waits in the text log. Default: Off.",
             position: "Where transmissions appear. Corner: under the top bar, on the right. Top band: full-width bands under the bar. Subtitle: centered at the bottom, like the Pod's lines. Default: Corner.",
             osdPosition: "Where the volume, microphone and brightness display appears: centered at the bottom, or under the top bar. Default: Bottom.",
             voice: "The name " + Product.pretty + " speaks with in its own messages. Apps keep their own names. Default: Relay 01.",
@@ -975,6 +973,7 @@ Singleton {
         locating: "Finding your location…",
         searching: "Searching…",
         noResults: "No city found.",
+        searchFailed: "Could not reach the city search.",
         saveFailed: "Could not save the city.",
         credit: "Weather data by Open-Meteo.com (CC BY 4.0)."
     })

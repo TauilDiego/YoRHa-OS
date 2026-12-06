@@ -260,7 +260,7 @@ QtObject {
                         { key: Strings.settings.keyEnter, label: Strings.settings.choose },
                         { key: Strings.settings.keyEsc, label: Strings.settings.close }
                     ] : [
-                        { key: Strings.settings.keyEnter, label: Strings.settings.topbar.search ?? Strings.weather.searching.replace("…", "") },
+                        { key: Strings.settings.keyEnter, label: Strings.settings.topbar.search },
                         { key: Strings.settings.keyEsc, label: Strings.settings.close }
                     ]
                 }

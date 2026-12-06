@@ -23,7 +23,8 @@ import "../../strings"
 PopupContent {
     id: root
 
-    readonly property string itemId: Popups.menuItem
+    property string forItem: ""                  // the gallery: this item's menu, never talking to Popups
+    readonly property string itemId: forItem !== "" ? forItem : Popups.menuItem
     readonly property var entry: Tray.byId[itemId] ?? null
     title: ""
     wide: 460
@@ -110,7 +111,7 @@ PopupContent {
         noAnswer = false;
         openedAt = Date.now();
     }
-    onEntryChanged: if (!entry && itemId !== "") Popups.closeNow()      // the app left: no menu on nothing
+    onEntryChanged: if (!entry && itemId !== "" && forItem === "") Popups.closeNow()      // the app left: no menu on nothing
     onItemIdChanged: reset()
     Component.onCompleted: reset()
     function reset(): void {
@@ -240,9 +241,7 @@ PopupContent {
     function heightOf(i: int): int {
         return rowsAll[i]?.separator ? sepH : rowH + rowGap;
     }
-    // The body's ceiling: under the bar, down to the screen's bottom margin (the card does not hand it down yet).
-    property real maxBody: Math.max(rowH * 3, (Window.height > 0 ? Window.height : 768) - Settings.barHeight
-                                    - 2 * Tokens.px(Tokens.space.popupMargin, s) - Tokens.px(Tokens.space.popupGapBelow, s))
+    // The body's ceiling is the card's `maxBody` (under the bar, down to the screen's bottom margin).
     property int scrollFirst: 0
     // rows that fit from `first` on
     function fitFrom(first: int): int {

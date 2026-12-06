@@ -85,3 +85,18 @@ Acréscimos que valem como contrato:
   `popup` (o `kind` da 023 se registrado, senão `""`).
 - Ordem da cadeia de IP refeita pela sondagem W2: `ipwho.is` → `ipinfo.io` → `ipapi.co` (`research.md` R8).
 - UPower: `percentage` vem de 0 a 1 (sondagem E2).
+
+## Acréscimos das frentes, registrados na junção (06.12)
+
+- `Compositor.keyboardLayoutIndex` (frente A): o índice do layout ativo do teclado principal (`hyprctl devices -j`,
+  `active_layout_index`), relido nos eventos `activelayout` e `configreloaded`.
+- `Network.real.wired` (frente A): o cabo vem do carrier do sysfs quando conhecido (sonda E1) e `connected` exige cabo; um
+  `ip -o monitor link` (só fora de fixture) pede uma releitura a cada linha.
+- `Tray` (frente C): `drawerScreen` (a barra cuja gaveta está aberta; `""` = todas, o IPC), `tip` (`{ id, title, text, screen }`),
+  `drawn` (id → `ink` | `color` | `fallback`), `drawerTimes`, `writeError`, `noteDrawn()`, `noteDrawer()`. A `TrayArea` dá
+  `closedWidth` (a largura com a gaveta fechada, a que o `widthFit` conta), `room` (posto pelo `HudRight`: o que sobra do
+  `trayRoom` com a gaveta fechada, FR-005), `forced` (a galeria), `drawnOf(id)` e `tipDump()`.
+- `Weather` (frente D): `city` (a cidade guardada de City, também com Automatic), `placeName(l)` ("Porto Alegre, BR"),
+  `ageHours()`, `reading.atMs`; as funções devolvem `"ok"`, `"fixture"`, `"off"`, `"empty"`, `"busy"`, `"not automatic"`,
+  `"no location"`, `"no such result"`. A cadeia de IP ficou `ipwho.is` → `ipinfo.io`: o `ipapi.co` saiu (research R8).
+- `Telemetry.qml` saiu (R11), com a linha do `qmldir`.

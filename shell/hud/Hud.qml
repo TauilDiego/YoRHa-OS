@@ -148,7 +148,7 @@ PanelWindow {
             tray: Object.assign({ arrow: right.tray.arrowBox ? right.tray.arrowBox() : null, attentionMark: Tray.attention,
                                   drawerShown: right.tray.shownIds ? right.tray.shownIds() : [] }, Tray.dump(),
                                 { items: Tray.items.map(i => ({ id: i.id, title: i.title, status: i.status, place: i.place,
-                                                                drawn: Tray.iconsInk ? "ink" : "color",
+                                                                drawn: Tray.drawn[i.id] ?? (Tray.iconsInk ? "ink" : "color"),
                                                                 box: right.tray.boxOfItem ? right.tray.boxOfItem(i.id) : null })) }),
             weather: Object.assign(Weather.dump(), { box: center.weather.visible ? boxOf(center.weather) : null }),
             popupOpen: Popups.kind

@@ -18,8 +18,8 @@
       "about": "Where the sound goes and how loud it is.",
       "options": [
         {"id": "output", "label": "Output", "type": "choice", "desc": "The device that plays the sound.", "setting": "sys.audio.output"},
-        {"id": "volume", "label": "Volume", "type": "slider", "desc": "Output volume. The top bar shows it as VOL.", "setting": "sys.audio.volume", "step": 2},
-        {"id": "mute", "label": "Mute", "type": "toggle", "desc": "Silences the output in use. The top bar shows MUTE.", "setting": "sys.audio.mute"},
+        {"id": "volume", "label": "Volume", "type": "slider", "desc": "Output volume. The wheel on the top bar's sound icon changes it too.", "setting": "sys.audio.volume", "step": 2},
+        {"id": "mute", "label": "Mute", "type": "toggle", "desc": "Silences the output in use. A right click on the top bar's sound icon does it too.", "setting": "sys.audio.mute"},
         {"id": "mic", "label": "Microphone", "type": "slider", "desc": "Input level of the active microphone.", "setting": "sys.audio.mic", "step": 5},
         {"id": "ui-sounds", "label": "Interface sounds", "type": "toggle", "setting": "sound.ui", "desc": "Short sounds when you move through menus and confirm. The sound of the desktop opening after login follows Boot and login sounds.", "value": true, "default": true},
         {"id": "ui-volume", "label": "Interface volume", "type": "slider", "setting": "sound.volume", "desc": "How loud the interface sounds are, on top of the system volume. The system volume and Mute still apply.", "value": 40, "default": 40, "step": 5},
@@ -89,7 +89,8 @@
         {"id": "weather", "label": "Weather", "type": "toggle", "setting": "weather.enabled", "key": "weather", "desc": "Shows the weather next to the clock. Weather data by Open-Meteo.com (CC BY 4.0).", "value": true, "default": true},
         {"id": "location", "label": "Location", "type": "choice", "setting": "weather.location", "needs": "weather", "desc": "Automatic finds your city from your IP, sent to a location service. City uses the one you choose below.", "values": ["Automatic", "City"], "value": 0, "default": 0},
         {"id": "city", "label": "City", "type": "pane", "pane": "city", "needs": "weather", "desc": "The city whose weather the bar shows, found by name. Enter opens the search."},
-        {"id": "units", "label": "Units", "type": "choice", "setting": "weather.units", "needs": "weather", "desc": "Celsius or Fahrenheit, in the bar and in the weather window.", "values": ["°C", "°F"], "value": 0, "default": 0}
+        {"id": "units", "label": "Units", "type": "choice", "setting": "weather.units", "needs": "weather", "desc": "Celsius or Fahrenheit, in the bar and in the weather window.", "values": ["°C", "°F"], "value": 0, "default": 0},
+        {"id": "weather-credit", "label": "Weather data", "type": "info", "needs": "weather", "text": "Open-Meteo.com", "desc": "Weather data by Open-Meteo.com (CC BY 4.0)."}
       ]
     },
     {
@@ -118,7 +119,7 @@
       "id": "power", "label": "Power",
       "about": "Battery, profile, idle time, the lid and the lock screen.",
       "options": [
-        {"id": "battery", "label": "Battery", "type": "info", "setting": "sys.power.battery", "desc": "Charge of the internal battery. The top bar shows it as BAT."},
+        {"id": "battery", "label": "Battery", "type": "info", "setting": "sys.power.battery", "desc": "Charge of the internal battery, and the time left when the system knows it. The top bar shows it next to the battery icon."},
         {"id": "profile", "label": "Profile", "type": "choice", "setting": "sys.power.profile", "desc": "Trades speed for battery life. power-profiles-daemon keeps the choice; only the profiles this machine has are listed."},
         {"id": "screen-off", "label": "Screen off after", "type": "choice", "setting": "power.screenOff", "requires": "screenPower", "otherTool": "idle", "desc": "Idle time before the screen turns off. Any key or mouse motion turns it back on.", "values": ["1 min", "2 min", "5 min", "10 min", "15 min", "30 min", "Never"], "value": 2, "default": 2},
         {"id": "lock-after", "label": "Lock after", "type": "choice", "setting": "power.lockAfter", "requires": "sessionLock", "otherTool": "idle", "desc": "Idle time before the session locks. The screen dims 10 seconds before, and moving the mouse or pressing a key stays.", "values": ["1 min", "2 min", "5 min", "10 min", "15 min", "30 min", "Never"], "value": 2, "default": 2},

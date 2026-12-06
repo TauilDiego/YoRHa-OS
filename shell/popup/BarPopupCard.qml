@@ -579,8 +579,10 @@ Item {
                     onLoaded: {
                         body.scrollY = 0;
                         const c = item as PopupContent;
-                        if (c)
+                        if (c) {
                             c.s = Qt.binding(() => root.s);
+                            c.maxBody = Qt.binding(() => Math.max(0, root.maxH - root.bandH - root.footH));
+                        }
                     }
                 }
                 WheelHandler {

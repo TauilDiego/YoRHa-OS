@@ -523,7 +523,7 @@ Singleton {
         function searchDone(j: var, data: var, reason: string): void {
             root.searching = false;
             if (reason !== "") {
-                root.lastError = Strings.weather.searchFailed ?? Strings.weather.noResults;
+                root.lastError = Strings.weather.searchFailed;
                 return;
             }
             const list = Array.isArray(data?.results) ? data.results : [];

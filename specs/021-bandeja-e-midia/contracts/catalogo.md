@@ -31,8 +31,9 @@ as chaves não mudam (FR-068). O `settings.schema.json` da 003 ganha o tipo `pan
 Congelado com o catálogo do esqueleto (`shell/fixtures/settings-default.json`, `Settings.keys`, `SettingsModel` com o tipo `pane`,
 os ganchos `TrayAppsPane`/`CityPane` no `SettingsPage`). Diferenças do quadro acima que valem como contrato:
 
-- O crédito do Open-Meteo fica na descrição da linha Weather (e a de Units diz "Celsius or Fahrenheit…"); a frente D decide se ele
-  vira uma linha `info` própria.
+- O crédito do Open-Meteo fica na descrição da linha Weather (e a de Units diz "Celsius or Fahrenheit…"). **Junção (decisão da
+  frente D):** também uma linha `info` própria no fim da Top bar, `weather-credit` ("Weather data", texto "Open-Meteo.com",
+  descrição "Weather data by Open-Meteo.com (CC BY 4.0).", `needs: "weather"`): a Top bar tem 14 linhas.
 - `needs` usa os `key` `tray` e `weather` (mensagens "Turn on Tray first.", "Turn on Weather first.").
 - Linha `pane`: sem `setting` nem valor; o texto da linha é o resumo (`Strings.settings.topbar`: "%1 apps" / "Not set" / a cidade).
   Enter emite `SettingsModel.paneRequested(cat, opt, pane)` e o `SettingsPage` abre o painel (`rowPane`); com ele aberto, o painel
@@ -41,3 +42,13 @@ os ganchos `TrayAppsPane`/`CityPane` no `SettingsPage`). Diferenças do quadro a
 - As descrições de Sound › Volume, Sound › Mute e Power › Battery que citam a barra (VOL, MUTE, BAT) mudam com a frente A, quando
   as leituras saem (FR-015); no esqueleto elas continuam.
 - `settings openAt <categoria> <linha>` abre o SYSTEM na categoria com o foco na linha (`""` = nas categorias).
+
+## Acréscimos da junção (06.12)
+
+- A linha `pane` mostra o resumo como texto (`SettingsModel.resolve` põe `text`).
+- Location com Automatic: a descrição termina com o lugar achado ("Found now: Porto Alegre, BR." / "Location not found." /
+  "Finding your location…") e o Enter procura de novo (`Weather.locateAgain()`, rodapé "Enter Locate again"); ←→ seguem trocando.
+- City (`paneText`): a cidade guardada de City, também com Automatic (FR-059).
+- Tray apps: as linhas dos apps (`TrayAppRows`) aparecem sob três linhas da página (a do cursor à vista), até o rodapé; o rodapé
+  diz ↑↓ Select, ←→ Change, Esc Back. City: a janelinha do painel é desenhada sobre a página (`host`).
+- Textos que saíram de citar a barra: Sound › Volume e Mute, Power › Battery, a ajuda do Do not disturb (FR-015).

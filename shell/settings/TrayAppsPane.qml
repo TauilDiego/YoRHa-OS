@@ -9,8 +9,7 @@ import "../strings"
 // (running, and the hidden ones kept in tray.json), each Pinned / Drawer / Hidden, written to Tray.setPlace: the same
 // rows as the TRAY card. While open it takes the keys: ↑↓ move, ←→ change the place, Enter activates the app; Esc and ←
 // at the first place are handed back (SettingsPage closes the pane).
-// SettingsPage draws nothing for it yet: `view` is the list to put under the rows (TrayAppRows, bound to this object's
-// cursor), for the junction to place (frente-c-pedidos.md).
+// SettingsPage puts `view` (TrayAppRows, in step with this object's cursor) under the page's rows while it is open.
 QtObject {
     id: root
 
@@ -63,9 +62,15 @@ QtObject {
     // The list to draw under SYSTEM › Top bar's rows while the pane is open (the junction places it).
     readonly property Component view: Component {
         TrayAppRows {
-            cursor: root.current
+            id: rowsView
             focused: root.active
             onCursorChanged: root.current = cursor
+            // the keys move the pane's cursor; the pointer and the wheel move the rows' (a Binding: both stay in step)
+            Binding {
+                target: rowsView
+                property: "cursor"
+                value: root.current
+            }
         }
     }
 }

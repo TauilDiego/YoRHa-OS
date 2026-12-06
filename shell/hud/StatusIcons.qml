@@ -176,11 +176,18 @@ Row {
             cursorShape: Qt.PointingHandCursor
             property real wheelSum: 0
             onContainsMouseChanged: {
-                if (containsMouse)
+                if (containsMouse) {
                     tipTimer.restart();
-                else {
+                    // Open on: Hover (FR-018): only an icon whose popup exists (spec 023 registers them)
+                    const e = icon.entry;
+                    if (e && e.popup !== "" && Popups.avail(e.popup)) {
+                        const p = icon.mapToItem(null, 0, 0);
+                        Popups.hoverEnter(e.popup, "status:" + icon.kind, icon.hud?.monitorName ?? "", { x: Math.round(p.x), w: Math.round(icon.width) });
+                    }
+                } else {
                     tipTimer.stop();
                     tip.active = false;
+                    Popups.hoverLeave();
                 }
             }
             onPressed: {

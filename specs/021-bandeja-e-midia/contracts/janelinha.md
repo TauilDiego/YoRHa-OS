@@ -88,3 +88,27 @@ Congelado com o esqueleto (`shell/services/Popups.qml`, `shell/popup/BarPopupLay
 - Conteúdo: a base `shell/popup/contents/PopupContent.qml` tem os membros da tabela acima (e `s`, `menu`); cada conteúdo é um
   `PopupContent { … }`.
 - O esqueleto abre e fecha na hora (`phase` só `open`/`closed`); as outras fases e os tempos são da frente B.
+
+## Acréscimos das frentes, registrados na junção (06.12)
+
+Só acréscimos; nada do congelado mudou de nome nem de sentido.
+
+- `Popups` (frente B): `serial` (conta aberturas e trocas), `at` e `closingAt` (ms do relógio do processo em que a última
+  abertura/troca e o último fechamento começaram), `pending` (troca pedida durante a abertura), `anchors` (onde cada gatilho foi
+  clicado, por tela: `"<trigger>@<tela>"` → `{ x, w }`; a volta do Tab usa e, sem registro, centra), `quick` (`Tokens.instant` ou
+  Popup pace Direct), `openOn`/`triangles`/`pace` (as chaves da Top bar), `advance(from, to)` (o cartão diz que uma fase acabou),
+  `hoverEnter(kind, trigger, tela, anchor)`/`hoverLeave()`/`cardHover(dentro)` (Open on: Hover; com Click não fazem nada).
+- `toggle` do `traymenu`: o mesmo ícone fecha, outro ícone troca.
+- Gatilhos com hover (junção): relógio e clima (DATE), ícones de estado com janelinha registrada (a 023), selo UPDATE. A bandeja
+  fica de fora: o hover da setinha já abre a gaveta, e o do ícone mostra a dica.
+- `Registry`: `tray` existe com Tray On e algum app vivo na bandeja (só fixados ou só ocultos também: a setinha continua e abre a
+  TRAY; frente C).
+- `PopupContent.maxBody` (junção, pedido da C): a altura que sobra pro corpo (a tela menos a barra, as margens, a faixa e o
+  rodapé); o cartão põe e o conteúdo se limita a ela (`TrayMenu`, `TrayPopup`/`TrayAppRows`).
+- `TrayMenu.forItem` (junção): o menu de um item sem passar pelo `Popups` (a galeria).
+- **Teclado e máscara da camada (frente B, 0.56.2):** uma camada com teclado `Exclusive` recebe todo clique de todas as telas e a
+  máscara não deixa a faixa da barra de fora. A janela da janelinha começa sob a barra (margem de cima inteira, em px lógicos e
+  físicos), sem máscara, e o teclado é `Exclusive` por 150 ms depois de cada abertura ou troca e `OnDemand` depois (o Hyprland
+  mantém o teclado na camada: o Esc segue fechando sem clicar antes). A placa do gatilho fica logo abaixo da borda da barra.
+- Submenu do app (frente C): abre **no lugar** do menu, com uma primeira linha `◂ <nome>` que volta (← também), e não ao lado
+  (uma janelinha por vez; decisão do dono na página da junção).

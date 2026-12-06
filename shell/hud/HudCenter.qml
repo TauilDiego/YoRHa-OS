@@ -86,7 +86,11 @@ Item {
         MouseArea {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
+            hoverEnabled: true
             onClicked: Popups.toggle("date", "clock", center.hud?.monitorName ?? "", null)
+            // Open on: Hover (FR-018); with Click both calls do nothing
+            onContainsMouseChanged: containsMouse ? Popups.hoverEnter("date", "clock", center.hud?.monitorName ?? "", null)
+                                                  : Popups.hoverLeave()
         }
     }
 

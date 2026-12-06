@@ -60,7 +60,9 @@ Singleton {
     }
 
     // The live SystemTrayItems (no Passive). Never touched under a fixture.
-    readonly property var liveItems: fixture ? [] : SystemTray.items.values.filter(i => i && i.id !== "" && i.status !== Status.Passive)
+    // (also while a fixture named at startup is still being read: SystemTray read once makes the shell the watcher, FR-069)
+    readonly property bool fixturePending: Fixtures.source !== "" && !Fixtures.active
+    readonly property var liveItems: fixture || fixturePending ? [] : SystemTray.items.values.filter(i => i && i.id !== "" && i.status !== Status.Passive)
 
     function placeOf(id: string): string {
         const p = placeOfId[id];

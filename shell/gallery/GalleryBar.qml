@@ -4,11 +4,16 @@ import QtQuick
 import "../ds"
 import "../ds/primitives"
 import "../hud"
+import "../popup/contents"
+import "../services"
 
 // The gallery's page 8 (spec 021, front A, T068): every state of the bar's status glyphs (FR-010), at the bar's size and
 // at three times it, in ink on paper, in the light ink of a selected icon on the ink plate, and in Bar contrast High's
 // darker ink. The captions are the data names (kind · state · level), not product text. The bar itself at 1366, 1920,
 // 2048 and 2560 is in the lab's screenshots (lab/021/block-layout.sh: layout-<width>), from the real bar.
+// Under the glyphs (T098), the tray with what it holds now (a fixture or the real apps): the drawer closed and open (the
+// real TrayArea, held still: it never touches the bar's drawer) and the menu of the first app that has one, as the card
+// shows it.
 Rectangle {
     id: root
 
@@ -99,6 +104,81 @@ Rectangle {
                     color: Tokens.color.darkGray
                     text: `${cell.modelData.kind} · ${cell.modelData.state}${cell.modelData.level >= 0 ? " · " + cell.modelData.level : ""}`
                 }
+            }
+        }
+    }
+
+    // --- T098: the tray, closed and open, and an app's menu -------------------------------------------------
+    // the bar's look for the TrayArea, at the bar's scale, in the plain ink
+    QtObject {
+        id: barLook
+        readonly property real s: root.s * 0.7021
+        readonly property string monitorName: ""
+        readonly property real tone: 0
+        readonly property var contentItem: null
+        readonly property real width: 0
+        function ink(role: string): color {
+            return Tokens.hudColorAt(role, 0, false);
+        }
+    }
+    readonly property string menuItem: Tray.items.find(i => i.live && i.hasMenu)?.id ?? ""
+
+    Row {
+        x: root.u(Tokens.space.pageMarginH)
+        y: root.u(770)
+        spacing: root.u(60)
+
+        Repeater {
+            model: [{ caption: "tray · drawer closed", forced: 0 }, { caption: "tray · drawer open", forced: 1 }]
+            Column {
+                id: trayCell
+                required property var modelData
+                spacing: root.u(10)
+                Rectangle {
+                    width: Math.max(root.u(120), trayArea.width + 2 * root.u(16))
+                    height: trayArea.height + 2 * root.u(16)
+                    color: Tokens.color.darkYellow
+                    border.width: Tokens.hair(1, root.dpr)
+                    border.color: Tokens.color.mediumGray
+                    TrayArea {
+                        id: trayArea
+                        anchors.right: parent.right
+                        anchors.rightMargin: root.u(16)
+                        anchors.verticalCenter: parent.verticalCenter
+                        enabled: false
+                        hud: barLook
+                        room: root.u(900)
+                        forced: trayCell.modelData.forced
+                    }
+                }
+                Label {
+                    s: root.s
+                    role: "small"
+                    color: Tokens.color.darkGray
+                    text: trayCell.modelData.caption
+                }
+            }
+        }
+        Column {
+            spacing: root.u(10)
+            visible: root.menuItem !== ""
+            Rectangle {
+                width: root.u(460) * 0.7021
+                height: Math.min(appMenu.implicitHeight, root.u(220))
+                color: Tokens.color.lightYellow
+                clip: true
+                TrayMenu {
+                    id: appMenu
+                    forItem: root.menuItem
+                    s: root.s * 0.7021
+                    maxBody: root.u(220)
+                }
+            }
+            Label {
+                s: root.s
+                role: "small"
+                color: Tokens.color.darkGray
+                text: `tray · menu of ${root.menuItem}`
             }
         }
     }

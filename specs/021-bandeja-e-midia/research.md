@@ -72,6 +72,13 @@ teclado preso. J4: a camada nasce no `LazyLoader` em ≤ 68 ms (escala 1) e ≤ 
 nova): regra `yorha-bar-popup-noanim`, já no `yorha-shell.lua`. J2: o cartão fecha no mesmo instante do `Lock.covering` e nenhum
 quadro mostra os dois. J3 (meio-triângulos) ficou inconclusiva na sonda; a frente B mede com o cartão real.
 
+**Revisto pela frente B (06.12, J1 só tinha rodado na 0.57):** na 0.56.2 uma camada com teclado `Exclusive` recebe todo clique
+de todas as telas (os de fora dela se perdem) e a máscara não deixa a faixa da barra de fora: o clique num gatilho fechava a
+janelinha em vez de trocar, o Hover não abria e o clique na outra tela não fechava nem chegava ao app (FR-021). Ficou assim: a
+janela começa sob a barra (margem de cima inteira em px lógicos e físicos), sem máscara; o teclado é `Exclusive` por 150 ms depois
+de cada abertura ou troca e `OnDemand` depois (o Hyprland mantém o teclado na camada, então o Esc segue fechando sem clicar antes);
+a placa do gatilho fica logo abaixo da borda da barra. O menu de pausa usa `Exclusive` em tela cheia e não sofre disso.
+
 ## R3. A bandeja no Quickshell (FR-025 a FR-034)
 
 **O que a spec leu (0.3.2):** `SystemTray.items` com `id`, `title`, `status`, `category`, `icon`, `tooltipTitle`,
