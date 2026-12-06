@@ -5,8 +5,9 @@
 **Input**: `specs/021-bandeja-e-midia/spec.md` (aprovada pelo dono em 03.12: "specs têm minha aprovação. depois de usar no dia a
 dia eu vejo ajustes")
 
-**Status**: rascunho do plano; aguarda a aprovação do dono (princípio V). O `tasks.md` só sai depois dela. Código só depois da
-0.1.0 (regra "release primeiro"); as sondagens da frente 0 podem rodar antes, só no lab.
+**Status**: aprovado. Em 06.12 o dono disse "segue os planos de implementação": as perguntas P1–P4 ficam decididas pela
+recomendação (ver "Lacunas e perguntas pro dono"), revisáveis por ele. [tasks.md](tasks.md) gerado em 06.12. Código só depois da
+0.1.0 (regra "release primeiro"); a frente 0 (sondagens e esqueletos) pode rodar antes, só no lab.
 
 ## Summary
 
@@ -329,6 +330,10 @@ Automatic e pelo City; volume, rede e bateria pelos ícones no notebook e na tel
 
 Nenhuma bloqueia o plano. As que mudam o que se constrói estão na lista abaixo, com a recomendação; as outras o plano resolve
 como dito.
+
+**P1 a P4: decidido pela recomendação em 06.12, revisável pelo dono** ("segue os planos de implementação"): P1 volume de 5 na roda
+e nas janelinhas, 2 no SYSTEM e nas teclas; P2 a OSD da 008 aparece na roda; P3 clique no `US` abre SYSTEM › Keyboard e fica fora
+da volta do Tab; P4 nenhuma tecla nova, só `yorha ipc popup toggle <kind>` documentado no README.
 
 | # | Assunto | Recomendação |
 |---|---|---|
