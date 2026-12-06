@@ -128,20 +128,32 @@ PopupContent {
         const r = rowsAll[i];
         if (!r || !r.sub || !r.enabled || stack.length >= 3)       // three levels deep at most
             return;
-        stack = stack.concat([Tray.fixture ? { items: r.ref.submenu, label: r.text } : { handle: r.ref, label: r.text }]);
+        pendingFrom = -1;
+        stack = stack.concat([Tray.fixture ? { items: r.ref.submenu, label: r.text, from: i } : { handle: r.ref, label: r.text, from: i }]);
         restartWait();
         cursor = -1;
         scrollFirst = 0;
         Qt.callLater(() => { if (root.cursor < 0) root.cursor = root.firstRow(); });
     }
+    property int pendingFrom: -1                 // the row to come back to once the parent's rows are there
+    function takeFrom(): void {
+        if (pendingFrom >= 0 && selectable(pendingFrom)) {
+            cursor = pendingFrom;
+            pendingFrom = -1;
+            follow();
+        } else if (cursor < 0)
+            cursor = firstRow();
+    }
     function back(): bool {
         if (stack.length <= 1)
             return false;
+        const from = stack[stack.length - 1].from ?? -1;  // back on the row that opened the submenu
         stack = stack.slice(0, stack.length - 1);
         restartWait();
         cursor = -1;
         scrollFirst = 0;
-        Qt.callLater(() => { if (root.cursor < 0) root.cursor = root.firstRow(); });
+        pendingFrom = from;
+        Qt.callLater(() => root.takeFrom());
         return true;
     }
     function choose(i: int): void {
@@ -184,6 +196,11 @@ PopupContent {
         return n > 0 ? n : nextSelectable(-1, 1);
     }
     onRowsAllChanged: {
+        if (pendingFrom >= 0 && selectable(pendingFrom)) {
+            takeFrom();
+            clampScroll();
+            return;
+        }
         if (cursor >= rowsAll.length || (cursor >= 0 && !selectable(cursor)) || (cursor <= 0 && depth > 1))
             cursor = firstRow();
         if (cursor < 0 && rowsAll.length > 0)
