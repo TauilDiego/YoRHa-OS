@@ -133,6 +133,15 @@ QtObject {
         Item {
             id: win
             readonly property alias list: results
+            Connections {
+                target: root
+                function onRowsChanged(): void {
+                    Qt.callLater(() => {
+                        results.rows = root.rows;
+                        results.list.sync();
+                    });
+                }
+            }
             anchors.fill: parent
             z: 50
             function u(v: real): int {
@@ -220,8 +229,11 @@ QtObject {
                     height: fitHeight(win.u(5 * 66 + 40))
                     s: root.s
                     caption: root.searchedFor
-                    setKey: "city:" + root.searchedFor
-                    rows: root.rows
+                    setKey: "city"
+                    // handed over a turn later, then the rows synced by hand: bound directly, the inner OptionList's
+                    // onOptionsChanged ran late (only on the next read) and no row was made; frente-d-pedidos.md 7
+                    rows: []
+                    Component.onCompleted: rows = root.rows
                     busy: root.searching
                     emptyText: root.searchedFor !== "" || root.message !== "" ? root.message : ""
                     currentIndex: root.current

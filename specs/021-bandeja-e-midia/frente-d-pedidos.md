@@ -70,3 +70,11 @@ Só acréscimos, nada mudou de nome nem de forma:
   `block-clima.sh` (`WEATHER_ONLY=clima|local` pra um só). Se a junção preferir os nomes do quickstart (`clima`, `local`),
   é só pôr os dois na lista do laço.
 - `README.md` do lab: a linha da spec 021 cita `weather-env.sh` (feito na `lab-021-d`).
+
+## 7. `ds/composites/OptionList.qml`: linhas que não aparecem num `LiveList` fora do SettingsPage (achado da D)
+
+No painel City (janela criada com `createObject`), os resultados chegavam (`LiveList.count` 2, a legenda "PORTO 2") mas
+nenhuma linha aparecia: o `onOptionsChanged` do `OptionList` só rodava na próxima leitura de `options`, então o
+`sync()` não criava as linhas (`shown` 0). A D contornou no próprio `CityPane` (passa `rows` um turno depois e chama
+`list.sync()`); vale a frente 0 olhar se outro `LiveList` novo (o `TrayAppsPane` da C, por exemplo) cai no mesmo caso e
+se o certo é o `OptionList` sincronizar também quando `count` muda.
