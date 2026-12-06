@@ -1,12 +1,17 @@
 import QtQuick
+import Quickshell
 import "../ds"
 import "../ds/primitives"
+import "../services"
 import "../strings"
 
 // The top bar's update sign (spec 015, contracts/sinal.md): a small square, UPDATE and the newer
 // version, before the LOG counter, while Updater.signBar (a newer version, with the sign's form Bar or
 // Bar and menu). Modelled on LogCounter: the bar's tone through `ink`, and with Bar contrast: High the
 // paper plate behind it (`plate`, `plated`). A click opens SYSTEM › Updates.
+// spec 021 (FR-062): with the UPDATE card registered (Popups, contents/UpdatePopup), the click toggles the card under
+// the sign, on this bar's screen; without it, the click is the old one (clicked(): SYSTEM › Updates). Open on: Hover
+// (FR-018) also opens it when the pointer rests on the sign.
 Item {
     id: root
 
@@ -69,10 +74,38 @@ Item {
         }
     }
 
+    // The bar's screen, read at the click (not a binding: a binding on the window's screen reads a dangling screen
+    // object when an output goes away, a WARN on 0.56). QsWindow.window is typed QObject: through a `var`.
+    function screenName(): string {
+        return root.nameOf(QsWindow.window);
+    }
+    function nameOf(w: var): string {
+        return w?.screen?.name ?? "";
+    }
+    function anchorBox(): var {
+        const p = root.mapToItem(null, 0, 0);
+        return { x: Math.round(p.x), w: Math.round(root.width) };
+    }
+    readonly property bool card: Popups.avail("update")
+
     MouseArea {
         anchors.fill: parent
         anchors.margins: -Tokens.px(4, root.s)
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.clicked()
+        hoverEnabled: true
+        onClicked: {
+            if (root.card)
+                Popups.toggle("update", "update", root.screenName(), root.anchorBox());
+            else
+                root.clicked();
+        }
+        onContainsMouseChanged: {
+            if (!root.card)
+                return;
+            if (containsMouse)
+                Popups.hoverEnter("update", "update", root.screenName(), root.anchorBox());
+            else
+                Popups.hoverLeave();
+        }
     }
 }

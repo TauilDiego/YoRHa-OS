@@ -121,19 +121,19 @@ layout,status` nos dois perfis; checks antigas ajustadas sem FAIL novo.
 **Objetivo**: a peça única que pendura da barra. **Teste independente**: `check-021 --only popup,robustez,date-update` com o
 `click-catcher`, duas telas.
 
-- [ ] T075 [US9] `Popups.qml` lado real: fases `closed → opening → assembling → open → swapping → closing` (data-model), uma só em todas as telas, `ring` na ordem da barra (sem `layout`, P3), clique noutro gatilho durante `opening` vira troca depois dos triângulos, `Lock.covering`/menu de pausa → `closeNow()` — dono: B
-- [ ] T076 [US9] `popup/BarPopupLayer.qml`: `LazyLoader` + `Variants` de `PanelWindow` por tela, `Overlay`, `exclusionMode: Ignore`, namespace `yorha-bar-popup`, máscara = tela menos a faixa da barra, `keyboardFocus` pela J1 na tela da janelinha e `None` nas outras; se a J4 tiver passado de 450 ms, a saída que o coordenador escolher (FR-019, FR-021, FR-023) — dono: B
-- [ ] T077 [US9] `popup/BarPopupCard.qml`: faixa (título digitando, `summary`), corpo com teto, rolagem por linha inteira (teclado e roda), sombra dura, rodapé `openSystemAt`, pipa, Tab/Esc; `TriangleReveal` recortado; abrir 160 → 100 → 300 + montagem; trocar 133 + 67 + 150; fechar 230 + 120; `Tokens.instant` (FR-016, FR-018, FR-020, FR-022) — dono: B
-- [ ] T078 [US9] `popup/BarPopupStem.qml`: placa e haste do gatilho (160/120 ms) (FR-013) — dono: B
-- [ ] T079 [US9] Posição: centro do gatilho em coordenadas da tela do clique, 6 px abaixo, margem 10 px; DATE centrada; por IPC no `Compositor.focusedScreen` (FR-017) — dono: B
-- [ ] T080 [US10] Opções Popup triangles (Half 120 × 60 / Menu size 240 × 120), Popup pace (Proportional / Like the menu / Direct), Open on (Click / Hover 250 ms / 500 ms fora) ligadas às chaves da frente 0 (FR-018) — dono: B
-- [ ] T081 [US9] `contents/DatePopup.qml`: faixa com data e dia da semana, grade do mês (segunda primeiro, hoje em tinta), régua, previsão de 4 dias de `Weather.reading.daily`, condição e sensação; rodapé cidade ("by IP") e "updated HH:mm"; sem local `Set your city ▸` (FR-060) — dono: B
-- [ ] T082 [US9] `contents/UpdatePopup.qml` + clique do `UpdateTag.qml`: "You have X.", versão nova, até 3 linhas de notas, `Update now ▸` (mesma ação do menu, 014/015), `Notes ▸` (FR-062) — dono: B
-- [ ] T083 [US9] `shell.qml`: só a instância de `BarPopupLayer` — dono: B
-- [ ] T084 [P] [US9] Galeria da janelinha em cada fase (`shell/gallery/`) — dono: B
-- [ ] T085 [US9] `lab/021/block-popup.sh` (FR-016–FR-024, SC-012: papel ≤ 450 ms, troca ≤ 400 ms, nada escurece, Tab, Esc, clique fora noutra tela, Reduce motion, Hover) — dono: B
-- [ ] T086 [US9] `lab/021/block-robustez.sh` (SC-013: 500 ciclos alternando telas, `kill -9`, bloqueio) — dono: B
-- [ ] T087 [US9] `lab/021/block-date-update.sh` (US9.1, US9.2, US9.4) — dono: B
+- [x] T075 [US9] `Popups.qml` lado real: fases `closed → opening → assembling → open → swapping → closing` (data-model), uma só em todas as telas, `ring` na ordem da barra (sem `layout`, P3), clique noutro gatilho durante `opening` vira troca depois dos triângulos, `Lock.covering`/menu de pausa → `closeNow()` — dono: B
+- [x] T076 [US9] `popup/BarPopupLayer.qml`: `LazyLoader` + `Variants` de `PanelWindow` por tela, `Overlay`, `exclusionMode: Ignore`, namespace `yorha-bar-popup`, máscara = tela menos a faixa da barra, `keyboardFocus` pela J1 na tela da janelinha e `None` nas outras; se a J4 tiver passado de 450 ms, a saída que o coordenador escolher (FR-019, FR-021, FR-023) — dono: B
+- [x] T077 [US9] `popup/BarPopupCard.qml`: faixa (título digitando, `summary`), corpo com teto, rolagem por linha inteira (teclado e roda), sombra dura, rodapé `openSystemAt`, pipa, Tab/Esc; `TriangleReveal` recortado; abrir 160 → 100 → 300 + montagem; trocar 133 + 67 + 150; fechar 230 + 120; `Tokens.instant` (FR-016, FR-018, FR-020, FR-022) — dono: B
+- [x] T078 [US9] `popup/BarPopupStem.qml`: placa e haste do gatilho (160/120 ms) (FR-013) — dono: B
+- [x] T079 [US9] Posição: centro do gatilho em coordenadas da tela do clique, 6 px abaixo, margem 10 px; DATE centrada; por IPC no `Compositor.focusedScreen` (FR-017) — dono: B
+- [x] T080 [US10] Opções Popup triangles (Half 120 × 60 / Menu size 240 × 120), Popup pace (Proportional / Like the menu / Direct), Open on (Click / Hover 250 ms / 500 ms fora) ligadas às chaves da frente 0 (FR-018) — dono: B
+- [x] T081 [US9] `contents/DatePopup.qml`: faixa com data e dia da semana, grade do mês (segunda primeiro, hoje em tinta), régua, previsão de 4 dias de `Weather.reading.daily`, condição e sensação; rodapé cidade ("by IP") e "updated HH:mm"; sem local `Set your city ▸` (FR-060) — dono: B
+- [x] T082 [US9] `contents/UpdatePopup.qml` + clique do `UpdateTag.qml`: "You have X.", versão nova, até 3 linhas de notas, `Update now ▸` (mesma ação do menu, 014/015), `Notes ▸` (FR-062) — dono: B (U134: 0 linhas de notas, o canal não publica notas; ver frente-b-pedidos.md item 13)
+- [x] T083 [US9] `shell.qml`: só a instância de `BarPopupLayer` — dono: B
+- [x] T084 [P] [US9] Galeria da janelinha em cada fase (`shell/gallery/`) — dono: B
+- [x] T085 [US9] `lab/021/block-popup.sh` (FR-016–FR-024, SC-012: papel ≤ 450 ms, troca ≤ 400 ms, nada escurece, Tab, Esc, clique fora noutra tela, Reduce motion, Hover) — dono: B
+- [x] T086 [US9] `lab/021/block-robustez.sh` (SC-013: 500 ciclos alternando telas, `kill -9`, bloqueio) — dono: B
+- [x] T087 [US9] `lab/021/block-date-update.sh` (US9.1, US9.2, US9.4) — dono: B
 
 ## Frente C [P] — bandeja e gaveta (US2, US3; Tray apps da US10) — `021-c`, lab `lab-021-c`, VM `t-021-c`
 
