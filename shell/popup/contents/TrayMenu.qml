@@ -111,7 +111,13 @@ PopupContent {
         noAnswer = false;
         openedAt = Date.now();
     }
-    onEntryChanged: if (!entry && itemId !== "" && forItem === "") Popups.closeNow()      // the app left: no menu on nothing
+    // the app left: no menu on nothing. Later, not inside the change: closing clears itemId, which `entry` reads (a binding loop).
+    onEntryChanged: if (!entry && itemId !== "" && forItem === "") goneTimer.restart()
+    Timer {
+        id: goneTimer
+        interval: 0
+        onTriggered: if (!root.entry && root.forItem === "") Popups.closeNow()
+    }
     onItemIdChanged: reset()
     Component.onCompleted: reset()
     function reset(): void {
