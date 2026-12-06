@@ -656,7 +656,7 @@ Singleton {
             log: "Session only keeps the text log in memory until you log out. Saved also writes the last messages to disk, readable only by you; going back to Session only deletes that file. Default: Session only.",
             logSize: "How many transmissions the text log keeps. The oldest go first. Default: 100.",
             monitor: "Where transmissions appear: the focused monitor when they arrive, or always the same one. Default: Focused.",
-            onScreen: "How many transmissions show at once, at most, in Corner and Subtitle; Top band shows one at a time. When one more arrives, or the stack no longer fits the screen, the oldest moves to the text log. Default: 3.",
+            onScreen: "How many transmissions show at once, at most. When one more arrives, or the stack no longer fits the screen, the oldest moves to the text log. Default: 3.",
             duration: "How long transmissions stay on screen, unless the app asks for a time. Short is two thirds; Long is half again. Default: Normal.",
             typing: "Types the text in, as the Pod speaks. Off shows it whole at once. Default: On.",
             fullscreen: "With a full-screen window in focus, Hold keeps transmissions in the text log, as do not disturb does; Show lets them through. Default: Hold."

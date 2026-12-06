@@ -518,6 +518,27 @@ O SYSTEM não supõe o Hyprland. Num compositor sem suporte, a linha não aparec
   fica pro que falta na máquina.
 - **FR-046**: Um compositor desconhecido, ou sem backend (Niri e Mango, hoje), MUST usar o `NullBackend` e nunca ser tratado
   como Hyprland.
+- **FR-068** *(T051, U89, 17.11; revisto em 03.12, U111)*: O shell é só a interface e MUST caber numa máquina com pouca
+  memória. O supervisor do `yorha shell start` MUST olhar a memória privada do `qs` (`RssAnon` + `VmSwap`) a cada 2 s, junto
+  do guarda do log. O limite vem da medida: perto de 250 MB de PSS parado e no máximo ~480 MB de RSS na rodada inteira
+  (SC-012), então `YORHA_MEM_CAP` (padrão **1024** MB; 0 desliga a guarda de memória) é mais que o dobro do maior normal.
+  - **Acima do limite, só avisa** (decisão do dono, 03.12: matar o shell pelo tamanho esconde o bug; melhor ver e
+    corrigir). Uma notificação do próprio produto (`Shell memory high`: "The shell is using N MB of memory (expected
+    under 1024 MB). Details in …/shell.log") e um relatório no fim do `shell.log` (`memory guard: warning at …`, com
+    a memória, o horário, os contadores do `qs` em `/proc`, a memória da máquina e o `pause dump` e o `hud dump` pelo
+    IPC, cada um com até 5 s e cortado em 2000 bytes). Uma vez por execução do `qs`, e de novo só a cada
+    `YORHA_MEM_WARN_STEP` MB acima do último aviso (padrão 512): um vazamento mostra a subida em poucas linhas, um
+    platô avisa uma vez. Nada é morto por passar do limite.
+  - **Só mata quando a máquina inteira vai ficar sem memória:** `MemAvailable` abaixo de `YORHA_MEM_EMERGENCY_PCT` % do
+    `MemTotal` (padrão 5; 0 nunca mata por memória), o `qs` acima do limite e o `qs` o maior consumidor de memória
+    privada entre os processos da pessoa. Aí o OOM killer do kernel ia agir de qualquer jeito, talvez no jogo ou no
+    navegador, ou na sessão inteira (em 06.11 um `qs` chegou a 3,4 GB em dois minutos e o OOM killer derrubou a sessão;
+    a causa não se repetiu e segue desconhecida); reiniciar só o shell é o mal menor. O supervisor mata o `qs`, escreve
+    o motivo no fim do `shell.log` (`memory guard: qs killed at …: memory: the machine was running out (MemAvailable …
+    under 5%) and qs was the largest user of memory …`, sem cortar o log) e sobe outro, com a mesma espera crescente
+    das enchentes. Pros testes, `YORHA_MEMINFO` aponta pra um `meminfo` falso.
+  - O lab tem um guarda parecido no `nier-ui-run` (`NIER_LAB_MEM_CAP`), que continua matando no limite (só nas VMs) e
+    antes guarda threads e pilhas em `~/nier/ui.memkill/`.
 
 ### Ondas 2 e 3: só escopo e dependência
 
@@ -525,7 +546,7 @@ As duas ondas entram na 0.1.0 (D1), depois da onda 1. Os requisitos delas não e
 seus quando chegar a vez, e cada ferramenta da onda 3 é conversada com o dono, uma por vez.
 
 O cursor, as telas e a tampa passam pelo adaptador (FR-044). Os comandos de Niri e Mango no Serpantinum
-(`/home/diego/.local/share/serpantinum/src`, AGPL; se algum código for reusado, com crédito em `CREDITS.md`) são só
+(`~/.local/share/serpantinum/src`, AGPL; se algum código for reusado, com crédito em `CREDITS.md`) são só
 referência, e ele não tem modelo de reaplicar nem de detectar edição de arquivo nesses compositores.
 
 **Conflito pra 018:** a opção "This menu wins" da proposta vai contra a regra da D2. A 018 é que decide. **Resolvido
@@ -588,6 +609,12 @@ instalar (`lib/yorha/deps.sh`). Rede e Bluetooth já estão na emenda do princí
 - **SC-010**: Fora de `shell/services/compositor/`, a busca por `hyprctl` e `Quickshell.Hyprland` não acha código, e com
   `YORHA_COMPOSITOR=none` o SYSTEM abre sem linha que dependa do compositor. **Evidência:** a busca, o `settings dump` e
   o log do QML.
+
+- **SC-012** *(T051, U89)*: A memória do `qs` cabe no orçamento medido com o `lab/memwatch`, na VM de 4 GB, sem fixture:
+  parado (primeira fase `idle`, PSS mediano) ≤ 300 MB; depois da sessão de atividade (menus, notificações, papel de
+  parede, sons, bloqueio, Network, Bluetooth e DISPLAYS; última fase `rest`) ≤ 450 MB; crescimento entre as duas
+  ≤ 150 MB; pico de RSS ≤ 600 MB; e um segundo bloco igual de cada atividade não soma mais que 10 MB (platô, não
+  vazamento). **Evidência:** `summary.txt` e `mem.svg` do `lab/memwatch` em `central/memoria-qs/`.
 
 ## Assumptions
 

@@ -34,6 +34,7 @@ FocusScope {
     property bool stretch: false
 
     signal closeRequested()
+    signal leaving()                             // the close that follows is an action's (as APPS's)
 
     readonly property var cats: SettingsModel.visibleCategories     // spec 019 (FR-045)
     readonly property var cat: cats.length > 0 ? cats[Math.max(0, Math.min(category, cats.length - 1))] : null
@@ -219,8 +220,11 @@ FocusScope {
     function activateOption(o: var): void {
         if (SettingsModel.opensPopup(o) && !SettingsModel.isDimmed(catId, o.id))
             openChoice();
-        else
-            SettingsModel.activate(catId, o.id);
+        else if (SettingsModel.activate(catId, o.id)) {
+            // Something opened outside the shell (a terminal): close the menu, as APPS does.
+            leaving();
+            closeRequested();
+        }
     }
 
     // "" on success, else why not.
@@ -628,6 +632,7 @@ FocusScope {
         // spec 020: with a pane, only the rows' height; the live list takes the rest
         height: root.pane ? Math.min(fitHeight(root.bottomY - y), root.opts.length * pitch - (pitch - rowH) + 2 * railRoom) : fitHeight(root.bottomY - y)
         s: root.s
+        setKey: root.catId
         options: root.opts
         values: root.values
         dims: root.dims
@@ -665,6 +670,7 @@ FocusScope {
         visible: root.pane !== null
         s: root.s
         caption: root.pane?.caption ?? ""
+        setKey: root.cat?.pane ?? ""
         rows: root.pane?.rows ?? []
         busy: root.pane?.busy ?? false
         emptyText: root.pane?.emptyText ?? ""

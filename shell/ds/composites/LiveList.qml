@@ -19,6 +19,7 @@ Item {
     property real s: 1
     property string caption: ""
     property var rows: []
+    property string setKey: ""                   // which list it is (OptionList.setKey): a new one comes in as a sublist
     property bool busy: false
     property string emptyText: ""
     property int currentIndex: -1
@@ -73,6 +74,7 @@ Item {
         width: root.width
         height: fitHeight(root.height - root.captionH)
         s: root.s
+        setKey: root.setKey
         options: (root.rows ?? []).map(r => ({ id: String(r.id), label: String(r.label ?? ""), type: "info", text: String(r.text ?? ""), meter: Number.isInteger(r.meter) ? r.meter : -1 }))
         values: ({})
         dims: {

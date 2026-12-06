@@ -12,8 +12,8 @@ import "../strings"
 // data-model.md). The shell owns org.freedesktop.Notifications (research R1); every notification
 // becomes an Entry in the log (newest first, at most NotifyPrefs.logSize, transient ones excepted)
 // and, unless held (do not disturb, a held full-screen window, the log open), a transmission on
-// screen: on the stack (at most NotifyPrefs.onScreen per monitor, one in Top band, and only what fits
-// the monitor's free height, the newest first; the oldest go to the log) or, if critical, on the
+// screen: on the stack (at most NotifyPrefs.onScreen per monitor in every position, and only what
+// fits the monitor's free height, the newest first; the oldest go to the log) or, if critical, on the
 // critical band.
 // Leaving the screen never closes a notification for its app (FR-008): only the user (dismiss, Clear
 // all) or the app do.
@@ -332,12 +332,10 @@ Singleton {
         settle(now);
     }
 
-    // How many a monitor's stack holds: the On screen option; in Top band, one (the owner's decision
-    // of 09.11: a stack of bands is not what that position is for; a new one replaces the one showing).
-    // A function, not a bound property: the prefs' change handlers below run before a binding on
-    // the same signal would be re-evaluated.
+    // How many a monitor's stack holds: the On screen option, in every position (Top band stacks
+    // too, the newest on top: the owner's decision of 03.12, which undoes the one-at-a-time of 09.11).
     function limitOf(): int {
-        return NotifyPrefs.position === "top" ? 1 : NotifyPrefs.onScreen;
+        return NotifyPrefs.onScreen;
     }
 
     // The stack over its limit: the oldest (per monitor) go to the log, unread when not typed out
@@ -809,10 +807,6 @@ Singleton {
             root.enforceLimit();
             root.commit(false);
         }
-        function onPositionChanged(): void {     // Top band: one at a time
-            root.enforceLimit();
-            root.commit(false);
-        }
         function onMonitorChanged(): void {
             const m = root.monitorFor();
             for (const t of root.stack)
@@ -889,7 +883,7 @@ Singleton {
         const crit = (Array.isArray(f.critical) ? f.critical : []).filter(id => list.some(e => e.id === id));
         critical = crit.length > 0 ? { ids: crit, page: 0, monitor: monitorFor() } : null;
         overflow = Number.isInteger(f.overflow) ? f.overflow : 0;
-        enforceLimit();                          // in Top band a fixture shows only its newest
+        enforceLimit();                          // a fixture shows at most On screen per monitor
         trimLog();
         clock.stop();
         commit(false);
