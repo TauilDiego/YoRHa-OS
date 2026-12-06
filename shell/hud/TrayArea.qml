@@ -303,12 +303,14 @@ Item {
     property string tipCandidate: ""
     property string tipId: ""
     property var tipData: ({ title: "", text: "" })
+    property real tipHoverAt: 0                  // when the pointer reached the icon (the dump's `afterMs`)
     property Item tipItem: null
     function iconHover(id: string, inside: bool, item: Item): void {
         if (inside) {
             tipCandidate = id;
             tipItem = item;
             tipId = "";
+            tipHoverAt = Date.now();
             tipTimer.restart();
         } else if (id === tipCandidate) {
             tipTimer.stop();
@@ -327,7 +329,7 @@ Item {
         }
     }
     readonly property bool tipShown: tipId !== "" && Popups.kind === "" && Tray.byId[tipId] !== undefined && tipItem !== null
-    onTipShownChanged: Tray.tip = tipShown ? { id: tipId, title: tipData.title, text: tipData.text, screen: screenName } : null
+    onTipShownChanged: Tray.tip = tipShown ? { id: tipId, title: tipData.title, text: tipData.text, screen: screenName, afterMs: Date.now() - tipHoverAt } : null
     Connections {
         target: Popups
         function onOpened(kind: string): void {
