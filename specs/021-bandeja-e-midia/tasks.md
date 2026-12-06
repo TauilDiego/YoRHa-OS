@@ -140,18 +140,18 @@ layout,status` nos dois perfis; checks antigas ajustadas sem FAIL novo.
 **Objetivo**: ícones dos apps, gaveta animada, TRAY e menu do app no estilo do jogo. **Teste independente**: `check-021 --only
 tray,gaveta,menu` com o `sni-test`.
 
-- [ ] T090 [US2] `Tray.qml` lado real: `SystemTray.items` sem Passive, ordem `localeCompare` por `id`, `ListModel` sincronizado por `id` (nunca índice), estado `pinned|drawer|hidden` por `id` em `$XDG_STATE_HOME/yorha-shell/tray.json` (`{ version: 1, apps: { id: { state, title, seen } } }`, escrita atômica; padrão de app novo `drawer`); ocultos fora do ar listados a partir do arquivo (FR-025, FR-029, FR-035, FR-074) — dono: C
-- [ ] T091 [US2] `hud/TrayIcon.qml`: `AppIcon` Ink/Original color, `sourceSize` fixo, fallback com a inicial; cliques esquerdo/direito/meio/roda (FR-026, FR-033, FR-034) — dono: C
-- [ ] T092 [US2] Dica da bandeja: `Tray.tooltip(id)` lido quando o `Timer` de 500 ms dispara; nenhum binding em `tooltip*` (FR-031) — dono: C
-- [ ] T093 [US2] Marca de atenção: quadradinho `alert` embaixo do ícone; na gaveta fechada, na setinha; oculto não marca (FR-030) — dono: C
-- [ ] T094 [US3] `hud/TrayArea.qml`: setinha 11 × 16 + fixados; hover 150 ms abre em 200 ms (33 ms por ícone), folga 300 ms, recolhe em 135 ms; segura com o menu de um ícone dela aberto; mostra só os que cabem; clique esquerdo/direito na setinha → `Popups.toggle("tray")` (FR-036–FR-040) — dono: C
-- [ ] T095 [US2] `contents/TrayMenu.qml`: `QsMenuOpener` só com a janelinha aberta; separadores, caixas, rádios, apagadas, submenu como segunda janelinha do lado que couber; anel com `children` vazio após 150 ms; "No answer from the app." em 3 s; app que some → `closeNow()`; seguir o resultado da T3 (FR-027, FR-028, FR-032) — dono: C
-- [ ] T096 [US3] `contents/TrayPopup.qml`: todos os apps (no ar + ocultos) com `◂ Pinned ▸`/`Drawer`/`Hidden`, Enter ativa, → ou clique direito abre o menu, rola por linha (FR-038) — dono: C
-- [ ] T097 [US10] `settings/TrayAppsPane.qml`: as mesmas linhas da TRAY em SYSTEM › Top bar › Tray apps (R10) — dono: C
-- [ ] T098 [P] [US3] Galeria da gaveta aberta/fechada e do menu do app (`shell/gallery/`) — dono: C
-- [ ] T099 [US2] `lab/021/block-tray.sh` (US2.1–US2.7, SC-003, reinício da FR-025) — dono: C
-- [ ] T100 [US3] `lab/021/block-gaveta.sh` (US3.1–US3.7, SC-014) — dono: C
-- [ ] T101 [US2] `lab/021/block-menu.sh` (FR-027–FR-032, SC-004, SC-008: 40 linhas, lento, morto, tela em x ≠ 0) — dono: C
+- [x] T090 [US2] `Tray.qml` lado real: `SystemTray.items` sem Passive, ordem `localeCompare` por `id`, `ListModel` sincronizado por `id` (nunca índice), estado `pinned|drawer|hidden` por `id` em `$XDG_STATE_HOME/yorha-shell/tray.json` (`{ version: 1, apps: { id: { state, title, seen } } }`, escrita atômica; padrão de app novo `drawer`); ocultos fora do ar listados a partir do arquivo (FR-025, FR-029, FR-035, FR-074) — dono: C
+- [x] T091 [US2] `hud/TrayIcon.qml`: `AppIcon` Ink/Original color, `sourceSize` fixo, fallback com a inicial; cliques esquerdo/direito/meio/roda (FR-026, FR-033, FR-034) — dono: C
+- [x] T092 [US2] Dica da bandeja: `Tray.tooltip(id)` lido quando o `Timer` de 500 ms dispara; nenhum binding em `tooltip*` (FR-031) — dono: C
+- [x] T093 [US2] Marca de atenção: quadradinho `alert` embaixo do ícone; na gaveta fechada, na setinha; oculto não marca (FR-030) — dono: C
+- [x] T094 [US3] `hud/TrayArea.qml`: setinha 11 × 16 + fixados; hover 150 ms abre em 200 ms (33 ms por ícone), folga 300 ms, recolhe em 135 ms; segura com o menu de um ícone dela aberto; mostra só os que cabem; clique esquerdo/direito na setinha → `Popups.toggle("tray")` (FR-036–FR-040) — dono: C
+- [x] T095 [US2] `contents/TrayMenu.qml`: `QsMenuOpener` só com a janelinha aberta; separadores, caixas, rádios, apagadas, submenu como segunda janelinha do lado que couber (U135: abre no lugar, com `◂ <nome>`; ver `frente-c-pedidos.md`, item 10); anel com `children` vazio após 150 ms; "No answer from the app." em 3 s; app que some → `closeNow()`; seguir o resultado da T3 (FR-027, FR-028, FR-032) — dono: C
+- [x] T096 [US3] `contents/TrayPopup.qml`: todos os apps (no ar + ocultos) com `◂ Pinned ▸`/`Drawer`/`Hidden`, Enter ativa, → ou clique direito abre o menu, rola por linha (FR-038) — dono: C
+- [x] T097 [US10] `settings/TrayAppsPane.qml`: as mesmas linhas da TRAY em SYSTEM › Top bar › Tray apps (R10) — dono: C
+- [ ] T098 [P] [US3] Galeria da gaveta aberta/fechada e do menu do app (`shell/gallery/`) — dono: C · **pendente (U135):** a `Gallery.qml` é dividida com A e B e o ciclo de páginas (`% 7`) é usado pelas checks 004 e 007; fica pra junção
+- [x] T099 [US2] `lab/021/block-tray.sh` (US2.1–US2.7, SC-003, reinício da FR-025) — dono: C
+- [x] T100 [US3] `lab/021/block-gaveta.sh` (US3.1–US3.7, SC-014) — dono: C
+- [x] T101 [US2] `lab/021/block-menu.sh` (FR-027–FR-032, SC-004, SC-008: 40 linhas, lento, morto, tela em x ≠ 0) — dono: C
 
 ## Frente D [P] — clima (US5; City/Location da US10) — `021-d`, lab `lab-021-d`, VM `t-021-d`
 
