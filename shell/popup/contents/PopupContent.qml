@@ -3,7 +3,7 @@ import QtQuick
 // spec 021 (contracts/janelinha.md, "O conteúdo"): what the card reads from every content. A content is an Item with
 // these members; this base gives the defaults.
 Item {
-    property real s: 1
+    property real s: 1                           // the card's scale (set by BarPopupCard)
     property string title: ""                    // the band's title in capitals ("" = no band: the app's menu)
     property string summary: ""                  // the value at the band's right
     property var footer: null                    // { label, category, row } or null

@@ -3,6 +3,7 @@ import "../ds"
 import "../ds/primitives"
 import "../services"
 import "../strings"
+import "contents"
 
 // spec 021 (contracts/janelinha.md): the card, the band (title, summary), the body with a ceiling, the footer with the
 // shortcut to SYSTEM; the content comes from Popups.componentOf(kind) in a Loader.
@@ -57,8 +58,9 @@ Rectangle {
             width: parent.width
             sourceComponent: Popups.componentOf(card.kind)
             onLoaded: {
-                if (item && "s" in item)
-                    item.s = Qt.binding(() => card.s);
+                const c = item as PopupContent;
+                if (c)
+                    c.s = Qt.binding(() => card.s);
             }
         }
         Item {

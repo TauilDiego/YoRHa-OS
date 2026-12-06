@@ -13,7 +13,7 @@ import "../strings"
 // FRONT 0 SKELETON: the right Row of today moved out of Hud.qml as it was (readings, UPDATE, LOG, date and time), with
 // the two slots, empty. Front A takes out the readings and LOG and moves the clock to the center block.
 Item {
-    id: right
+    id: rightBlock
 
     property var hud: null
     readonly property alias status: status
@@ -30,20 +30,20 @@ Item {
     Row {
         id: status
         anchors.right: parent.right
-        anchors.rightMargin: right.hud.margin
+        anchors.rightMargin: rightBlock.hud.margin
         anchors.verticalCenter: parent.verticalCenter
-        spacing: Tokens.px(26, right.hud.s)
-        onImplicitWidthChanged: right.hud.refit()
+        spacing: Tokens.px(26, rightBlock.hud.s)
+        onImplicitWidthChanged: rightBlock.hud.refit()
 
         Repeater {
             id: readingViews
-            model: right.hud.readings.length
+            model: rightBlock.hud.readings.length
 
             ReadingView {
                 required property int index
                 anchors.verticalCenter: parent.verticalCenter
-                hud: right.hud
-                reading: right.hud.readings[index]
+                hud: rightBlock.hud
+                reading: rightBlock.hud.readings[index]
             }
         }
 
@@ -51,65 +51,65 @@ Item {
         UpdateTag {
             id: updateTag
             anchors.verticalCenter: parent.verticalCenter
-            s: right.hud.s
-            tone: right.hud.tone
-            ink: right.hud.ink("ink")
+            s: rightBlock.hud.s
+            tone: rightBlock.hud.tone
+            ink: rightBlock.hud.ink("ink")
             shown: Updater.signBar
             version: Updater.latest
-            plate: right.hud.plate
-            plated: right.hud.plated
+            plate: rightBlock.hud.plate
+            plated: rightBlock.hud.plated
             onClicked: Updater.showUpdates()
         }
 
         // slot: tray (front C)
-        TrayArea { id: trayArea; hud: right.hud; anchors.verticalCenter: parent.verticalCenter }
+        TrayArea { id: trayArea; hud: rightBlock.hud; anchors.verticalCenter: parent.verticalCenter }
 
         // spec 008: LOG 3 / DND 3 (FR-025) (leaves with front A, FR-015)
         LogCounter {
             id: logCounter
             anchors.verticalCenter: parent.verticalCenter
-            s: right.hud.s
-            tone: right.hud.tone
-            ink: right.hud.ink("ink")
+            s: rightBlock.hud.s
+            tone: rightBlock.hud.tone
+            ink: rightBlock.hud.ink("ink")
             count: NotifyStore.unread
             dnd: NotifyPrefs.dnd
-            plate: right.hud.plate
-            plated: right.hud.plated
-            onClicked: right.logRequested()
+            plate: rightBlock.hud.plate
+            plated: rightBlock.hud.plated
+            onClicked: rightBlock.logRequested()
         }
 
         Row {
             anchors.verticalCenter: parent.verticalCenter
-            spacing: Tokens.px(14, right.hud.s)
+            spacing: Tokens.px(14, rightBlock.hud.s)
 
             Label {
                 id: dateText
                 anchors.verticalCenter: parent.verticalCenter
-                s: right.hud.s
-                tone: right.hud.tone
+                s: rightBlock.hud.s
+                tone: rightBlock.hud.tone
                 role: "headerButton"
-                color: right.hud.ink("ink2")
+                color: rightBlock.hud.ink("ink2")
                 text: Clock.dateText
-                HudPlate { hud: right.hud }
+                HudPlate { hud: rightBlock.hud }
             }
             Label {
                 id: timeText
                 anchors.verticalCenter: parent.verticalCenter
-                s: right.hud.s
-                tone: right.hud.tone
+                s: rightBlock.hud.s
+                tone: rightBlock.hud.tone
                 role: "headerButton"
                 // High contrast: one step heavier (DemiBold → Bold), on the variable axis too.
-                readonly property int weight: right.hud.high ? Font.Bold : textStyle.weight
+                readonly property int weight: rightBlock.hud.high ? Font.Bold : textStyle.weight
                 font.weight: weight
                 font.variableAxes: ({ "wght": weight })
-                color: right.hud.ink("ink")
+                color: rightBlock.hud.ink("ink")
                 text: Clock.timeText
-                HudPlate { hud: right.hud }
+                HudPlate { hud: rightBlock.hud }
             }
         }
 
         // slot: status (front A)
-        StatusIcons { id: statusIcons; hud: right.hud; anchors.verticalCenter: parent.verticalCenter }
+        StatusIcons { id: statusIcons; hud: rightBlock.hud; anchors.verticalCenter: parent.verticalCenter }
     }
 
     // One reading: label, meter, integer percent (+ charging / muted marks). (Leaves with front A, FR-008.)

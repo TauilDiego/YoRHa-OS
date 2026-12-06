@@ -78,8 +78,13 @@ Nenhum portão parou a frente 0.
   lab); `ipwho.is` 200 em 0,04 s, sem chave, `latitude`/`longitude` numéricos, `success`, termos: 1.000 pedidos por dia no grátis, uso
   comercial permitido, sem garantia de disponibilidade; `ipinfo.io` 200 em 0,29 s, sem token, `loc` como texto "lat,lon", o plano
   Lite pede crédito. Nenhum devolveu cabeçalho de limite. Ordem nova da cadeia em `research.md` R8. Mesmo relatório da W1.
-- **W3** (`XMLHttpRequest`): ver a linha abaixo, preenchida com o resultado de `2026-12-06T051615…w3-w4-sonda-clima-0-56-2`.
-- **W4** (a rede voltar): ver a linha abaixo, mesmo relatório.
+- **W3** (`XMLHttpRequest`): `setRequestHeader("User-Agent")` não dá exceção e o servidor recebe `YoRHa-Shell/0.0.14` (200 em 2 ms);
+  contra um servidor de 12 s, o `Timer` + `abort()` desiste em 10.000 ms, com `status` 0 (sem motivo). `2026-12-06T052632…w3-sonda-
+  clima-0-56-4`, `clima-0.56.2/`.
+- **W4** (a rede voltar): `Networking.connectivity` muda sozinho: cabo fora 6 s pelo QMP e de volta → `None` em 6,1 s (só quando o
+  link volta), `Limited` em 6,3 s, `Full` em 6,7 s. A parte do `nmcli networking off` foi tirada da sonda: ela derruba a rede da VM
+  junto com o SSH (e o estado fica gravado no NetworkManager, até depois de reiniciar; a VM voltou com `nmcli networking on`
+  digitado pelo QMP). `2026-12-06T051615…w3-w4-sonda-clima-0-56-2` (fechado como fail por isso), `clima-0.56.2/`.
 
 ## Espaço
 
@@ -92,8 +97,10 @@ Nenhum portão parou a frente 0.
 
 ## Armadilhas achadas (pra os blocos das frentes)
 
-- `pkill -f` com o padrão na mesma linha de comando do `lab/ssh` mata o próprio shell (passou na J1 e na E2): um `pkill` por
-  chamada, padrão que não case com a linha.
+- `pkill -f` com o padrão na mesma linha de comando do `lab/ssh` mata o próprio shell (passou na J1, na E2 e na W3): um `pkill` por
+  chamada, padrão que não case com a linha (`python3 /home/arch/nier/021/[w]eather-fake`).
+- `nmcli networking off` pelo SSH derruba a rede de usuário da VM e o SSH não volta, nem reiniciando (o NetworkManager grava o
+  estado): não usar; pra testar "sem rede", `set_link` do QMP.
 - O `waybar` (da camada `tray` do lab) puxa o `upower` pra VM; com ele, o `Battery` pode ler um UPower real sem bateria.
 - O mock do UPower precisa de uma política de D-Bus só do lab (`/etc/dbus-1/system.d/zz-lab-021-upower-mock.conf`, apagada no fim);
   `/etc/dbus-1/system.d` não existe na VM até ser criado.

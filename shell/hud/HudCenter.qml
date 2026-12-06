@@ -12,12 +12,12 @@ Item {
     property var hud: null
     property real barWidth: 0
     property real dpr: 1
-    readonly property alias weather: weather
+    readonly property alias weather: weatherView
     height: hud ? hud.bandH : 0
-    implicitWidth: weather.visible ? weather.implicitWidth : 0
+    implicitWidth: weatherView.visible ? weatherView.implicitWidth : 0
     width: implicitWidth
     x: Tokens.snap(barWidth / 2 - width / 2, dpr)
 
     // slot: weather (front D)
-    WeatherView { id: weather; hud: center.hud; anchors.verticalCenter: parent.verticalCenter }
+    WeatherView { id: weatherView; hud: center.hud; anchors.verticalCenter: parent.verticalCenter }
 }

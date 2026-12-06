@@ -177,6 +177,12 @@ o servidor falso da VM).
 **Alternativas rejeitadas:** `XMLHttpRequest` (acima); um ajudante em Python ou no `bin/yorha` (processo e linguagem a mais pro que
 o `curl` faz).
 
+**Medido (W1, W3, 06.12):** dois dos motivos acima não se confirmaram: o Open-Meteo respondeu 200 também pro User-Agent padrão do
+`curl` (W1), e o `XMLHttpRequest` do Qt mandou o User-Agent do produto (o servidor falso viu `YoRHa-Shell/0.0.14`) e o `Timer` +
+`abort()` desistiu em 10 s exatos (W3). O que fica: o `abort` e a falha chegam como `status` 0, sem dizer por quê (DNS, TLS, recusa),
+e o `curl` dá `--proto =https` e o código de saída. A decisão continua `curl`, agora por esses dois motivos; a frente D pode trocar
+por `XMLHttpRequest` sem mudar contrato se achar melhor (o User-Agent manda nos dois casos).
+
 ## R8. A localização automática (FR-059, FR-084, SC-020) — sondagens W2 e W4
 
 **Cadeia (ordem refeita pela W2, 06.12):** `ipwho.is` (`/`) → `ipinfo.io` (`/json`; devolve `loc` como texto "lat,lon"; o plano
