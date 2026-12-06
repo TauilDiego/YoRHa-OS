@@ -19,6 +19,7 @@ wireplumber               required  the volume keys (wpctl)
 pipewire-pulse            required  audio for programs that speak PulseAudio (the shell's sounds use Qt's own PipeWire backend)
 brightnessctl             optional  the brightness keys
 power-profiles-daemon     optional  the power profile in SYSTEM (power saver, balanced, performance)
+upower                    optional  the battery in SYSTEM › Power and the critical battery warning
 hyprsunset                optional  night light (Display › Night light)
 kitty                     optional  the terminal of "Update now" (any terminal in shell.json works)
 networkmanager            optional  Wi-Fi in SYSTEM › Network (networks, connect, forget, airplane mode); the cable shows without it
