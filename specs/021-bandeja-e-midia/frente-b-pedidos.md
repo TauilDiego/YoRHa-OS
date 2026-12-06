@@ -32,6 +32,15 @@ travou o trabalho: tudo é aditivo e a frente seguiu.
    janelinha) e `fakeUpdate <versão>` (põe o selo UPDATE num shell que o yorha não instalou; recusa num shell instalado).
 8. `toggle` do `traymenu`: o mesmo ícone fecha, outro ícone troca (o esqueleto fechava com qualquer ícone).
 
+9a. **Teclado e máscara da camada (mudou o que a J1 mediu; a J1 só rodou na 0.57).** Na 0.56.2, uma camada com teclado
+    `Exclusive` recebe todo clique de todas as telas (os de fora dela se perdem) e a máscara não deixa a faixa da barra de fora: o
+    clique num gatilho fechava a janelinha em vez de trocar, o Hover não abria e o clique na outra tela não fechava nem chegava ao
+    app (FR-021). A frente B trocou: a janela começa sob a barra (margem de cima inteira em px lógicos e físicos, 68 a 1 e a 1,25),
+    sem máscara, e o teclado é `Exclusive` por 150 ms depois de cada abertura ou troca e `OnDemand` depois (o Hyprland mantém o
+    teclado na camada, então o Esc segue fechando sem clicar antes). A placa do gatilho fica logo abaixo da borda da barra (não mais
+    sobre ela). Registrar no `research.md` (J1) e no plano (linha "Teclado"). O menu de pausa usa `Exclusive` em tela cheia e não
+    sofre disso.
+
 ## Arquivos compartilhados
 
 9. **`lab/check-021`** (frente 0): o laço dos blocos ganhou `robustez` e `date-update` depois de `popup` (os nomes que o `tasks.md`

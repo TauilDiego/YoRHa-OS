@@ -74,9 +74,14 @@ Item {
         }
     }
 
-    // QsWindow.window is typed QObject: through a `var` (qmllint can't see `screen` on QObject).
-    readonly property var window: QsWindow.window
-    readonly property string screenName: window?.screen?.name ?? ""
+    // The bar's screen, read at the click (not a binding: a binding on the window's screen reads a dangling screen
+    // object when an output goes away, a WARN on 0.56). QsWindow.window is typed QObject: through a `var`.
+    function screenName(): string {
+        return root.nameOf(QsWindow.window);
+    }
+    function nameOf(w: var): string {
+        return w?.screen?.name ?? "";
+    }
     function anchorBox(): var {
         const p = root.mapToItem(null, 0, 0);
         return { x: Math.round(p.x), w: Math.round(root.width) };
@@ -90,7 +95,7 @@ Item {
         hoverEnabled: true
         onClicked: {
             if (root.card)
-                Popups.toggle("update", "update", root.screenName, root.anchorBox());
+                Popups.toggle("update", "update", root.screenName(), root.anchorBox());
             else
                 root.clicked();
         }
@@ -98,7 +103,7 @@ Item {
             if (!root.card)
                 return;
             if (containsMouse)
-                Popups.hoverEnter("update", "update", root.screenName, root.anchorBox());
+                Popups.hoverEnter("update", "update", root.screenName(), root.anchorBox());
             else
                 Popups.hoverLeave();
         }
