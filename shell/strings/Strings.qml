@@ -172,7 +172,7 @@ Singleton {
         readonly property SysStrings sys: SysStrings {}
         // spec 021 (contracts/catalogo.md): SYSTEM › Top bar's texts that are not in the catalog JSON
         readonly property var topbar: ({
-            trayApps: "%1 apps", trayAppsNone: "No apps yet", cityNone: "Not set", cityHint: "Type a city, then Enter.",
+            trayApps: "%1 apps", trayApp: "1 app", trayAppsNone: "No apps yet", cityNone: "Not set", cityHint: "Type a city, then Enter.",
             locationFound: "Found now: %1.", locationAuto: "Finds your city from your IP, sent to a location service.",
             search: "Search", locateAgain: "Locate again"
         })

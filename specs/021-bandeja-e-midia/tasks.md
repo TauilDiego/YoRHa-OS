@@ -102,7 +102,7 @@ layout,status` nos dois perfis; checks antigas ajustadas sem FAIL novo.
 - [x] T052 [US1] `HudRight.qml`: `UpdateTag`, vaga da bandeja, etiquetas, `StatusIcons`, ancorado à direita; a gaveta só cresce até `centro.x + w + vão` (FR-005, FR-040) — dono: A
 - [x] T053 [US1] `Hud.qml`: só a conta do espaço; sai o `Repeater` de `ReadingView` e o `LogCounter`; `fitKey` com a gaveta **fechada** (FR-005, R1) — dono: A
 - [x] T054 [US1] `hud dump`: tirar `readings` e `log`; preencher `layout` (caixas reais, `titleShown`, `widthFit`) e `texts` com `weather`/`status`/`tag` (FR-007) — dono: A
-- [x] T055 [US1] Remover `shell/hud/LogCounter.qml`, `shell/services/Telemetry.qml` e o registro no `qmldir` (a frente A pede à junção o `qmldir` se a 0 já tiver fechado: só esta linha) (FR-008, FR-015) — dono: A *(LogCounter saiu; Telemetry + linha do qmldir pedidos à junção em `frente-a-pedidos.md`)*
+- [x] T055 [US1] Remover `shell/hud/LogCounter.qml`, `shell/services/Telemetry.qml` e o registro no `qmldir` (a frente A pede à junção o `qmldir` se a 0 já tiver fechado: só esta linha) (FR-008, FR-015) — dono: A *(LogCounter saiu; Telemetry + linha do qmldir: junção)*
 - [x] T060 [P] [US6] `StatusGlyph.qml`: glifos 16 × 16 em `Shape`, coordenadas no pixel físico, cada estado da FR-010 (rede 4 níveis/off/sem conexão/cabo/avião; BT off/on/conectado; som 0/≤33/≤66/acima/mudo em `alert`; bateria 4 blocos/carregando/≤15% `alert`) — dono: A
 - [x] T061 [US6] `BarStatus.qml` lado real: traduz `Audio`/`SysAudio`, `Network`, `Bluetooth`, `Battery`/`SysPower`, `SysNight`, Never sleep e `Compositor.keyboardLayouts` em `icons[]` (`kind` na ordem `layout, network, bluetooth, sound, battery`; `available` falso = não entra); `wheelStep = 5` (P1); se a E1 pedir, o vigia de evento no `Network` — dono: A
 - [x] T062 [US6] `Battery.qml`: `timeToEmpty`/`timeToFull` de `UPower.displayDevice` (0 = não se sabe; sem UPower, 0) — dono: A
@@ -148,7 +148,7 @@ tray,gaveta,menu` com o `sni-test`.
 - [x] T095 [US2] `contents/TrayMenu.qml`: `QsMenuOpener` só com a janelinha aberta; separadores, caixas, rádios, apagadas, submenu como segunda janelinha do lado que couber (U135: abre no lugar, com `◂ <nome>`; ver `frente-c-pedidos.md`, item 10); anel com `children` vazio após 150 ms; "No answer from the app." em 3 s; app que some → `closeNow()`; seguir o resultado da T3 (FR-027, FR-028, FR-032) — dono: C
 - [x] T096 [US3] `contents/TrayPopup.qml`: todos os apps (no ar + ocultos) com `◂ Pinned ▸`/`Drawer`/`Hidden`, Enter ativa, → ou clique direito abre o menu, rola por linha (FR-038) — dono: C
 - [x] T097 [US10] `settings/TrayAppsPane.qml`: as mesmas linhas da TRAY em SYSTEM › Top bar › Tray apps (R10) — dono: C
-- [ ] T098 [P] [US3] Galeria da gaveta aberta/fechada e do menu do app (`shell/gallery/`) — dono: C · **pendente (U135):** a `Gallery.qml` é dividida com A e B e o ciclo de páginas (`% 7`) é usado pelas checks 004 e 007; fica pra junção
+- [x] T098 [P] [US3] Galeria da gaveta aberta/fechada e do menu do app (`shell/gallery/`) — dono: C · *junção: na página 8 (`GalleryBar`), sem página nova: a `TrayArea` presa fechada e aberta (`forced`) e o menu de um app (`TrayMenu.forItem`); a galeria passou a 8 páginas com a A, e as checks 004 (Tab ×6) e 007 (Tab ×5) foram ajustadas*
 - [x] T099 [US2] `lab/021/block-tray.sh` (US2.1–US2.7, SC-003, reinício da FR-025) — dono: C
 - [x] T100 [US3] `lab/021/block-gaveta.sh` (US3.1–US3.7, SC-014) — dono: C
 - [x] T101 [US2] `lab/021/block-menu.sh` (FR-027–FR-032, SC-004, SC-008: 40 linhas, lento, morto, tela em x ≠ 0) — dono: C
@@ -164,17 +164,17 @@ tray,gaveta,menu` com o `sni-test`.
 - [X] T108 [US5] Automatic: cadeia na ordem que a W2 fechou, 5 s cada, um pedido por vez; leitor por serviço → `{ city, region, country, lat, lon, timezone }`; uma volta por partida, no `Locate again` e uma vez quando a rede volta se a última falhou (pela W4); `ipLocation` em `weather.json` só com resposta boa (FR-084, R8) — dono: D
 - [X] T109 [US5] City: `search(name)` (`/v1/search?name=…&count=10&language=en&format=json`), `chooseCity(index)` grava `city` e passa Location pra City; cidade intocável por reset de outra linha, update e restart; escrita que falha aparece na linha (FR-051, FR-059, R9) — dono: D
 - [X] T110 [US5] `hud/WeatherView.qml` + `hud/WeatherGlyph.qml`: glifo + temperatura em caixa fixa, traço (`locating`, `no-location`, `no-data`), quadradinho vazado e `ink2` em `stale`; dica (cidade, condição, hora); clique no traço → `openSystemAt("topbar", "city"|"location")`; clique com local → `Popups.toggle("date")` (FR-049, FR-052) — dono: D
-- [ ] T111 [US10] `settings/CityPane.qml`: campo de texto, Enter busca, `LiveList` de até 10 com o anel, sem som de digitação; linha Location mostra o local achado, Enter = Locate again (FR-051, FR-059, FR-071) — dono: D · *D: painel feito; a linha Location (local achado, Enter = Locate again) e o `host` do painel dependem do SettingsModel/SettingsPage da frente 0: `frente-d-pedidos.md` 1 e 2*
+- [x] T111 [US10] `settings/CityPane.qml`: campo de texto, Enter busca, `LiveList` de até 10 com o anel, sem som de digitação; linha Location mostra o local achado, Enter = Locate again (FR-051, FR-059, FR-071) — dono: D · *D: painel feito; junção: `host` no SettingsPage, Location com o lugar achado e Enter = Locate again, City com a cidade guardada (`frente-d-pedidos.md` 1 e 2)*
 - [X] T112 [P] [US5] `CREDITS.md` (Open-Meteo CC BY 4.0 + serviços de IP com termos) e seção do clima no `README.md` (o que cada serviço recebe) (FR-058) — dono: D
 - [X] T113 [US5] `lab/021/block-clima.sh` (US5.4–US5.11, SC-006, SC-007) — dono: D
 - [X] T114 [US5] `lab/021/block-local.sh` (US5.1–US5.3, SC-020, FR-084) — dono: D
 
 ## Junção J (sequencial) — esta branch, lab `lab-021`, VMs `t-021-56`/`t-021-57`
 
-- [ ] T118 Merge de `021-a`…`021-d` na `021-bandeja-e-midia` e `lab-021-a`…`d` na `lab-021`; conflitos só em vagas marcadas — dono: J
-- [ ] T119 [US10] `lab/021/block-topbar.sh` (US10.1, US10.4–US10.6, FR-068) e `block-contrato.sh` completo (FR-007, FR-069) — dono: J
-- [ ] T120 README: `yorha ipc popup toggle <kind>` pra quem quiser ligar teclas (P4); Strings finais revisadas — dono: J
-- [ ] T121 `lab/021/block-visual.sh` (screenshots nas quatro larguras, cada janelinha, gaveta, Top bar, dois perfis) e `block-memoria.sh` (SC-011: 1 h, 500 ciclos, RSS ≤ +10% ou 20 MB) — dono: J
+- [x] T118 Merge de `021-a`…`021-d` na `021-bandeja-e-midia` e `lab-021-a`…`d` na `lab-021`; conflitos só em vagas marcadas — dono: J
+- [x] T119 [US10] `lab/021/block-topbar.sh` (US10.1, US10.4–US10.6, FR-068) e `block-contrato.sh` completo (FR-007, FR-069) — dono: J
+- [x] T120 README: `yorha ipc popup toggle <kind>` pra quem quiser ligar teclas (P4); Strings finais revisadas — dono: J
+- [x] T121 `lab/021/block-visual.sh` (screenshots nas quatro larguras, cada janelinha, gaveta, Top bar, dois perfis) e `block-memoria.sh` (SC-011: 1 h, 500 ciclos, RSS ≤ +10% ou 20 MB) — dono: J
 - [ ] T122 Rodada inteira: `check-021` nos dois perfis e nas duas versões; check-003, 004, 007, 008, 013, 014, 015, 019, u1, settings-rapido sem FAIL novo (SC-009); `ui.log` limpo — dono: J
 - [ ] T123 Página de revisão do dono (artifact) com os screenshots do `visual` e o resumo dos `lab/perf` — dono: J
 

@@ -339,7 +339,7 @@ Singleton {
     function paneText(pane: string): string {
         const T = Strings.settings.topbar;
         if (pane === "tray")
-            return Tray.known.length > 0 ? T.trayApps.arg(Tray.known.length) : T.trayAppsNone;
+            return Tray.known.length > 1 ? T.trayApps.arg(Tray.known.length) : Tray.known.length === 1 ? T.trayApp : T.trayAppsNone;
         if (pane === "city")                     // the city of City stays with Automatic too (FR-059)
             return Weather.city ? Weather.placeName(Weather.city) : T.cityNone;
         return "";
