@@ -85,7 +85,7 @@ um "s". Se a pessoa recusar uma obrigatória, ele para.
   - pega um lock em `$XDG_RUNTIME_DIR`, pra ter uma instância só;
   - num laço, resolve o caminho real de `current/shell` e roda `qs -p <real>`, com
     `YORHA_OS_ROOT=<pasta da versão>`.
-- **Se o `qs` sair:** sobe de novo em 1 s. Ele para se o `current` sumir (desinstalado).
+- **Se o `qs` sair:** sobe de novo em 1 s (em 0,2 s quando ele rodou 10 s ou mais, o caso do `shell restart` e do Update now; emenda de 04.12, `fix-login-fundo`). Ele para se o `current` sumir (desinstalado).
 - **`yorha shell restart`:** `pkill -x qs`. O laço sobe a versão nova, e é assim que o update reinicia o
   shell.
 - **`yorha ipc …`:** `qs -p <real current>/shell ipc call …`. O caminho é o mesmo que o supervisor usou,

@@ -10,7 +10,10 @@
 -- Options it sets, which the person's own lines after the include still override (spec 017):
 --   misc:allow_session_lock_restore  the shell locks again after it crashes, without the desktop showing;
 --   misc:key_press_enables_dpms      a key turns the screen back on even with the shell down;
---   misc:mouse_move_enables_dpms     so does moving the mouse.
+--   misc:mouse_move_enables_dpms     so does moving the mouse;
+--   misc:force_default_wallpaper, disable_hyprland_logo, disable_splash_rendering, background_color
+--                                    a plain paper color, not Hyprland's anime wallpaper, behind the
+--                                    shell while it starts or restarts.
 
 -- The yorha command of the version in use, found from this file's own path (".../current/system/hypr/"),
 -- so the keys work even when ~/.local/bin is not in Hyprland's PATH.
@@ -100,6 +103,16 @@ pcall(hl.config, { quirks = { skip_non_kms_dmabuf_formats = false } })
 pcall(hl.config, { misc = { allow_session_lock_restore = true,
                             key_press_enables_dpms = true,
                             mouse_move_enables_dpms = true } })
+
+-- What Hyprland draws where no layer covers the screen: right after login, until the shell's
+-- wallpaper is up, and for a moment whenever the shell restarts (an update, a crash). Hyprland's
+-- own default is a random anime wallpaper or logo; this asks for a plain color of the menu paper
+-- (the Menu scene's edge tone) instead, with no splash text. One pcall per option, so a Hyprland
+-- that lacks one still takes the others; the person's own lines after the include still win.
+pcall(hl.config, { misc = { force_default_wallpaper = 0 } })
+pcall(hl.config, { misc = { disable_hyprland_logo = true } })
+pcall(hl.config, { misc = { disable_splash_rendering = true } })
+pcall(hl.config, { misc = { background_color = "rgb(a6a18d)" } })
 
 hl.on("hyprland.start", function()
   hl.exec_cmd(yorha .. " shell start")

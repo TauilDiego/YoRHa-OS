@@ -29,5 +29,10 @@ pcall(dofile, os.getenv("HOME") .. "/.local/share/yorha-os/current/system/hypr/y
   que o upstream desfez depois (#16731). Com ele ligado, numa GPU cujos planos só aceitam XRGB8888, os
   clientes GL recebem buffers sem alfa e as camadas transparentes (a barra, as notificações) saem pretas.
   Uma linha da pessoa depois do include vence.
+- `misc:force_default_wallpaper = 0`, `misc:disable_hyprland_logo = true`,
+  `misc:disable_splash_rendering = true` e `misc:background_color = rgb(a6a18d)` (um `pcall` por
+  opção): atrás do shell, enquanto ele sobe depois do login e quando reinicia (update, queda), o
+  Hyprland pinta a cor lisa do papel do menu, não o papel de parede de anime nem o logo padrão dele.
+  Uma linha da pessoa depois do include vence. *(Emenda de 04.12, `fix-login-fundo`, achado do U122.)*
 
 O arquivo não escreve em nada e não define regras de janela da pessoa.
