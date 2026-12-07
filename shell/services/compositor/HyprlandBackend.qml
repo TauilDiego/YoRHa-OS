@@ -320,6 +320,114 @@ Item {
             return "error: not a list of layout names";
         return setConfigValues({ kbLayout: list.join(",") });
     }
+
+    // fix-kblayout: the active layout survives a new list. Hyprland goes back to the first layout every
+    // time kb_layout is set (a write here, or a reload). What each keyboard had comes from
+    // `hyprctl -j devices`, read again after every activelayout event, except while a write of kb_layout
+    // or a reload is on its way (layoutHold): the events then are the reset itself. After the write,
+    // every keyboard on the new list goes back to its layout when the list still has it, else stays on
+    // the first one.
+    property var layoutMemory: ({})              // keyboard name → layout name ("br")
+    property bool layoutHold: false
+    property string layoutWriting: ""            // the list in the write on its way
+    property string layoutTarget: ""             // the list just written, waiting for the read after it
+    property int devicesSerial: 0                // runs of devicesQuery started
+    property int devicesRun: 0                   // the serial of the run going on
+    property int layoutReadFrom: 0               // only a run from this serial on sees the write
+    property int layoutPreReadFrom: 0            // a write of kb_layout waits for a run from this serial on
+    property bool layoutFresh: false             // that run came: the memory is the moment's
+    function keyboardsOf(text: string): var {
+        try {
+            const kbs = JSON.parse(text).keyboards;
+            if (!Array.isArray(kbs))
+                return null;
+            return kbs.map(k => ({
+                name: String(k.name ?? ""),
+                layout: String(k.layout ?? ""),
+                index: Number.isInteger(k.active_layout_index) ? k.active_layout_index : 0
+            }));
+        } catch (e) {
+            return null;
+        }
+    }
+    function readDevices(): void {
+        if (devicesQuery.running) {
+            devicesAgain.restart();
+            return;
+        }
+        devicesRun = ++devicesSerial;
+        devicesQuery.running = true;
+    }
+    Timer {
+        id: devicesAgain
+        interval: 50
+        onTriggered: root.readDevices()
+    }
+    Process {
+        id: devicesQuery
+        command: ["hyprctl", "-j", "devices"]
+        stdout: StdioCollector {
+            onStreamFinished: root.devicesRead(root.keyboardsOf(text), root.devicesRun)
+        }
+    }
+    function devicesRead(kbs: var, run: int): void {
+        if (layoutTarget !== "" && run >= layoutReadFrom) {
+            const list = layoutTarget.split(",");
+            layoutTarget = "";
+            const cmds = [];
+            for (const k of (kbs ?? [])) {
+                if (k.layout !== list.join(",") || !/^[A-Za-z0-9_.:-]+$/.test(k.name))
+                    continue;
+                const want = Math.max(0, list.indexOf(layoutMemory[k.name] ?? ""));
+                if (k.index !== want)
+                    cmds.push(`switchxkblayout ${k.name} ${want}`);
+            }
+            if (cmds.length > 0) {
+                layoutSwitch.command = ["hyprctl", "--batch", cmds.join(" ; ")];
+                layoutSwitch.running = true;
+                return;
+            }
+            layoutHold = false;
+        }
+        const pre = layoutPreReadFrom > 0 && run >= layoutPreReadFrom;
+        if (!layoutHold && kbs !== null) {
+            const m = {};
+            for (const k of kbs)
+                m[k.name] = (k.layout.split(",")[k.index] ?? "").trim();
+            layoutMemory = m;
+        }
+        if (pre) {
+            layoutPreReadFrom = 0;
+            layoutFresh = writeAsked.kbLayout !== undefined;
+            flushWrite();
+        }
+    }
+    Process {
+        id: layoutSwitch
+        stdout: StdioCollector {
+            id: layoutSwitchOut
+        }
+        onExited: code => {
+            if (code !== 0 || !layoutSwitchOut.text.startsWith("ok"))
+                console.info(`compositor: the layout back after the new list failed (${code}): ${layoutSwitchOut.text.trim()}`);
+            root.layoutHold = false;
+            root.readDevices();
+        }
+    }
+    // A reload's read that wrote no list lets the memory follow again; the timer only covers a read
+    // that never ends.
+    function layoutReloadDone(): void {
+        if (!layoutHold || layoutWriting !== "" || layoutTarget !== "" || layoutSwitch.running
+                || writeAsked.kbLayout !== undefined)
+            return;
+        layoutHold = false;
+        readDevices();
+    }
+    Timer {
+        id: layoutReloadGuard
+        interval: 3000
+        onTriggered: root.layoutReloadDone()
+    }
     // --- end front C ---------------------------------------------------------------------------------
 
     // --- spec 019: the config file's values (contracts/compositor-adapter.md, research R1) ------------
@@ -454,7 +562,10 @@ Item {
             }
         }
         onExited: {
+            const asked = root.readTrigger;
             root.flushWrite();
+            if (asked === "reload")
+                root.layoutReloadDone();              // fix-kblayout
             root.readModifier();
             if (root.readNext === "")
                 return;
@@ -512,7 +623,22 @@ Item {
         if (keys.length === 0 || configSet.running || (configQuery.running && readTrigger !== "poll")
                 || readRank[readNext] > 0)
             return;
+        // fix-kblayout: a new list waits for a fresh read of the active layouts (Hyprland doesn't always
+        // say activelayout after a switch), except after a reload, which already reset them: then the
+        // memory from before it counts.
+        if (writeAsked.kbLayout !== undefined && !layoutHold && !layoutFresh) {
+            if (layoutPreReadFrom === 0) {
+                layoutPreReadFrom = devicesSerial + 1;
+                readDevices();
+            }
+            return;
+        }
         writeCode = `hl.config({ input = { ${keys.map(k => configLine(k, writeAsked[k])).join(", ")} } })`;
+        if (writeAsked.kbLayout !== undefined) {             // the reset's events aren't the person's
+            layoutHold = true;
+            layoutWriting = writeAsked.kbLayout;
+        }
+        layoutFresh = false;
         writeAsked = {};
         configSet.command = ["hyprctl", "eval", writeCode];
         configSet.running = true;
@@ -527,6 +653,17 @@ Item {
             if (!good)
                 console.info(`compositor: "${root.writeCode}" failed (${code}): ${configSetOut.text.trim()}`);
             root.configWriteDone(good, good ? "" : configSetOut.text.trim());
+            // fix-kblayout: a new list written: each keyboard back to its layout, after a fresh read
+            if (root.layoutWriting !== "") {
+                if (good) {
+                    root.layoutTarget = root.layoutWriting;
+                    root.layoutReadFrom = root.devicesSerial + 1;
+                } else {
+                    root.layoutHold = false;
+                }
+                root.layoutWriting = "";
+                root.readDevices();
+            }
             root.readConfig("poll");
             root.flushWrite();
         }
@@ -869,6 +1006,7 @@ Item {
         readLockRestore();          // spec 017: before anything can ask for a lock
         refresh("all");
         readConfig("start");
+        readDevices();              // fix-kblayout: the active layouts before any write
         displaysStart.start();
     }
     // spec 018: one read soon after the start, so `displays.available` (Apply's reason) is known.
@@ -1109,7 +1247,12 @@ Item {
             // spec 018: the compositor side restores 1 s after the last screen event; read after it.
             if ((event.name.startsWith("monitoradded") || event.name.startsWith("monitorremoved")) && root.displaysWatching)
                 displaysAfterEvent.restart();
+            // fix-kblayout: the active layout, remembered (a reload's reset is not remembered)
+            if (event.name === "activelayout")
+                root.readDevices();
             if (event.name === "configreloaded") {
+                root.layoutHold = true;
+                layoutReloadGuard.restart();
                 root.readLockRestore();                // spec 017: the person's file may have changed it
                 root.displaysQuietUntil = Date.now() + 1500;     // spec 018: no repl while configerrors are read
                 if (root.displaysWatching)

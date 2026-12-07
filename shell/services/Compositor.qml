@@ -424,23 +424,37 @@ Singleton {
         return s === "" ? [] : s.split(",");
     }
     readonly property bool canSetKeyboardLayouts: backend?.capabilities?.keyboardLayouts === true
-    function applyKeyboardLayouts(): string {
-        const want = Settings.kbLayouts;
-        if (!want || want.length === 0 || Fixtures.active)
+    // The list goes to the compositor only when it differs from what the compositor has, or is about to
+    // have (configValues already holds a write on its way): every write of kb_layout sends Hyprland back
+    // to the first layout, and Settings.kbLayouts signals a change whenever SettingsState is read again
+    // (a new array, the same names). `backToFile`: with the saved list removed and nothing in
+    // shell.json, the file's list as the compositor read it (FileWins' base for this session) comes back.
+    function applyKeyboardLayouts(backToFile: bool): string {
+        if (Fixtures.active)
+            return "ok";
+        let want = (Settings.kbLayouts ?? []).join(",");
+        if (want === "" && backToFile && root.configValues) {
+            const base = SettingsState.get("fileBase.compositor", null);
+            if (base?.session === root.sessionId)
+                want = String(base?.values?.kbLayout ?? "");
+        }
+        if (want === "" || want === root.configValues?.kbLayout)
             return "ok";
         if (!canSetKeyboardLayouts)
             return "error: this compositor can't set the keyboard layouts";
-        return backend.setKeyboardLayouts(want);
+        return backend.setKeyboardLayouts(want.split(","));
     }
     Connections {
         target: Settings
         function onKbLayoutsChanged(): void {
-            root.applyKeyboardLayouts();
+            root.applyKeyboardLayouts(true);
         }
     }
+    // After a reload or at the start, only shell.json's list (a saved one is FileWins'); never the
+    // file's base here, which this read may be about to replace.
     onConfigRead: (values, trigger, errors) => {
         if (trigger !== "poll" && !SettingsState.has("input.kbLayouts"))
-            root.applyKeyboardLayouts();
+            root.applyKeyboardLayouts(false);
     }
     // --- end front C ---------------------------------------------------------------------------------
 
