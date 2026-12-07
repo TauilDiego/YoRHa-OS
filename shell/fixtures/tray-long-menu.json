@@ -1,0 +1,153 @@
+{
+  "tray": {
+    "items": [
+      {
+        "id": "long-menu",
+        "title": "Long menu",
+        "status": "active",
+        "icon": "broken",
+        "hasMenu": true,
+        "onlyMenu": true,
+        "menu": [
+          {
+            "id": 1,
+            "text": "Entry 01"
+          },
+          {
+            "id": 2,
+            "text": "Entry 02"
+          },
+          {
+            "id": 3,
+            "text": "Entry 03"
+          },
+          {
+            "id": 4,
+            "text": "Entry 04"
+          },
+          {
+            "id": 5,
+            "text": "Entry 05"
+          },
+          {
+            "id": 100,
+            "text": "More",
+            "submenu": [
+              {
+                "id": 101,
+                "text": "Sub one"
+              },
+              {
+                "id": 102,
+                "text": "Sub two"
+              }
+            ]
+          },
+          {
+            "id": 6,
+            "text": "Entry 06"
+          },
+          {
+            "id": 7,
+            "text": "Entry 07"
+          },
+          {
+            "id": 8,
+            "text": "Entry 08"
+          },
+          {
+            "id": 9,
+            "text": "Entry 09"
+          },
+          {
+            "id": 10,
+            "text": "Entry 10"
+          },
+          {
+            "id": 11,
+            "text": "Entry 11"
+          },
+          {
+            "id": 12,
+            "text": "Entry 12"
+          },
+          {
+            "id": 13,
+            "text": "Entry 13"
+          },
+          {
+            "id": 14,
+            "text": "Entry 14"
+          },
+          {
+            "id": 15,
+            "text": "Entry 15"
+          },
+          {
+            "id": 16,
+            "text": "Entry 16"
+          },
+          {
+            "id": 17,
+            "text": "Entry 17"
+          },
+          {
+            "id": 18,
+            "text": "Entry 18"
+          },
+          {
+            "id": 19,
+            "text": "Entry 19"
+          },
+          {
+            "id": 20,
+            "text": "Entry 20"
+          },
+          {
+            "id": 21,
+            "text": "Entry 21"
+          },
+          {
+            "id": 22,
+            "text": "Entry 22"
+          },
+          {
+            "id": 23,
+            "text": "Entry 23"
+          },
+          {
+            "id": 24,
+            "text": "Entry 24"
+          },
+          {
+            "id": 25,
+            "text": "Entry 25"
+          },
+          {
+            "id": 26,
+            "text": "Entry 26"
+          },
+          {
+            "id": 27,
+            "text": "Entry 27"
+          },
+          {
+            "id": 28,
+            "text": "Entry 28"
+          },
+          {
+            "id": 29,
+            "text": "Entry 29"
+          },
+          {
+            "id": 30,
+            "text": "Entry 30"
+          }
+        ]
+      }
+    ],
+    "places": {
+      "long-menu": "pinned"
+    }
+  }
+}

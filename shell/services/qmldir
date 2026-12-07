@@ -1,7 +1,6 @@
 singleton Settings 1.0 Settings.qml
 singleton Fixtures 1.0 Fixtures.qml
 singleton Clock 1.0 Clock.qml
-singleton Telemetry 1.0 Telemetry.qml
 singleton Audio 1.0 Audio.qml
 singleton Battery 1.0 Battery.qml
 singleton Compositor 1.0 Compositor.qml
@@ -38,3 +37,7 @@ singleton Network 1.0 Network.qml
 singleton Bluetooth 1.0 Bluetooth.qml
 singleton SysNetwork 1.0 SysNetwork.qml
 singleton SysBluetooth 1.0 SysBluetooth.qml
+singleton Popups 1.0 Popups.qml
+singleton Tray 1.0 Tray.qml
+singleton Weather 1.0 Weather.qml
+singleton BarStatus 1.0 BarStatus.qml

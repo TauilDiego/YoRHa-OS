@@ -45,6 +45,13 @@
             "items": {
               "$ref": "#/$defs/option"
             }
+          },
+          "pane": {
+            "enum": [
+              "network",
+              "bluetooth"
+            ],
+            "description": "spec 020: a lista viva sob as linhas da categoria."
           }
         }
       }
@@ -73,7 +80,8 @@
             "slider",
             "action",
             "info",
-            "multi"
+            "multi",
+            "pane"
           ]
         },
         "desc": {
@@ -164,6 +172,13 @@
           "type": "string",
           "pattern": "^[a-z]+$",
           "description": "Spec 018: a aba que a action pause-tab abre"
+        },
+        "pane": {
+          "enum": [
+            "tray",
+            "city"
+          ],
+          "description": "spec 021 (contracts/catalogo.md): numa linha `pane`, o painel que Enter abre (Top bar › Tray apps, City). A linha não tem setting nem valor."
         }
       },
       "allOf": [

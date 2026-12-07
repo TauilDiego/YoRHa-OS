@@ -159,6 +159,13 @@ PopupWindow {
     function restartSystem(index: int): void {
         systemPage.restart(index);
     }
+    // spec 021: SYSTEM on category `index` with the focus on row `row` ("" = on the categories)
+    function systemAt(index: int, row: string, now: bool): void {
+        systemCategory = index;
+        systemPage.pendingOption = row;
+        if (now)
+            systemPage.restart(index);
+    }
 
     // spec 018: the DISPLAYS page's state, in the format of `displays dump` (shell.qml).
     function displaysDump(): var {

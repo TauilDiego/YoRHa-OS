@@ -1,0 +1,26 @@
+{
+  "status": {
+    "network": {
+      "state": "wifi",
+      "level": 0,
+      "name": "YoRHa-Open"
+    },
+    "bluetooth": {
+      "state": "connected",
+      "connected": "Pod 042"
+    },
+    "sound": {
+      "volume": 64,
+      "muted": false
+    },
+    "battery": {
+      "percent": 87,
+      "charging": false,
+      "timeToEmpty": 11520
+    },
+    "layouts": [
+      "us",
+      "br"
+    ]
+  }
+}

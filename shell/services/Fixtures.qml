@@ -70,6 +70,8 @@ Singleton {
         id: file
         path: root.source
         printErrors: false
+        // spec 021 (junction, FR-069): read asynchronously; the services wait while `source` is named and not read
+        // yet (Tray.fixturePending). blockLoading here re-entered bindings at startup (a Clock warning).
         watchChanges: true
         onFileChanged: reload()
     }

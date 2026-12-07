@@ -1,0 +1,418 @@
+{
+  "tray": {
+    "items": [
+      {
+        "id": "blueman",
+        "title": "Bluetooth Manager",
+        "status": "active",
+        "icon": "blueman",
+        "hasMenu": true,
+        "onlyMenu": false,
+        "menu": [
+          {
+            "id": 1,
+            "text": "Open"
+          },
+          {
+            "id": 2,
+            "text": "Settings"
+          },
+          {
+            "id": 3,
+            "separator": true
+          },
+          {
+            "id": 4,
+            "text": "Pause sync",
+            "check": true,
+            "checked": false
+          },
+          {
+            "id": 5,
+            "text": "Quit"
+          }
+        ],
+        "tooltipTitle": "Bluetooth Manager",
+        "tooltipText": ""
+      },
+      {
+        "id": "discord",
+        "title": "Discord",
+        "status": "active",
+        "icon": "discord",
+        "hasMenu": true,
+        "onlyMenu": false,
+        "menu": [
+          {
+            "id": 1,
+            "text": "Open"
+          },
+          {
+            "id": 2,
+            "text": "Settings"
+          },
+          {
+            "id": 3,
+            "separator": true
+          },
+          {
+            "id": 4,
+            "text": "Pause sync",
+            "check": true,
+            "checked": false
+          },
+          {
+            "id": 5,
+            "text": "Quit"
+          }
+        ],
+        "tooltipTitle": "Discord",
+        "tooltipText": ""
+      },
+      {
+        "id": "dropbox",
+        "title": "Dropbox",
+        "status": "active",
+        "icon": "dropbox",
+        "hasMenu": true,
+        "onlyMenu": false,
+        "menu": [
+          {
+            "id": 1,
+            "text": "Open"
+          },
+          {
+            "id": 2,
+            "text": "Settings"
+          },
+          {
+            "id": 3,
+            "separator": true
+          },
+          {
+            "id": 4,
+            "text": "Pause sync",
+            "check": true,
+            "checked": false
+          },
+          {
+            "id": 5,
+            "text": "Quit"
+          }
+        ],
+        "tooltipTitle": "Dropbox",
+        "tooltipText": ""
+      },
+      {
+        "id": "keepassxc",
+        "title": "KeePassXC",
+        "status": "active",
+        "icon": "keepassxc",
+        "hasMenu": true,
+        "onlyMenu": false,
+        "menu": [
+          {
+            "id": 1,
+            "text": "Open"
+          },
+          {
+            "id": 2,
+            "text": "Settings"
+          },
+          {
+            "id": 3,
+            "separator": true
+          },
+          {
+            "id": 4,
+            "text": "Pause sync",
+            "check": true,
+            "checked": false
+          },
+          {
+            "id": 5,
+            "text": "Quit"
+          }
+        ],
+        "tooltipTitle": "KeePassXC",
+        "tooltipText": ""
+      },
+      {
+        "id": "nextcloud",
+        "title": "Nextcloud",
+        "status": "active",
+        "icon": "Nextcloud",
+        "hasMenu": true,
+        "onlyMenu": false,
+        "menu": [
+          {
+            "id": 1,
+            "text": "Open"
+          },
+          {
+            "id": 2,
+            "text": "Settings"
+          },
+          {
+            "id": 3,
+            "separator": true
+          },
+          {
+            "id": 4,
+            "text": "Pause sync",
+            "check": true,
+            "checked": false
+          },
+          {
+            "id": 5,
+            "text": "Quit"
+          }
+        ],
+        "tooltipTitle": "Nextcloud",
+        "tooltipText": ""
+      },
+      {
+        "id": "nm-applet",
+        "title": "Network",
+        "status": "active",
+        "icon": "nm-device-wireless",
+        "hasMenu": true,
+        "onlyMenu": false,
+        "menu": [
+          {
+            "id": 1,
+            "text": "Open"
+          },
+          {
+            "id": 2,
+            "text": "Settings"
+          },
+          {
+            "id": 3,
+            "separator": true
+          },
+          {
+            "id": 4,
+            "text": "Pause sync",
+            "check": true,
+            "checked": false
+          },
+          {
+            "id": 5,
+            "text": "Quit"
+          }
+        ],
+        "tooltipTitle": "Network",
+        "tooltipText": ""
+      },
+      {
+        "id": "obs",
+        "title": "OBS Studio",
+        "status": "active",
+        "icon": "com.obsproject.Studio",
+        "hasMenu": true,
+        "onlyMenu": false,
+        "menu": [
+          {
+            "id": 1,
+            "text": "Open"
+          },
+          {
+            "id": 2,
+            "text": "Settings"
+          },
+          {
+            "id": 3,
+            "separator": true
+          },
+          {
+            "id": 4,
+            "text": "Pause sync",
+            "check": true,
+            "checked": false
+          },
+          {
+            "id": 5,
+            "text": "Quit"
+          }
+        ],
+        "tooltipTitle": "OBS Studio",
+        "tooltipText": ""
+      },
+      {
+        "id": "pasystray",
+        "title": "Volume",
+        "status": "active",
+        "icon": "audio-volume-medium",
+        "hasMenu": true,
+        "onlyMenu": false,
+        "menu": [
+          {
+            "id": 1,
+            "text": "Open"
+          },
+          {
+            "id": 2,
+            "text": "Settings"
+          },
+          {
+            "id": 3,
+            "separator": true
+          },
+          {
+            "id": 4,
+            "text": "Pause sync",
+            "check": true,
+            "checked": false
+          },
+          {
+            "id": 5,
+            "text": "Quit"
+          }
+        ],
+        "tooltipTitle": "Volume",
+        "tooltipText": ""
+      },
+      {
+        "id": "signal",
+        "title": "Signal",
+        "status": "active",
+        "icon": "signal-desktop",
+        "hasMenu": true,
+        "onlyMenu": false,
+        "menu": [
+          {
+            "id": 1,
+            "text": "Open"
+          },
+          {
+            "id": 2,
+            "text": "Settings"
+          },
+          {
+            "id": 3,
+            "separator": true
+          },
+          {
+            "id": 4,
+            "text": "Pause sync",
+            "check": true,
+            "checked": false
+          },
+          {
+            "id": 5,
+            "text": "Quit"
+          }
+        ],
+        "tooltipTitle": "Signal",
+        "tooltipText": ""
+      },
+      {
+        "id": "steam",
+        "title": "Steam",
+        "status": "active",
+        "icon": "steam",
+        "hasMenu": true,
+        "onlyMenu": false,
+        "menu": [
+          {
+            "id": 1,
+            "text": "Open"
+          },
+          {
+            "id": 2,
+            "text": "Settings"
+          },
+          {
+            "id": 3,
+            "separator": true
+          },
+          {
+            "id": 4,
+            "text": "Pause sync",
+            "check": true,
+            "checked": false
+          },
+          {
+            "id": 5,
+            "text": "Quit"
+          }
+        ],
+        "tooltipTitle": "Steam",
+        "tooltipText": ""
+      },
+      {
+        "id": "syncthing",
+        "title": "Syncthing",
+        "status": "active",
+        "icon": "syncthing",
+        "hasMenu": true,
+        "onlyMenu": false,
+        "menu": [
+          {
+            "id": 1,
+            "text": "Open"
+          },
+          {
+            "id": 2,
+            "text": "Settings"
+          },
+          {
+            "id": 3,
+            "separator": true
+          },
+          {
+            "id": 4,
+            "text": "Pause sync",
+            "check": true,
+            "checked": false
+          },
+          {
+            "id": 5,
+            "text": "Quit"
+          }
+        ],
+        "tooltipTitle": "Syncthing",
+        "tooltipText": ""
+      },
+      {
+        "id": "telegram",
+        "title": "Telegram",
+        "status": "active",
+        "icon": "telegram",
+        "hasMenu": true,
+        "onlyMenu": false,
+        "menu": [
+          {
+            "id": 1,
+            "text": "Open"
+          },
+          {
+            "id": 2,
+            "text": "Settings"
+          },
+          {
+            "id": 3,
+            "separator": true
+          },
+          {
+            "id": 4,
+            "text": "Pause sync",
+            "check": true,
+            "checked": false
+          },
+          {
+            "id": 5,
+            "text": "Quit"
+          }
+        ],
+        "tooltipTitle": "Telegram",
+        "tooltipText": ""
+      }
+    ],
+    "places": {
+      "nm-applet": "pinned",
+      "pasystray": "pinned"
+    }
+  }
+}

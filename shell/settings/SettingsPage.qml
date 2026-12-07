@@ -4,6 +4,7 @@ import QtQuick
 import "../ds"
 import "../ds/primitives"
 import "../ds/composites"
+import "../popup/contents"
 import "../services"
 import "../strings"
 
@@ -55,6 +56,36 @@ FocusScope {
     }
     readonly property var pane: cat?.pane === "network" ? netPane : cat?.pane === "bluetooth" ? btPane : null
     readonly property int paneCount: pane ? pane.rows.length : 0
+    // --- spec 021 (front 0, contracts/catalogo.md): the two row panes of SYSTEM › Top bar ----------------
+    // Enter on Tray apps / City opens its pane (front C: TrayAppsPane, front D: CityPane); while one is open it
+    // takes every key, and Esc (or ← in the pane) gives the focus back to its row. Tray apps draws its rows under the
+    // page's rows (trayRows, below); City draws its window over the page (host).
+    readonly property TrayAppsPane trayAppsPane: TrayAppsPane {
+        active: root.visible && root.rowPane === "tray"
+        onCloseRequested: root.closeRowPane()
+    }
+    readonly property CityPane cityPane: CityPane {
+        active: root.visible && root.rowPane === "city"
+        host: root                               // the pane's window is drawn over the page
+        onCloseRequested: root.closeRowPane()
+    }
+    property string rowPane: ""                  // "" | "tray" | "city"
+    readonly property var rowPaneObject: rowPane === "tray" ? trayAppsPane : rowPane === "city" ? cityPane : null
+    function openRowPane(which: string): void {
+        if (which === "tray" || which === "city")
+            rowPane = which;
+    }
+    function closeRowPane(): void {
+        rowPane = "";
+    }
+    Connections {
+        target: SettingsModel
+        function onPaneRequested(catId: string, optId: string, which: string): void {
+            if (root.visible && catId === root.catId)
+                root.openRowPane(which);
+        }
+    }
+    onVisibleChanged: if (!visible) closeRowPane()
     readonly property int itemIndex: column === "options" && pane && option >= opts.length ? option - opts.length : -1
     onPaneCountChanged: if (column === "options" && pane && option >= opts.length + paneCount) option = Math.max(0, opts.length + paneCount - 1)
     // FR-003: the cursor stays on the same item when the list re-sorts (a device that connects goes
@@ -322,11 +353,27 @@ FocusScope {
 
     // Back to the categories, on category `i` (a reopened pop-up, `settings reset`).
     function restart(i: int): void {
+        closeRowPane();                     // spec 021
         choicePopup.open = false;           // spec 013: a reopened menu has no pop-up
         choiceId = "";
         column = "categories";
         category = Math.max(0, Math.min(i, Math.max(0, cats.length - 1)));
         option = 0;
+        if (pendingOption !== "") {              // spec 021: shell.openSystemAt(category, row)
+            focusOption(pendingOption);
+            pendingOption = "";
+        }
+    }
+    // spec 021 (contracts/janelinha.md): the focus on row `id` of the category shown (the card's footer, a click on
+    // the weather's dash). False when the category has no such row.
+    property string pendingOption: ""
+    function focusOption(id: string): bool {
+        const i = opts.findIndex(o => o.id === id);
+        if (i < 0)
+            return false;
+        column = "options";
+        option = i;
+        return true;
     }
 
     Keys.onPressed: event => {
@@ -335,6 +382,13 @@ FocusScope {
         event.accepted = true;
         if (askPane) {                           // spec 020: the dialog takes every key while shown
             secretDialog.handleKey(event);
+            return;
+        }
+        if (rowPaneObject) {                     // spec 021: a Top bar pane takes every key while open
+            if (!rowPaneObject.handleKey(event) && (k === Qt.Key_Escape || k === Qt.Key_Left)) {
+                Sounds.play("back");
+                closeRowPane();
+            }
             return;
         }
         if (column === "categories") {
@@ -439,8 +493,14 @@ FocusScope {
             option: opt ? opt.id : itemIndex >= 0 ? `item:${pane.rows[itemIndex]?.id ?? ""}` : null,
             pane: liveState(),                   // spec 020
             dialog: askPane ? secretDialog.dumpState() : null,
+            rowPane: rowPaneObject ? Object.assign({ pane: rowPane }, rowPaneObject.dumpState(), rowPane !== "tray" ? {} : {
+                drawn: trayRows.item !== null,
+                box: trayRows.item ? rectOf(trayRows, 0, 0, trayRows.width, (trayRows.item as Item).height) : null,
+                optionsBox: rectOf(options, 0, 0, options.width, options.height),
+                bottom: Math.round(root.mapToItem(null, 0, root.bottomY).y)
+            }) : null,   // spec 021
             keys: keys.map(k => `${k.key} ${k.label}`),
-            card: { title: card.title, note: card.note, meta: card.meta },
+            card: { title: card.title, text: card.text, note: card.note, meta: card.meta },
             geometry: {
                 s: Math.round(s * 1000) / 1000,
                 // spec 014: the columns' scroll, in whole rows (layout: it follows the panel's size)
@@ -539,17 +599,21 @@ FocusScope {
             return itemActions.length > 0
                 ? [{ key: S.keyUpDown, label: S.select }, { key: S.keyEnter, label: itemActions.length === 1 ? itemActions[0].label : Strings.live.actions }, { key: S.keyEsc, label: S.back }]
                 : [{ key: S.keyUpDown, label: S.select }, { key: S.keyEsc, label: S.back }];
+        if (rowPane === "tray")                  // spec 021: Tray apps open (TrayAppsPane.handleKey)
+            return [{ key: S.keyUpDown, label: S.select }, { key: S.keyLeftRight, label: S.change }, { key: S.keyEsc, label: S.back }];
         if (!opt)
             return opts.length > 0
                 ? [{ key: S.keyUpDown, label: S.select }, { key: S.keyRight, label: S.open }, { key: S.keyEsc, label: S.close }]
                 : [{ key: S.keyUpDown, label: S.select }, { key: S.keyEsc, label: S.close }];
         const out = [{ key: S.keyUpDown, label: S.select }];
         const dimmed = SettingsModel.isDimmed(catId, opt.id);
-        if (!dimmed && SettingsModel.hasValue(opt))
+        if (!dimmed && SettingsModel.hasValue(opt)) {
             out.push({ key: S.keyLeftRight, label: S.change });
-        else if (!dimmed && opt.type === "action")
+            if (opt.setting === "weather.location" && Weather.mode === "auto")      // spec 021 (FR-059)
+                out.push({ key: S.keyEnter, label: S.topbar.locateAgain });
+        } else if (!dimmed && opt.type === "action")
             out.push({ key: S.keyEnter, label: String(opt.text ?? "") });
-        else if (!dimmed && opt.type === "multi")
+        else if (!dimmed && (opt.type === "multi" || opt.type === "pane"))   // spec 021: pane
             out.push({ key: S.keyEnter, label: S.open });
         out.push({ key: S.keyEsc, label: S.back });
         return out;
@@ -629,15 +693,18 @@ FocusScope {
         x: root.optionsX - selectorRoom
         y: root.listsY - railRoom
         width: root.hx(Tokens.space.settingsOptsW) + selectorRoom + shadowRoom
-        // spec 020: with a pane, only the rows' height; the live list takes the rest
-        height: root.pane ? Math.min(fitHeight(root.bottomY - y), root.opts.length * pitch - (pitch - rowH) + 2 * railRoom) : fitHeight(root.bottomY - y)
+        // spec 020: with a pane, only the rows' height; the live list takes the rest. spec 021: with Tray apps open,
+        // three rows (the cursor's row stays in view) and the apps' rows take the rest.
+        height: root.pane ? Math.min(fitHeight(root.bottomY - y), root.opts.length * pitch - (pitch - rowH) + 2 * railRoom)
+              : root.rowPane === "tray" ? Math.min(fitHeight(root.bottomY - y), 3 * pitch - (pitch - rowH) + 2 * railRoom)
+              : fitHeight(root.bottomY - y)
         s: root.s
         setKey: root.catId
         options: root.opts
         values: root.values
         dims: root.dims
         currentIndex: Math.min(root.option, Math.max(0, root.opts.length - 1))
-        focused: root.column === "options" && root.itemIndex < 0
+        focused: root.column === "options" && root.itemIndex < 0 && root.rowPane !== "tray"   // spec 021: the apps' rows have it
         onHoveredIndex: index => root.noteHover("options", index)
         onCursorRequested: index => {            // the wheel left the cursor out of view
             root.column = "options";
@@ -685,6 +752,24 @@ FocusScope {
             root.column = "options";
             root.option = root.opts.length + index;
             root.activateItem(index);
+        }
+    }
+
+    // spec 021 (front C's TrayAppsPane): SYSTEM › Top bar › Tray apps, the apps' rows under the page's rows while open
+    Loader {
+        id: trayRows
+        x: options.x
+        y: options.y + options.height + root.u(18)
+        width: options.width
+        active: root.rowPane === "tray"
+        sourceComponent: root.trayAppsPane.view
+        onLoaded: {
+            const rows = item as TrayAppRows;
+            if (!rows)
+                return;
+            rows.width = Qt.binding(() => trayRows.width);
+            rows.s = Qt.binding(() => root.s);
+            rows.maxBody = Qt.binding(() => root.bottomY - trayRows.y);
         }
     }
 

@@ -1,0 +1,8 @@
+{
+  "weather": {
+    "state": "locating",
+    "reading": null,
+    "location": null,
+    "results": []
+  }
+}

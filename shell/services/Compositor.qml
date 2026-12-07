@@ -423,6 +423,9 @@ Singleton {
         const s = root.configValues?.kbLayout ?? "";
         return s === "" ? [] : s.split(",");
     }
+    // spec 021 (front A, FR-009): the index in keyboardLayouts of the layout in use (-1 = not known), for the
+    // bar's layout icon; the backend reads it again on each switch.
+    readonly property int keyboardLayoutIndex: backend?.keyboardLayoutIndex ?? -1
     readonly property bool canSetKeyboardLayouts: backend?.capabilities?.keyboardLayouts === true
     function applyKeyboardLayouts(): string {
         const want = Settings.kbLayouts;

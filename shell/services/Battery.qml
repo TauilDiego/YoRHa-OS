@@ -42,6 +42,20 @@ Singleton {
         };
     }
 
+    // spec 021 (front A, contracts/servicos.md "Battery"; item S1 of 023): seconds until empty and until full, from
+    // UPower's display device; 0 = not known (and always 0 without UPower or a battery). The "battery" fixture
+    // can give them (timeToEmpty, timeToFull).
+    readonly property int timeToEmpty: timeOf("timeToEmpty")
+    readonly property int timeToFull: timeOf("timeToFull")
+    function timeOf(key: string): int {
+        let t = 0;
+        if (Fixtures.has("battery"))
+            t = Number(Fixtures.get("battery")?.[key] ?? 0);
+        else if (bat.available)
+            t = Number(UPower.displayDevice?.[key] ?? 0);
+        return isFinite(t) && t > 0 ? Math.round(t) : 0;
+    }
+
     // Touching UPower without its daemon logs two warnings (quickshell.dbus/service.upower), so
     // it is only used when D-Bus can activate it. Without it there is simply no battery.
     readonly property bool upowerInstalled: upowerService.loaded

@@ -123,7 +123,7 @@ Item {
     // ...or, if the label is short, all the room it leaves: a text that fits is never scrolled
     // just because of the share ("Not installed with yorha" next to "Installed").
     readonly property real freeRoom: Math.floor(width - item.implicitWidth - gap - item.pad)
-    readonly property int arrowRoom: (type === "action" || type === "multi" ? Tokens.px(11, cs) + Tokens.px(12, cs) : 0) + meterRoom
+    readonly property int arrowRoom: (type === "action" || type === "multi" || type === "pane" ? Tokens.px(11, cs) + Tokens.px(12, cs) : 0) + meterRoom
     // spec 020 (front A, A06): an info row may carry a meter of 4 squares after its text (`option.meter`,
     // 0–4; absent or -1 = none), the game's gauges: the Wi-Fi signal of SYSTEM › Network's list.
     readonly property int gaugeLevel: type === "info" && Number.isInteger(option?.meter) ? option.meter : -1
@@ -269,7 +269,7 @@ Item {
                     }
                     Shape {
                         id: arrow
-                        visible: root.type === "action" || root.type === "multi"
+                        visible: root.type === "action" || root.type === "multi" || root.type === "pane"   // spec 021: pane
                         anchors.verticalCenter: parent.verticalCenter
                         width: Tokens.px(11, root.cs)
                         height: Tokens.px(16, root.cs)

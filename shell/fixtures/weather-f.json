@@ -1,0 +1,47 @@
+{
+  "weather": {
+    "state": "ok",
+    "reading": {
+      "temp": 74.1,
+      "unit": "F",
+      "code": 3,
+      "isDay": true,
+      "feels": 75.4,
+      "at": "13:30",
+      "daily": [
+        {
+          "code": 3,
+          "max": 75,
+          "min": 61
+        },
+        {
+          "code": 3,
+          "max": 75,
+          "min": 61
+        },
+        {
+          "code": 3,
+          "max": 75,
+          "min": 61
+        },
+        {
+          "code": 3,
+          "max": 75,
+          "min": 61
+        }
+      ]
+    },
+    "location": {
+      "mode": "auto",
+      "source": "ipapi.co",
+      "name": "Lisbon",
+      "region": "Lisbon",
+      "country": "PT",
+      "lat": 38.72,
+      "lon": -9.14,
+      "timezone": "Europe/Lisbon",
+      "at": "2026-10-26T13:30:00"
+    },
+    "results": []
+  }
+}

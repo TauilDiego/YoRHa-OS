@@ -182,6 +182,10 @@ Item {
             topRow = 0;
         follow();
     }
+    // spec 021 (junction): onOptionsChanged may run before `count` follows the new array (SYSTEM opened right on a row of
+    // a longer category, `settings openAt`, in a fresh shell: the rows past the old count were never made); the rows
+    // follow the count too.
+    onCountChanged: sync()
     onSetKeyChanged: {
         sync();
         topRow = 0;
