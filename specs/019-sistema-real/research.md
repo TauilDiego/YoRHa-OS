@@ -150,6 +150,9 @@ O `Battery.upowerInstalled` já separa os dois casos. A VM de base não tem UPow
 not installed.", depois instala o pacote na camada `t-*` e confere "No battery on this machine." (US3.1). `system/deps` não
 muda (FR-038). Se ele entra como opcional, fica pra conversa da etapa 3.
 
+**04.12 (fix-upower-dep):** o dono decidiu: o `upower` entra como opcional em `system/deps`, oferecido na pergunta
+dos opcionais do instalador e do `yorha update`.
+
 ## R9. O que já está pronto
 
 A busca por `hyprctl` e `Quickshell.Hyprland` fora de `shell/services/compositor/` já só acha dois comentários em

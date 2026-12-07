@@ -23,7 +23,9 @@ Singleton {
         const f = Fixtures.get("wallpaper")?.folder;
         return typeof f === "string" && f !== "" ? Fixtures.resolve(f) : Settings.wallpaperFolder;
     }
-    readonly property bool folderMissing: folder === "" || (parentModel.status === FolderListModel.Ready && !folderFound)
+    // Latched on the last listing of the parent (folderChecked), so listing it again (rescan) does
+    // not flip the picker's IMAGES group for a moment.
+    readonly property bool folderMissing: folder === "" || (folderChecked && !folderFound)
     property bool folderFound: false
 
     readonly property var video: ({
@@ -219,7 +221,10 @@ Singleton {
     // --- end spec 004 US6 --------------------------------------------------------------------------
 
     // Does the folder exist? Its parent is listed (directories only) and watched, so a folder
-    // created later is picked up too.
+    // created later is picked up too. Qt can only watch a parent that exists: on a fresh system
+    // ~/Pictures itself is missing, and then nothing is watched (fix-papel-pasta-nova). So the
+    // parent is listed again when the picker opens and, while it is open with the folder still
+    // missing, every 2 s (one directory listing; never with the folder there or the picker closed).
     readonly property string parentDir: folder.replace(/\/+$/, "").replace(/\/[^/]*$/, "") || "/"
     FolderListModel {
         id: parentModel
@@ -232,6 +237,21 @@ Singleton {
         onStatusChanged: root.checkFolder()
     }
     property bool folderChecked: false
+
+    // Set by the shell while the picker is open (the only place that says where to put pictures).
+    property bool pickerOpen: false
+    function rescan(): void {
+        if (!folderMissing || !folder)
+            return;
+        parentModel.folder = "";
+        parentModel.folder = Qt.binding(() => root.folder ? root.fileUrl(root.parentDir) : "");
+    }
+    Timer {
+        interval: 2000
+        repeat: true
+        running: root.pickerOpen && root.folderMissing
+        onTriggered: root.rescan()
+    }
     onFolderChanged: folderChecked = false
 
     function checkFolder(): void {

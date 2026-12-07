@@ -10,7 +10,10 @@
 -- Options it sets, which the person's own lines after the include still override (spec 017):
 --   misc:allow_session_lock_restore  the shell locks again after it crashes, without the desktop showing;
 --   misc:key_press_enables_dpms      a key turns the screen back on even with the shell down;
---   misc:mouse_move_enables_dpms     so does moving the mouse.
+--   misc:mouse_move_enables_dpms     so does moving the mouse;
+--   misc:force_default_wallpaper, disable_hyprland_logo, disable_splash_rendering, background_color
+--                                    a plain paper color, not Hyprland's anime wallpaper, behind the
+--                                    shell while it starts or restarts.
 
 -- The yorha command of the version in use, found from this file's own path (".../current/system/hypr/"),
 -- so the keys work even when ~/.local/bin is not in Hyprland's PATH.
@@ -33,6 +36,12 @@ end
 -- 1.5 s): there, the keys typed meanwhile go to the shell as "yorha:key-<k>" and every other key is
 -- swallowed, so nothing typed right after the shortcut reaches the window under the menu; the shell
 -- hands those keys to the menu. A Hyprland without these calls falls back to the IPC.
+-- The capture is a bind of its own on the menu key, beside the plain global one, and it decides from the
+-- menu's layer as the key is pressed (the shell has not seen the key yet): no layer, the key opens the menu.
+-- Not one function that dispatches the global and then decides: Hyprland calls such a function again on the
+-- key's release (so the global gets its release too), when the shell has already closed the menu, and the
+-- closing key then started a new capture that swallowed the next keys for up to 1.5 s (U124, 04.12, on
+-- Hyprland 0.56.2 and 0.57.0; a function bind that dispatches no global runs on the press only).
 local menu_keys = {}
 for c in ("abcdefghijklmnopqrstuvwxyz"):gmatch(".") do
   menu_keys[#menu_keys + 1] = { c, c }
@@ -58,24 +67,24 @@ local function menu_open()
   end
   return false
 end
-local function shortcut(name, args)
+local function start_capture()
+  local open = true
+  pcall(function() open = menu_open() end)
+  if open then return end
+  hl.dispatch(hl.dsp.submap("yorha-menu"))
+  YORHA_MENU_SEQ = YORHA_MENU_SEQ + 1
+  local seq = YORHA_MENU_SEQ
+  hl.timer(function()
+    if seq == YORHA_MENU_SEQ and hl.get_current_submap() == "yorha-menu" then
+      hl.dispatch(hl.dsp.submap("reset"))
+    end
+  end, { timeout = 1500, type = "oneshot" })
+end
+local function menu_bind(keys, name, args)
   local ok, d = pcall(function() return hl.dsp.global("yorha:" .. name) end)
-  if not (ok and d) then return ipc(args) end
-  if not capture then return d end
-  return function()
-    hl.dispatch(d)
-    local open = true
-    pcall(function() open = menu_open() end)
-    if open then return end
-    hl.dispatch(hl.dsp.submap("yorha-menu"))
-    YORHA_MENU_SEQ = YORHA_MENU_SEQ + 1
-    local seq = YORHA_MENU_SEQ
-    hl.timer(function()
-      if seq == YORHA_MENU_SEQ and hl.get_current_submap() == "yorha-menu" then
-        hl.dispatch(hl.dsp.submap("reset"))
-      end
-    end, { timeout = 1500, type = "oneshot" })
-  end
+  if not (ok and d) then return hl.bind(keys, ipc(args)) end
+  hl.bind(keys, d)
+  if capture then hl.bind(keys, start_capture) end
 end
 
 -- Transparent layers (the bar, notifications, OSD, popups) need GL buffers with alpha. Hyprland
@@ -95,14 +104,24 @@ pcall(hl.config, { misc = { allow_session_lock_restore = true,
                             key_press_enables_dpms = true,
                             mouse_move_enables_dpms = true } })
 
+-- What Hyprland draws where no layer covers the screen: right after login, until the shell's
+-- wallpaper is up, and for a moment whenever the shell restarts (an update, a crash). Hyprland's
+-- own default is a random anime wallpaper or logo; this asks for a plain color of the menu paper
+-- (the Menu scene's edge tone) instead, with no splash text. One pcall per option, so a Hyprland
+-- that lacks one still takes the others; the person's own lines after the include still win.
+pcall(hl.config, { misc = { force_default_wallpaper = 0 } })
+pcall(hl.config, { misc = { disable_hyprland_logo = true } })
+pcall(hl.config, { misc = { disable_splash_rendering = true } })
+pcall(hl.config, { misc = { background_color = "rgb(a6a18d)" } })
+
 hl.on("hyprland.start", function()
   hl.exec_cmd(yorha .. " shell start")
 end)
 
 -- The menus (spec 007/013), the settings (003), the wallpaper picker (004), the text log and do not
 -- disturb (008).
-hl.bind(mod .. " + Escape", shortcut("pause", "pause toggle"))
-hl.bind(mod .. " + I", shortcut("settings", "settings toggle"))
+menu_bind(mod .. " + Escape", "pause", "pause toggle")
+menu_bind(mod .. " + I", "settings", "settings toggle")
 -- T, not W: SUPER+W closes the focused window in many setups.
 hl.bind(mod .. " + T", ipc("wallpaper picker toggle"))
 hl.bind(mod .. " + N", ipc("notify toggle"))

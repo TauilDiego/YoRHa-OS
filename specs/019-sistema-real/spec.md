@@ -434,6 +434,10 @@ O SYSTEM não supõe o Hyprland. Num compositor sem suporte, a linha não aparec
 
 - **FR-019**: Power › Battery MUST mostrar o que o `Battery.qml` lê (`64%`, `87% · charging`). Sem bateria ou
   sem UPower, fica apagada com o motivo certo.
+  **Emenda de 04.12 (fix-upower-dep, decisão do dono):** o `upower` entra em `system/deps` como opcional, como o
+  `power-profiles-daemon`, o `networkmanager` e o `bluez`. O instalador e o `yorha update` passam a oferecê-lo na
+  pergunta dos opcionais ("não" como padrão); sem ele, a linha continua apagada com "UPower is not installed." e o
+  aviso de bateria crítica não aparece.
 - **FR-020**: Display › Brightness MUST ler a % real, que o `Osd.qml` passa a expor, e seguir mudanças de
   fora em até 1 s. Sem luz de tela, fica apagada com o motivo.
 - **FR-021**: Display › Brightness MUST escrever por `brightnessctl`, no mesmo aparelho da leitura. Sem
@@ -481,7 +485,7 @@ O SYSTEM não supõe o Hyprland. Num compositor sem suporte, a linha não aparec
   também na roda do mouse, sem invadir o rodapé.
 - **FR-037**: Toda linha fina nova MUST usar `Tokens.vline`.
 - **FR-038**: Nenhuma ferramenta nova em `system/deps` nesta spec. Tudo que as ondas 0 e 1 usam já é dependência
-  ou já é opcional, com a ressalva do UPower em Assumptions. Vale pras ondas 0 e 1: a luz noturna acrescenta o `hyprsunset`, opcional
+  ou já é opcional, com a ressalva do UPower em Assumptions (desde 04.12, opcional: emenda no FR-019). Vale pras ondas 0 e 1: a luz noturna acrescenta o `hyprsunset`, opcional
   (`luz-noturna/spec.md`, FR-059).
 
 **O arquivo da pessoa (todas as opções; o contrato é da onda 0, as linhas são das ondas 1C e 1D)**
@@ -623,6 +627,7 @@ instalar (`lib/yorha/deps.sh`). Rede e Bluetooth já estão na emenda do princí
 - A linha Battery continua visível, e a barra segue escondendo o BAT como hoje.
 - O UPower é usado hoje pelo `Battery.qml`, mas **não está em `system/deps`**. Num notebook sem ele, a linha só diz
   que falta. Esta spec não acrescenta; a decisão fica pro plano ou pra conversa da onda 3.
+  **04.12:** o dono decidiu, e o `upower` é opcional em `system/deps` (emenda no FR-019).
 - Enquanto as ondas 2 e 3 não terminam, o catálogo da branch ainda tem as linhas falsas delas. Isso não sai em release
   (FR-012, SC-008).
 - Volume, luz e saída mudados pelo menu são do sistema e ficam como estão se a pessoa desinstalar. O teclado volta

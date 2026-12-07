@@ -23,11 +23,11 @@ uma pasta de sons ([`docs/sons-do-jogo.md`](docs/sons-do-jogo.md)).
 
 O instalador confere o resto pela lista de [`system/deps`](system/deps): o Qt 6 e os módulos dele, o
 som (PipeWire, WirePlumber), o `uwsm`, o `curl` e o `libnotify`. Opcionais: o `brightnessctl` (teclas de
-brilho), o `power-profiles-daemon` (perfil de energia), o `hyprsunset` (luz noturna), o `kitty`
-(terminal do "Update now"), o NetworkManager (Wi-Fi em SYSTEM › Network) e o BlueZ com o `bluez-utils`
-(SYSTEM › Bluetooth). Ele pergunta antes de instalar qualquer pacote (os opcionais numa pergunta à
-parte, com "não" como padrão), e uma versão velha demais ele não troca: só diz que é preciso
-atualizar o sistema.
+brilho), o `power-profiles-daemon` (perfil de energia), o `upower` (a bateria em SYSTEM › Power e o
+aviso de bateria crítica), o `hyprsunset` (luz noturna), o `kitty` (terminal do "Update now"), o
+NetworkManager (Wi-Fi em SYSTEM › Network) e o BlueZ com o `bluez-utils` (SYSTEM › Bluetooth). Ele
+pergunta antes de instalar qualquer pacote (os opcionais numa pergunta à parte, com "não" como padrão),
+e uma versão velha demais ele não troca: só diz que é preciso atualizar o sistema.
 
 A interface, por enquanto, é só em inglês. Outros idiomas, a começar pelo português, vêm depois.
 

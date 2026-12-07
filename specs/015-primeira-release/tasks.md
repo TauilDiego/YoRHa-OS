@@ -395,6 +395,11 @@ privados no que vai subir, todas só nomes e caminhos. O lint ficou verde na jun
     até o menu ter o teclado (as teclas vão pro shell como `yorha:key-<k>` e o resto é engolido; acaba
     sozinho em 1,5 s), e o shell entrega essas teclas ao menu. Primeiro quadro ~120 ms depois da tecla
     na VM (antes ~250); `kitty`+Enter digitado junto com o atalho abre o kitty, nada chega na janela;
+    **Emenda U124 (04.12, `fix-atalho-menu`):** a captura é um bind próprio na tecla do menu, ao lado do
+    `global` puro, e decide pela camada `yorha-popup` no aperto (sem camada, a tecla abre). Antes era uma
+    função só, que mandava o `global` e decidia depois; o Hyprland (0.56.2 e 0.57.0) chama essa função de
+    novo na soltura da tecla (pra o `global` ter o release), quando o menu já fechou, e o atalho que fecha
+    começava outra captura: o que se digitava em até 1,5 s sumia (`check-003` SC-004, `check-007` SC-005);
   - D-06: o número do OSD numa coluna própria (a faixa foi de 600 pra 672, o medidor fica em 300);
   - D-07: rodapé do painel vazio com o diálogo do POWER aberto (010 item B);
   - D-08: sem janela em foco a barra não mostra título;

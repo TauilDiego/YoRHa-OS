@@ -142,7 +142,7 @@ capacidade nova no adaptador.
 | 3 | Airplane mode | Network e Bluetooth prontos |
 
 A ordem da etapa 3 é a da spec, e cada ferramenta **espera uma conversa com o dono**; cada uma aceita entra como opcional em `system/deps`. O UPower entra nessa
-conversa (R8). A SC-008 (nenhum valor inventado no catálogo) só fecha com as duas etapas prontas.
+conversa (R8): em 04.12 o dono aceitou, opcional. A SC-008 (nenhum valor inventado no catálogo) só fecha com as duas etapas prontas.
 
 ## Riscos
 
