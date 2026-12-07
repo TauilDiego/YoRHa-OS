@@ -509,9 +509,11 @@ Singleton {
     // spec 021 (front A, probe E1, research R5): the bar's network icon with SYSTEM › Network closed. Networking tells
     // Wi-Fi, rfkill and NetworkManager going and coming, but not a cable pulled out or plugged in, so an event watcher
     // (`ip monitor link`, asleep until a link changes; no polling) runs the probe soon after each link event.
+    // setpriv (util-linux) ends it with the shell, even on a kill -9, as Logind's monitors: an orphan kept the
+    // supervisor's lock (fd 9, inherited through qs) and `yorha shell start` then saw "already running" (junction).
     Process {
         id: linkWatch
-        command: ["ip", "-o", "monitor", "link"]
+        command: ["setpriv", "--pdeathsig", "TERM", "ip", "-o", "monitor", "link"]
         environment: Product.plainEnv
         running: !root.fixture
         stdout: SplitParser {
