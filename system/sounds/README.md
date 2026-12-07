@@ -6,6 +6,10 @@ receitas (brilho, duração, ordem de volume) descrevem só o caráter, medido n
 Ficam sob a licença do repositório.
 
 - **Formato:** WAV PCM 16 bits, 48 kHz, mono; picos entre −16 e −8 dBFS.
+- **Silêncio no fim:** os sons que o shell toca terminam com 1 s de silêncio (`PAD_MS` em `gen/synth.py`).
+  O shell para cada som logo depois da parte audível, cuja duração fica em `shell/services/Sounds.qml`
+  (`lengths`): assim nenhuma voz chega sozinha ao fim do arquivo, que é o caminho da enchente de
+  `QSocketNotifier` do Qt Multimedia 6.12.0 (fix-enchente-som). Mudou a duração de um som, mude lá também.
 - **Nomes:** um arquivo por evento (`specs/013-menus-do-jogo/data-model.md`). A pasta própria do
   usuário (`sound.folder`) usa os mesmos nomes.
 - **`boot/`:** o som de início em volumes fixos (`boot-start-<nível>.wav`, ganho = nível²), pro

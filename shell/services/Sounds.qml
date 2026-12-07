@@ -54,6 +54,15 @@ Singleton {
         osd: "move.wav",
         sessionStart: "session-start.wav"
     })
+    // The audible length (ms) of each of our files played here: gen/synth.py adds PAD_MS (1000) of silence
+    // after it, and UiSound stops the voice once the sound is over, so that no voice ends by itself (the
+    // Qt Multimedia 6.12.0 flood, fix-enchente-som). A file missing here plays to its end.
+    readonly property var lengths: ({
+        "move.wav": 120, "confirm.wav": 450, "error.wav": 170, "back.wav": 60, "open.wav": 250,
+        "close.wav": 230, "tab.wav": 110, "dialog.wav": 450, "notify.wav": 800,
+        "notify-critical.wav": 1150, "session-start.wav": 1000
+    })
+    readonly property int padMs: 1000
     // The sounds that repeat fast: three instances, and a new one cuts the last.
     readonly property var repeated: ["move", "change", "osd"]
     readonly property int maxAtOnce: 4
@@ -127,6 +136,8 @@ Singleton {
             fallback: root.soundsDir !== "" ? "file://" + root.soundsDir + "/" + root.events[modelData] : ""
             custom: root.custom[modelData] ? "file://" + root.custom[modelData] : ""
             volume: root.effectVolume
+            lengthMs: root.lengths[root.events[modelData]] ?? 0
+            padMs: root.padMs
             copies: root.repeated.includes(modelData) ? 3 : 1
             cutting: copies > 1
             debounceMs: 40
@@ -143,7 +154,7 @@ Singleton {
     function playingNow(): int {
         let n = 0;
         for (const k of Object.keys(pools))
-            n += pools[k].playingCount;
+            n += pools[k].playingCount();
         return n;
     }
 

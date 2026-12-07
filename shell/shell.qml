@@ -10,7 +10,8 @@
 // lower latency (the lab, 2026-11-01: play() to sound about 7 ms ahead of FFmpeg's on the same marker;
 // specs/013-menus-do-jogo/sondagem.md). It does not avoid the "QSocketNotifier: Invalid socket …
 // disabling" loop, as this comment once said: that is a race in Qt Multimedia 6.12.0, under FFmpeg and
-// GStreamer alike. The log guard in bin/yorha kills a qs caught in it. Qt Multimedia reads the variable
+// GStreamer alike (a voice that ends by itself; services/UiSound.qml stops ours before that, and the
+// log guard in bin/yorha is still there for the rest). Qt Multimedia reads the variable
 // when it first loads, after this.
 //@ pragma Env QT_MEDIA_BACKEND=gstreamer
 pragma ComponentBehavior: Bound
