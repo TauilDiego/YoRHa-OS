@@ -175,8 +175,11 @@ tray,gaveta,menu` com o `sni-test`.
 - [x] T119 [US10] `lab/021/block-topbar.sh` (US10.1, US10.4–US10.6, FR-068) e `block-contrato.sh` completo (FR-007, FR-069) — dono: J
 - [x] T120 README: `yorha ipc popup toggle <kind>` pra quem quiser ligar teclas (P4); Strings finais revisadas — dono: J
 - [x] T121 `lab/021/block-visual.sh` (screenshots nas quatro larguras, cada janelinha, gaveta, Top bar, dois perfis) e `block-memoria.sh` (SC-011: 1 h, 500 ciclos, RSS ≤ +10% ou 20 MB) — dono: J
-- [ ] T122 Rodada inteira: `check-021` nos dois perfis e nas duas versões; check-003, 004, 007, 008, 013, 014, 015, 019, u1, settings-rapido sem FAIL novo (SC-009); `ui.log` limpo — dono: J
-- [ ] T123 Página de revisão do dono (artifact) com os screenshots do `visual` e o resumo dos `lab/perf` — dono: J
+- [x] T122 Rodada inteira: `check-021` nos dois perfis e nas duas versões; check-003, 004, 007, 008, 013, 014, 015, 019, u1, settings-rapido sem FAIL novo (SC-009); `ui.log` limpo — dono: J
+  - Feito em 06–07.12 (U137). `check-021`: 3 rodadas × 0.56.2 e 0.57.0 × 1080 e hidpi, a última 456–457 PASS e 0 FAIL fora do aviso do yorha falso (marcado no fim da check, lab c61e213). Checks antigas: só os FAIL conhecidos (004 "pasta criada depois" e 007 busca pela descrição, que estão na main e não nesta branch; 008 reduced e 013 tempos/kitty oscilam). 019 passou depois do `lab/019/audio-sinks` nas duas VMs (faltava a segunda saída persistente). 014 achou um bug da 021: o `ip monitor link` órfão segurava a trava do supervisor e o shell não voltava (81be2de); depois 91/0 nas duas versões. 015 116/0 (b-sign aceita a janelinha UPDATE, lab 3d5953f). qmllint limpo.
+  - SC-011 (memória, 1 h): 0.56 passa (302 → 308 MB, pico 312); 0.57 falha por pouco duas vezes (300 → 333 MB, pico 337; teto ~330), quase tudo nas 100 primeiras voltas; numa sonda de 2000 voltas fica em 312–316 MB. Fica pro dono.
+- [x] T123 Página de revisão do dono (artifact) com os screenshots do `visual` e o resumo dos `lab/perf` — dono: J
+  - Página em `YoRHa-OS-private/central/spec-021/pagina/index.html` (19 imagens, sem CDN), com antes/depois da barra, bandeja, janelinhas, clima, Top bar e as decisões (a) a (j). O coordenador publica.
 
 ---
 
