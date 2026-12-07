@@ -228,6 +228,14 @@ SOUNDS = {
     "session-start": session_start, "dialog": dialog,
     "open": open_, "close": close, "boot-start": boot_start, "intro": intro,
 }
+# The sounds the shell plays (shell/services/Sounds.qml) end with PAD_MS of silence, so that the shell can
+# stop each voice after the audible part instead of letting it reach the end of the file: a Qt Multimedia
+# 6.12.0 voice that ends by itself can die on PipeWire's real-time thread and flood the log
+# (fix-enchente-som). Sounds.qml keeps the audible lengths (printed below). The boot and login sounds are
+# played elsewhere and stay as they are.
+PAD_MS = 1000
+PADDED = ("move", "back", "error", "tab", "confirm", "notify", "notify-critical", "session-start",
+          "dialog", "open", "close")
 # The boot sound at fixed levels (research S4): gain = level², the curve of the volume slider.
 BOOT_LEVELS = (10, 20, 30, 40, 50, 70, 100)
 
@@ -252,7 +260,8 @@ def main():
     for name, fn in SOUNDS.items():
         rng = np.random.default_rng(zlib.crc32(name.encode()))
         x = fn()
-        save(os.path.join(out, name + ".wav"), x)
+        save(os.path.join(out, name + ".wav"),
+             np.concatenate([x, silence(PAD_MS)]) if name in PADDED else x)
         peak = 20 * np.log10(np.abs(x).max())
         print(f"{name:16s} {len(x) * 1000 / SR:6.0f} ms  pico {peak:6.1f} dBFS")
         if name == "boot-start":

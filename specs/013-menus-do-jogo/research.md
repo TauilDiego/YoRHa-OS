@@ -143,6 +143,16 @@ simples.
     também. O laço é uma corrida do Qt Multimedia 6.12.0 quando a voz de um `SoundEffect` termina
     sozinha, e acontece com FFmpeg, GStreamer e Pulse, com ou sem processo aberto. Quem segura é o guarda
     do log em `bin/yorha`. O shell continua no GStreamer pela latência.
+    **Causa achada (06.12.2026, fix-enchente-som, U139):** no Qt Multimedia 6.12.0, quando uma voz do
+    `SoundEffect` chega sozinha ao fim do arquivo, o `QRtAudioEngine::audioCallback` (thread de tempo real
+    do PipeWire) entrega a voz ao app e ainda segura uma cópia dela até o fim da função. Se o app processa
+    o aviso nesse meio-tempo, a última referência cai na thread de tempo real. A voz tem um
+    `QAutoResetEvent` (um `QSocketNotifier` num eventfd), que morre na thread errada: daí o "another
+    thread" e o laço de "Invalid socket". Uma voz parada por `stop()` não passa por esse caminho. O Qt
+    corrigiu na branch 6.12 depois da 6.12.1 (QTBUG-152329 e QTBUG-151895). **Correção no shell:** os
+    sons que o shell toca terminam com 1 s de silêncio (`gen/synth.py`, `PAD_MS`), e o `UiSound` para a
+    voz por `stop()` logo depois da parte audível (`Sounds.lengths`). O som ouvido é o mesmo, byte a byte.
+    Os arquivos da pasta própria do usuário seguem tocando até o fim.
   - **Alternativa (fallback):** `Process` com `pw-play` (`pipewire-audio`).
   - O `Quickshell.Services.Pipewire` só lê e controla os nós (serve pra ler o volume), não toca som.
   - **Sondagem (T006):** tecla → som em até ~30 ms na VM (quantum de 21 ms), e `play()` repetido toca
